@@ -21,6 +21,7 @@ class ClassActivity {
   final String? parentPhone;
   final DateTime timestamp;
   final String message;
+  final String branchId;
 
   const ClassActivity({
     required this.id,
@@ -35,6 +36,7 @@ class ClassActivity {
     this.parentPhone,
     required this.timestamp,
     required this.message,
+    this.branchId = 'kyiv',
   });
 
   /// Returns a dynamically localized message using the current active locale,
@@ -172,6 +174,7 @@ class ClassActivity {
   }
 
   factory ClassActivity.fromJson(Map<String, dynamic> json) {
+    final rawBranch = (json['branchId'] as String?)?.trim();
     return ClassActivity(
       id: json['id'] as String? ?? '',
       type: parseType(json['type'] as String?),
@@ -184,9 +187,10 @@ class ClassActivity {
       parentName: json['parentName'] as String?,
       parentPhone: json['parentPhone'] as String?,
       timestamp: json['timestamp'] != null
-          ? DateTime.tryParse(json['timestamp'] as String) ?? DateTime.now()
+          ? DateTime.tryParse(json['timestamp'].toString()) ?? DateTime.now()
           : DateTime.now(),
       message: json['message'] as String? ?? '',
+      branchId: (rawBranch != null && rawBranch.isNotEmpty) ? rawBranch : 'kyiv',
     );
   }
 
@@ -204,6 +208,7 @@ class ClassActivity {
       if (parentPhone != null) 'parentPhone': parentPhone,
       'timestamp': timestamp.toIso8601String(),
       'message': message,
+      'branchId': branchId,
     };
   }
 }

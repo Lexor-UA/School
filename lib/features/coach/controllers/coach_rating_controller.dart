@@ -57,10 +57,15 @@ class CoachRatingNotifier extends Notifier<CoachRatingState> {
           .snapshots()
           .listen((snapshot) {
         final updated = Map<String, CoachRating>.from(state.ratings);
-        for (final doc in snapshot.docs) {
-          updated[doc.id] = CoachRating.fromMap(doc.data(), doc.id);
+        for (final change in snapshot.docChanges) {
+          if (change.type == DocumentChangeType.removed) {
+            updated.remove(change.doc.id);
+          } else if (change.doc.data() != null) {
+            updated[change.doc.id] = CoachRating.fromMap(change.doc.data()!, change.doc.id);
+          }
         }
         state = state.copyWith(ratings: updated);
+        _persistLocalCache();
       }, onError: (_) {});
       ref.onDispose(() => _firestoreSub?.cancel());
     } catch (_) {}

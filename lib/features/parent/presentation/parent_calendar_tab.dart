@@ -591,36 +591,50 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
                               color.withValues(alpha: 0.18),
                             ]
                           : [
-                              Colors.white.withValues(alpha: 0.95),
-                              const Color(0xFFF0F9FF).withValues(alpha: 0.92),
+                              const Color(0xFFFAFDFF),
+                              const Color(0xFFDCEFFE),
                             ],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     )
-                  : null,
+                  : (isDark
+                      ? null
+                      : const LinearGradient(
+                          colors: [Color(0xFFFAFDFF), Color(0xFFEBF6FF)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        )),
               color: isSelected
                   ? null
                   : (isDark
                       ? const Color(0xFF0B2540)
-                      : Colors.white.withValues(alpha: 0.80)),
+                      : null),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
                 color: isSelected
-                    ? (isDark ? const Color(0xFF00E5FF) : effectiveColor)
+                    ? (isDark ? const Color(0xFF00E5FF) : effectiveColor.withValues(alpha: 0.70))
                     : (isDark
                         ? const Color(0xFF00E5FF).withValues(alpha: 0.20)
-                        : const Color(0xFFBAE6FD)),
-                width: isSelected ? 1.4 : 1.0,
+                        : Colors.white),
+                width: isSelected ? 1.4 : (isDark ? 1.0 : 1.3),
               ),
               boxShadow: isSelected
                   ? [
                       BoxShadow(
-                        color: (isDark ? const Color(0xFF00E5FF) : effectiveColor).withValues(alpha: isDark ? 0.30 : 0.14),
+                        color: (isDark ? const Color(0xFF00E5FF) : effectiveColor).withValues(alpha: isDark ? 0.30 : 0.18),
                         blurRadius: 10,
                         offset: const Offset(0, 3),
                       ),
                     ]
-                  : null,
+                  : (isDark
+                      ? null
+                      : [
+                          BoxShadow(
+                            color: const Color(0xFF0284C7).withValues(alpha: 0.10),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ]),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -632,7 +646,7 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
                     gradient: isSelected
                         ? (isDark
                             ? LinearGradient(colors: [color.withValues(alpha: 0.4), color.withValues(alpha: 0.2)])
-                            : const LinearGradient(colors: [Color(0xFF0284C7), Color(0xFF0369A1)]))
+                            : const LinearGradient(colors: [Color(0xFF0EA5E9), Color(0xFF0284C7)]))
                         : null,
                     color: isSelected ? null : (isDark ? Colors.white.withValues(alpha: 0.10) : const Color(0xFFE0F2FE)),
                     shape: BoxShape.circle,
@@ -787,7 +801,7 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
                     gradient: LinearGradient(
                       colors: isDark
                           ? const [Color(0xFF0E2E50), Color(0xFF081C32)]
-                          : const [Color(0xFF0284C7), Color(0xFF0369A1)],
+                          : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
@@ -795,14 +809,14 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
                     border: Border.all(
                       color: isDark
                           ? const Color(0xFF00E5FF).withValues(alpha: 0.65)
-                          : Colors.white.withValues(alpha: 0.45),
-                      width: 1.4,
+                          : Colors.white.withValues(alpha: 0.50),
+                      width: 1.2,
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.30 : 0.22),
+                        color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0EA5E9)).withValues(alpha: isDark ? 0.30 : 0.22),
                         blurRadius: 10,
-                        offset: const Offset(0, 2),
+                        offset: const Offset(0, 2.5),
                       ),
                     ],
                   ),
@@ -843,17 +857,17 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
                   decoration: BoxDecoration(
                     color: isDark
                         ? const Color(0xFF10B981).withValues(alpha: 0.15)
-                        : Colors.white.withValues(alpha: 0.88),
+                        : Colors.white.withValues(alpha: 0.94),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: isDark
                           ? const Color(0xFF10B981).withValues(alpha: 0.40)
-                          : const Color(0xFFBAE6FD),
-                      width: 0.8,
+                          : const Color(0xFFE2E8F0),
+                      width: 0.9,
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: (isDark ? const Color(0xFF10B981) : const Color(0xFF0284C7)).withValues(alpha: 0.06),
+                        color: (isDark ? const Color(0xFF10B981) : const Color(0xFF0F172A)).withValues(alpha: 0.04),
                         blurRadius: 8,
                         offset: const Offset(0, 2),
                       ),
@@ -899,17 +913,17 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
                   decoration: BoxDecoration(
                     color: isDark
                         ? const Color(0xFF38BDF8).withValues(alpha: 0.12)
-                        : Colors.white.withValues(alpha: 0.88),
+                        : Colors.white.withValues(alpha: 0.94),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: isDark
                           ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
-                          : const Color(0xFFBAE6FD),
-                      width: 0.8,
+                          : const Color(0xFFE2E8F0),
+                      width: 0.9,
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.06),
+                        color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0F172A)).withValues(alpha: 0.04),
                         blurRadius: 8,
                         offset: const Offset(0, 2),
                       ),
@@ -955,17 +969,17 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
                   decoration: BoxDecoration(
                     color: isDark
                         ? const Color(0xFF0284C7).withValues(alpha: 0.15)
-                        : Colors.white.withValues(alpha: 0.88),
+                        : Colors.white.withValues(alpha: 0.94),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: isDark
                           ? const Color(0xFF38BDF8).withValues(alpha: 0.40)
-                          : const Color(0xFFBAE6FD),
-                      width: 0.8,
+                          : const Color(0xFFE2E8F0),
+                      width: 0.9,
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: 0.06),
+                        color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0F172A)).withValues(alpha: 0.04),
                         blurRadius: 8,
                         offset: const Offset(0, 2),
                       ),
@@ -1030,14 +1044,15 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
                       Color(0xFF04101D),
                     ]
                   : const [
-                      Colors.white,
-                      Color(0xFFF0F9FF),
+                      Color(0xFFFAFDFF),
+                      Color(0xFFEEF7FF),
+                      Color(0xFFE2F0FE),
                     ],
             ),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.32) : const Color(0xFFBAE6FD),
-              width: 1.3,
+              color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.32) : Colors.white,
+              width: isDark ? 1.1 : 1.5,
             ),
             boxShadow: isDark
                 ? [
@@ -1054,9 +1069,14 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
                   ]
                 : [
                     BoxShadow(
-                      color: const Color(0xFF0284C7).withValues(alpha: 0.08),
-                      blurRadius: 16,
-                      offset: const Offset(0, 4),
+                      color: const Color(0xFF0284C7).withValues(alpha: 0.15),
+                      blurRadius: 22,
+                      offset: const Offset(0, 7),
+                    ),
+                    BoxShadow(
+                      color: const Color(0xFF0F172A).withValues(alpha: 0.05),
+                      blurRadius: 10,
+                      offset: const Offset(0, 2),
                     ),
                   ],
           ),
@@ -1075,23 +1095,29 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             )
-                          : null),
+                          : const LinearGradient(
+                              colors: [Color(0xFF38BDF8), Color(0xFF0284C7)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            )),
                   color: isPastDay
-                      ? (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0))
-                      : (isDark ? null : currentTheme.accentPrimary.withValues(alpha: 0.12)),
+                      ? (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2F1FE))
+                      : null,
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: isPastDay
-                        ? (isDark ? const Color(0xFF64748B) : const Color(0xFFCBD5E1))
-                        : (isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.65) : currentTheme.accentPrimary),
-                    width: 1.2,
+                        ? (isDark ? const Color(0xFF64748B) : const Color(0xFF93C5FD))
+                        : (isDark
+                            ? const Color(0xFF00E5FF).withValues(alpha: 0.65)
+                            : Colors.white.withValues(alpha: 0.75)),
+                    width: isDark ? 1.1 : 1.4,
                   ),
-                  boxShadow: !isPastDay && isDark
+                  boxShadow: !isPastDay
                       ? [
                           BoxShadow(
-                            color: const Color(0xFF00E5FF).withValues(alpha: 0.30),
+                            color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.30 : 0.28),
                             blurRadius: 12,
-                            offset: const Offset(0, 2),
+                            offset: const Offset(0, 3),
                           ),
                         ]
                       : null,
@@ -1100,8 +1126,8 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
                   child: Icon(
                     isPastDay ? LucideIcons.calendarX2 : LucideIcons.calendarCheck,
                     color: isPastDay
-                        ? (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))
-                        : (isDark ? const Color(0xFF00E5FF) : currentTheme.accentPrimary),
+                        ? (isDark ? const Color(0xFF94A3B8) : const Color(0xFF334E68))
+                        : (isDark ? const Color(0xFF00E5FF) : Colors.white),
                     size: 20,
                   ),
                 ),
@@ -1139,7 +1165,7 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
                       gradient: LinearGradient(
                         colors: isDark
                             ? const [Color(0xFF0E2E50), Color(0xFF081C32)]
-                            : const [Color(0xFF0284C7), Color(0xFF0369A1)],
+                            : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
@@ -1147,12 +1173,12 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
                       border: Border.all(
                         color: isDark
                             ? const Color(0xFF00E5FF).withValues(alpha: 0.65)
-                            : Colors.white.withValues(alpha: 0.35),
-                        width: 1.4,
+                            : Colors.white.withValues(alpha: 0.45),
+                        width: 1.2,
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.30 : 0.18),
+                          color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0EA5E9)).withValues(alpha: isDark ? 0.30 : 0.22),
                           blurRadius: 14,
                           offset: const Offset(0, 4),
                         ),

@@ -392,14 +392,16 @@ class ParentEnrolledClassCard extends ConsumerWidget {
                       Color(0xFF04101D),
                     ]
                   : const [
-                      Colors.white,
-                      Color(0xFFF0F9FF),
+                      Color(0xFFFAFDFF),
+                      Color(0xFFEEF7FF),
+                      Color(0xFFE2F0FE),
                     ],
+              stops: isDark ? null : const [0.0, 0.55, 1.0],
             ),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.32) : const Color(0xFFBAE6FD),
-              width: 1.3,
+              color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.32) : Colors.white,
+              width: isDark ? 1.3 : 1.5,
             ),
             boxShadow: isDark
                 ? [
@@ -416,9 +418,14 @@ class ParentEnrolledClassCard extends ConsumerWidget {
                   ]
                 : [
                     BoxShadow(
-                      color: const Color(0xFF0284C7).withValues(alpha: 0.08),
-                      blurRadius: 14,
-                      offset: const Offset(0, 4),
+                      color: const Color(0xFF0284C7).withValues(alpha: 0.14),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
+                    ),
+                    BoxShadow(
+                      color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
                     ),
                   ],
           ),
@@ -1021,7 +1028,7 @@ class ParentEnrolledClassCard extends ConsumerWidget {
                                 gradient: LinearGradient(
                                   colors: isDark
                                       ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
-                                      : const [Color(0xFF0284C7), Color(0xFF0369A1)],
+                                      : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
                                 ),
@@ -1249,14 +1256,16 @@ class ParentAvailableClassCard extends ConsumerWidget {
                       Color(0xFF04101D),
                     ]
                   : const [
-                      Colors.white,
-                      Color(0xFFF0F9FF),
+                      Color(0xFFFAFDFF),
+                      Color(0xFFEEF7FF),
+                      Color(0xFFE2F0FE),
                     ],
+              stops: isDark ? null : const [0.0, 0.55, 1.0],
             ),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.32) : const Color(0xFFBAE6FD),
-              width: 1.3,
+              color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.32) : Colors.white,
+              width: isDark ? 1.3 : 1.5,
             ),
             boxShadow: isDark
                 ? [
@@ -1273,9 +1282,14 @@ class ParentAvailableClassCard extends ConsumerWidget {
                   ]
                 : [
                     BoxShadow(
-                      color: const Color(0xFF0284C7).withValues(alpha: 0.08),
-                      blurRadius: 14,
-                      offset: const Offset(0, 4),
+                      color: const Color(0xFF0284C7).withValues(alpha: 0.14),
+                      blurRadius: 18,
+                      offset: const Offset(0, 6),
+                    ),
+                    BoxShadow(
+                      color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
                     ),
                   ],
           ),
@@ -1527,7 +1541,7 @@ class ParentAvailableClassCard extends ConsumerWidget {
                           gradient: LinearGradient(
                             colors: isDark
                                 ? const [Color(0xFF00E5FF), Color(0xFF0077B6)]
-                                : const [Color(0xFF0284C7), Color(0xFF0369A1)],
+                                : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                           ),

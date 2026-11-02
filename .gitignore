@@ -44,4 +44,11 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 
+# Environment & Secret files (Never commit keys!)
+.env
+.env.*
+*.env
+functions/.env
+functions/.env.*
+
 scratch/

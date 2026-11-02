@@ -23,17 +23,29 @@ import 'package:swimming_school_app/features/tenancy/utils/branch_timezone_helpe
 part 'schedule_controller.g.dart';
 
 final classActivitiesStreamProvider = StreamProvider<List<ClassActivity>>((ref) {
+  final tenancyState = ref.watch(tenancyControllerProvider);
+  final activeBranchId = tenancyState.activeBranchId;
+  final isAllLocations = tenancyState.isAllLocationsSelected;
+
   return FirebaseFirestore.instance
       .collection('class_activities')
       .orderBy('timestamp', descending: true)
-      .limit(60)
+      .limit(80)
       .snapshots()
       .map((snapshot) {
-    return snapshot.docs.map((doc) {
+    final list = <ClassActivity>[];
+    for (final doc in snapshot.docs) {
       final data = Map<String, dynamic>.from(doc.data() as Map);
       data['id'] = doc.id;
-      return ClassActivity.fromJson(data);
-    }).toList();
+      if (data['timestamp'] is Timestamp) {
+        data['timestamp'] = (data['timestamp'] as Timestamp).toDate().toIso8601String();
+      }
+      final act = ClassActivity.fromJson(data);
+      if (isAllLocations || activeBranchId == null || act.branchId == activeBranchId) {
+        list.add(act);
+      }
+    }
+    return list;
   });
 });
 
@@ -777,6 +789,7 @@ class ScheduleController extends _$ScheduleController {
           attendeeName: enrolledNames,
           parentName: user.name,
           parentPhone: user.phone,
+          branchId: bookedClass!.branchId,
           message: 'schedule.log_new_booking'.tr(namedArgs: {
             'names': enrolledNames,
             'title': bookedClass!.title,
@@ -868,7 +881,7 @@ class ScheduleController extends _$ScheduleController {
           }
 
           final bookedSubMap = data['bookedSubscriptions'] as Map?;
-          final Set<String> targetSubIds = {};
+          final Map<String, int> refundCountBySubId = {};
 
           for (final mId in membersToRemove) {
             final bookedSubId = bookedSubMap?[mId] as String?;
@@ -878,26 +891,29 @@ class ScheduleController extends _$ScheduleController {
                 : (activeSubId != null && activeSubId.isNotEmpty ? activeSubId : null);
 
             if (subId != null && subId.isNotEmpty) {
-              targetSubIds.add(subId);
+              refundCountBySubId[subId] = isSplitClass
+                  ? 1
+                  : ((refundCountBySubId[subId] ?? 0) + 1);
             }
           }
 
           // 1. Fetch all subscriptions first (all transaction reads must execute before writes)
           final Map<String, DocumentSnapshot> subDocs = {};
-          for (final subId in targetSubIds) {
+          for (final subId in refundCountBySubId.keys) {
             final subRef = FirebaseFirestore.instance.collection('subscriptions').doc(subId);
             subDocs[subId] = await transaction.get(subRef);
           }
 
           // 2. Apply subscription refunds (writes)
-          for (final subId in targetSubIds) {
-            final subDoc = subDocs[subId];
+          for (final entry in refundCountBySubId.entries) {
+            final subDoc = subDocs[entry.key];
+            final refundCount = entry.value;
             if (subDoc != null && subDoc.exists) {
               final subData = Map<String, dynamic>.from(subDoc.data()! as Map);
               final remainingClasses = subData['remainingClasses'] as int? ?? 0;
-              final totalClasses = subData['totalClasses'] as int? ?? remainingClasses;
+              final totalClasses = subData['totalClasses'] as int? ?? (remainingClasses + refundCount);
               if (remainingClasses < totalClasses) {
-                int newRemaining = (remainingClasses + 1).clamp(0, totalClasses);
+                int newRemaining = (remainingClasses + refundCount).clamp(0, totalClasses);
                 transaction.update(subDoc.reference, {
                   'remainingClasses': newRemaining,
                   'isActive': true,
@@ -926,7 +942,7 @@ class ScheduleController extends _$ScheduleController {
       }, timeout: const Duration(seconds: 10), maxAttempts: 2);
       
       if (success && cancelledClass != null) {
-        removeParticipantsFromClasses(removedMembers);
+        removeParticipantsFromClasses(removedMembers, onlyClassId: classId);
         _logActivity(
           type: ClassActivityType.cancellation,
           classId: classId,
@@ -937,6 +953,7 @@ class ScheduleController extends _$ScheduleController {
           attendeeName: ownerName,
           parentName: childId != user.id ? user.name : null,
           parentPhone: user.phone,
+          branchId: cancelledClass!.branchId,
           message: cancelledClass!.isSplit
               ? 'schedule.log_cancel_split'.tr(namedArgs: {
                   'title': cancelledClass!.title,
@@ -1712,6 +1729,7 @@ class ScheduleController extends _$ScheduleController {
         classTitle: title,
         coachId: coachId,
         coachName: coachName,
+        branchId: currentBranchId,
         message: 'schedule.log_rescheduled'.tr(namedArgs: {
           'title': title,
           'slot': slotStr,
@@ -1801,8 +1819,15 @@ class ScheduleController extends _$ScheduleController {
       final batch = FirebaseFirestore.instance.batch();
       for (final c in matchingClasses) {
         final docRef = FirebaseFirestore.instance.collection('classes').doc(c.id);
-        final newStart = newStartTime != null
-            ? DateTime(c.startTime.year, c.startTime.month, c.startTime.day, newStartTime.hour, newStartTime.minute)
+        final cLocal = c.branchStartTime;
+        final newStartLocal = newStartTime != null
+            ? BranchTimezoneHelper.toBranchLocalTime(newStartTime, c.branchId)
+            : null;
+        final newStart = newStartLocal != null
+            ? BranchTimezoneHelper.toUtc(
+                DateTime(cLocal.year, cLocal.month, cLocal.day, newStartLocal.hour, newStartLocal.minute),
+                c.branchId,
+              )
             : c.startTime;
         final duration = (newStartTime != null && newEndTime != null)
             ? newEndTime.difference(newStartTime)
@@ -1837,8 +1862,15 @@ class ScheduleController extends _$ScheduleController {
       final updatedList = currentList.map((c) {
         final isMatch = matchingClasses.any((m) => m.id == c.id);
         if (!isMatch) return c;
-        final newStart = newStartTime != null
-            ? DateTime(c.startTime.year, c.startTime.month, c.startTime.day, newStartTime.hour, newStartTime.minute)
+        final cLocal = c.branchStartTime;
+        final newStartLocal = newStartTime != null
+            ? BranchTimezoneHelper.toBranchLocalTime(newStartTime, c.branchId)
+            : null;
+        final newStart = newStartLocal != null
+            ? BranchTimezoneHelper.toUtc(
+                DateTime(cLocal.year, cLocal.month, cLocal.day, newStartLocal.hour, newStartLocal.minute),
+                c.branchId,
+              )
             : c.startTime;
         final duration = (newStartTime != null && newEndTime != null)
             ? newEndTime.difference(newStartTime)
@@ -1937,6 +1969,7 @@ class ScheduleController extends _$ScheduleController {
       String title = 'schedule.class_default'.tr();
       String coachId = '';
       String coachName = '';
+      String classBranchId = ref.read(effectiveBranchProvider).id;
       List<String> enrolledChildIds = [];
       List<String> attendedChildIds = [];
       DateTime? classStartTime;
@@ -1947,6 +1980,9 @@ class ScheduleController extends _$ScheduleController {
         title = data['title'] as String? ?? title;
         coachId = data['coachId'] as String? ?? coachId;
         coachName = data['coachName'] as String? ?? coachName;
+        classBranchId = (data['branchId'] as String?)?.trim().isNotEmpty == true
+            ? (data['branchId'] as String).trim()
+            : classBranchId;
         enrolledChildIds = List<String>.from(data['enrolledChildIds'] ?? []);
         attendedChildIds = List<String>.from(data['attendedChildIds'] ?? []);
         if (data['startTime'] is Timestamp) {
@@ -1960,16 +1996,20 @@ class ScheduleController extends _$ScheduleController {
       }
 
       // Pre-resolve subscriptions to refund (only for future classes and non-attended participants)
-      final Set<String> targetSubIds = {};
+      final Map<String, int> refundCountBySubId = {};
       final bool isFutureClass = classStartTime == null || classStartTime.isAfter(DateTime.now());
+      final bool isSplitClass = title.toLowerCase().contains('спліт') || title.toLowerCase().contains('split');
       
       if (isFutureClass && enrolledChildIds.isNotEmpty) {
         for (final childId in enrolledChildIds) {
           if (attendedChildIds.contains(childId)) continue;
           try {
             final bookedSubId = bookedSubMap?[childId] as String?;
-            if (bookedSubId != null) {
-              targetSubIds.add(bookedSubId);
+            if (bookedSubId != null && bookedSubId.trim().isNotEmpty) {
+              final cleanSubId = bookedSubId.trim();
+              refundCountBySubId[cleanSubId] = isSplitClass
+                  ? 1
+                  : ((refundCountBySubId[cleanSubId] ?? 0) + 1);
               continue;
             }
 
@@ -2015,7 +2055,9 @@ class ScheduleController extends _$ScheduleController {
                   orElse: () => subsSnap.docs.first,
                 );
 
-                targetSubIds.add(targetSub.id);
+                refundCountBySubId[targetSub.id] = isSplitClass
+                    ? 1
+                    : ((refundCountBySubId[targetSub.id] ?? 0) + 1);
               }
             }
           } catch (refundErr) {
@@ -2030,21 +2072,22 @@ class ScheduleController extends _$ScheduleController {
         
         // Fetch all subscriptions in transaction
         final Map<String, DocumentSnapshot> subDocs = {};
-        for (final subId in targetSubIds) {
+        for (final subId in refundCountBySubId.keys) {
           final subRef = FirebaseFirestore.instance.collection('subscriptions').doc(subId);
           subDocs[subId] = await transaction.get(subRef);
         }
         
         // Apply refunds
-        for (final subId in targetSubIds) {
-          final subDoc = subDocs[subId];
+        for (final entry in refundCountBySubId.entries) {
+          final subDoc = subDocs[entry.key];
+          final refundCount = entry.value;
           if (subDoc != null && subDoc.exists) {
             final subData = subDoc.data() as Map<String, dynamic>;
             final curRemaining = (subData['remainingClasses'] as int? ?? 0);
-            final totalClasses = (subData['totalClasses'] as int? ?? curRemaining + 1);
+            final totalClasses = (subData['totalClasses'] as int? ?? curRemaining + refundCount);
             if (curRemaining < totalClasses) {
               transaction.update(subDoc.reference, {
-                'remainingClasses': (curRemaining + 1).clamp(0, totalClasses),
+                'remainingClasses': (curRemaining + refundCount).clamp(0, totalClasses),
                 'isActive': true,
               });
             }
@@ -2066,6 +2109,7 @@ class ScheduleController extends _$ScheduleController {
         classTitle: title,
         coachId: coachId,
         coachName: coachName,
+        branchId: classBranchId,
         message: enrolledChildIds.isNotEmpty
             ? 'schedule.log_class_cancelled_with_refund'.tr(namedArgs: {
                 'title': title,
@@ -2081,11 +2125,13 @@ class ScheduleController extends _$ScheduleController {
     }
   }
 
-  /// Optimistically removes participants from all scheduled classes in memory and state.
-  void removeParticipantsFromClasses(List<String> participantIds) {
+  /// Optimistically removes participants from scheduled classes in memory and state.
+  /// When [onlyClassId] is provided, removes participants only from that specific class.
+  void removeParticipantsFromClasses(List<String> participantIds, {String? onlyClassId}) {
     if (participantIds.isEmpty) return;
     final currentList = state.value ?? cachedClasses ?? [];
     final updated = currentList.map((c) {
+      if (onlyClassId != null && c.id != onlyClassId) return c;
       final hasEnrolled = c.enrolledChildIds.any((id) => participantIds.contains(id));
       final hasAttended = c.attendedChildIds.any((id) => participantIds.contains(id));
       if (hasEnrolled || hasAttended) {
@@ -2112,9 +2158,13 @@ class ScheduleController extends _$ScheduleController {
     String? attendeeName,
     String? parentName,
     String? parentPhone,
+    String? branchId,
     required String message,
   }) async {
     try {
+      final effectiveBranch = (branchId != null && branchId.trim().isNotEmpty)
+          ? branchId.trim()
+          : ref.read(effectiveBranchProvider).id;
       final docRef = FirebaseFirestore.instance.collection('class_activities').doc();
       final act = ClassActivity(
         id: docRef.id,
@@ -2129,6 +2179,7 @@ class ScheduleController extends _$ScheduleController {
         parentPhone: parentPhone,
         timestamp: DateTime.now(),
         message: message,
+        branchId: effectiveBranch,
       );
       await docRef.set(act.toJson());
     } catch (e) {

@@ -16,7 +16,10 @@ class ChatRepository {
       if (branchId == null || branchId.isEmpty) {
         return list;
       }
-      return list.where((d) => d.branchId == branchId).toList();
+      return list.where((d) {
+        final effectiveBranch = d.branchId.isEmpty ? 'kyiv' : d.branchId;
+        return effectiveBranch == branchId;
+      }).toList();
     });
   }
 

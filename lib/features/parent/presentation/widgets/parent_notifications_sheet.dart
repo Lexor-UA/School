@@ -69,27 +69,29 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
                       Color(0xFF04101D), // Deep rich oceanic at bottom
                     ]
                   : const [
-                      Color(0xFFFFFFFF),
-                      Color(0xFFF1F8FF),
+                      Color(0xFFFAFDFF),
+                      Color(0xFFEEF7FF),
+                      Color(0xFFE2F0FE),
                     ],
+              stops: isDarkMode ? null : const [0.0, 0.55, 1.0],
             ),
             borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
             border: Border.all(
               color: isDarkMode
                   ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
-                  : const Color(0xFFBAE6FD),
-              width: 1.2,
+                  : Colors.white,
+              width: isDarkMode ? 1.1 : 1.5,
             ),
             boxShadow: [
               BoxShadow(
                 color: isDarkMode
                     ? const Color(0xFF00E5FF).withValues(alpha: 0.16)
-                    : const Color(0xFF0284C7).withValues(alpha: 0.12),
+                    : const Color(0xFF0284C7).withValues(alpha: 0.18),
                 blurRadius: 36,
                 offset: const Offset(0, -6),
               ),
               BoxShadow(
-                color: Colors.black.withValues(alpha: isDarkMode ? 0.90 : 0.25),
+                color: Colors.black.withValues(alpha: isDarkMode ? 0.90 : 0.10),
                 blurRadius: 32,
                 offset: const Offset(0, -10),
               ),
@@ -132,22 +134,32 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
                                   gradient: LinearGradient(
                                     colors: isDarkMode
                                         ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
-                                        : const [Color(0xFF0284C7), Color(0xFF0369A1)],
+                                        : const [Color(0xFF38BDF8), Color(0xFF0284C7)],
                                     begin: Alignment.topLeft,
                                     end: Alignment.bottomRight,
                                   ),
                                   borderRadius: BorderRadius.circular(14),
+                                  border: isDarkMode
+                                      ? null
+                                      : Border.all(
+                                          color: Colors.white.withValues(alpha: 0.55),
+                                          width: 1.2,
+                                        ),
                                   boxShadow: [
                                     BoxShadow(
                                       color: isDarkMode
                                           ? const Color(0xFF00E5FF).withValues(alpha: 0.45)
-                                          : const Color(0xFF0284C7).withValues(alpha: 0.25),
-                                      blurRadius: 12,
+                                          : const Color(0xFF0284C7).withValues(alpha: 0.30),
+                                      blurRadius: 10,
                                       offset: const Offset(0, 3),
                                     ),
                                   ],
                                 ),
-                                child: const Icon(LucideIcons.bell, color: Colors.white, size: 20),
+                                child: const Icon(
+                                  LucideIcons.bell,
+                                  color: Colors.white,
+                                  size: 20,
+                                ),
                               ),
                               const SizedBox(width: 12),
                               Expanded(
@@ -227,12 +239,12 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
                                       decoration: BoxDecoration(
                                         color: isDarkMode
                                             ? const Color(0xFFEF4444).withValues(alpha: 0.14)
-                                            : const Color(0xFFFEE2E2),
+                                            : const Color(0xFFFFF1F2),
                                         borderRadius: BorderRadius.circular(12),
                                         border: Border.all(
                                           color: isDarkMode
                                               ? const Color(0xFFEF4444).withValues(alpha: 0.40)
-                                              : const Color(0xFFFCA5A5),
+                                              : const Color(0xFFFECDD3),
                                           width: 1.0,
                                         ),
                                       ),
@@ -241,14 +253,14 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
                                         children: [
                                           Icon(
                                             LucideIcons.trash2,
-                                            color: isDarkMode ? const Color(0xFFF87171) : const Color(0xFFDC2626),
+                                            color: isDarkMode ? const Color(0xFFF87171) : const Color(0xFFE11D48),
                                             size: 14,
                                           ),
                                           const SizedBox(width: 4),
                                           Text(
                                             'notifications.clear'.tr(),
                                             style: TextStyle(
-                                              color: isDarkMode ? const Color(0xFFF87171) : const Color(0xFFDC2626),
+                                              color: isDarkMode ? const Color(0xFFF87171) : const Color(0xFFE11D48),
                                               fontSize: 11,
                                               fontWeight: FontWeight.w700,
                                             ),
@@ -391,7 +403,7 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
                           ),
                           const SizedBox(height: 16),
 
-                          // Premium Tactile Close Button (Contrast Sapphire with Neon Cyan Rim)
+                          // Premium Tactile Close Button (Contrast Sapphire in Dark / Sky-Sapphire Satin in Light)
                           InkWell(
                             onTap: () => Navigator.pop(context),
                             borderRadius: BorderRadius.circular(16),
@@ -406,8 +418,8 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
                                           Color(0xFF081C32), // Deep sapphire
                                         ]
                                       : const [
-                                          Color(0xFFF1F5F9),
-                                          Color(0xFFE2E8F0),
+                                          Color(0xFFE6F4FE),
+                                          Color(0xFFD2ECFD),
                                         ],
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
@@ -416,16 +428,16 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
                                 border: Border.all(
                                   color: isDarkMode
                                       ? const Color(0xFF00E5FF).withValues(alpha: 0.65)
-                                      : const Color(0xFFCBD5E1),
-                                  width: 1.2,
+                                      : const Color(0xFF93C5FD),
+                                  width: isDarkMode ? 1.1 : 1.2,
                                 ),
                                 boxShadow: [
                                   BoxShadow(
                                     color: isDarkMode
                                         ? const Color(0xFF00E5FF).withValues(alpha: 0.22)
-                                        : Colors.black.withValues(alpha: 0.03),
-                                    blurRadius: 14,
-                                    offset: const Offset(0, 3),
+                                        : const Color(0xFF0284C7).withValues(alpha: 0.10),
+                                    blurRadius: 12,
+                                    offset: const Offset(0, 2),
                                   ),
                                   if (isDarkMode)
                                     BoxShadow(
@@ -439,7 +451,7 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
                                 child: Text(
                                   'parent.close'.tr() == 'parent.close' ? 'Закрити' : 'parent.close'.tr(),
                                   style: TextStyle(
-                                    color: isDarkMode ? const Color(0xFFE0F7FA) : const Color(0xFF0F172A),
+                                    color: isDarkMode ? const Color(0xFFE0F7FA) : const Color(0xFF0C1E35),
                                     fontWeight: FontWeight.w800,
                                     fontSize: 15.5,
                                     letterSpacing: 0.3,
@@ -467,7 +479,7 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
     required Color textColor,
     required Color textSubColor,
   }) {
-    // Determine category-specific jewel colors for icons
+    // Determine category-specific jewel colors for icons (Variant 1 Jewel Gradients)
     List<Color> badgeColors;
     Color badgeGlow;
 
@@ -475,12 +487,14 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
     final lowerMsg = notif.message.toLowerCase();
 
     if (notif.actionType == 'family_invite' || lowerTitle.contains('сім')) {
-      badgeColors = const [Color(0xFF10B981), Color(0xFF06B6D4)];
+      badgeColors = isDark
+          ? const [Color(0xFF10B981), Color(0xFF06B6D4)]
+          : const [Color(0xFF10B981), Color(0xFF059669)];
       badgeGlow = const Color(0xFF10B981);
     } else if (notif.actionType == 'calendar' || lowerTitle.contains('тренуван') || lowerTitle.contains('розклад')) {
       badgeColors = isDark
           ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
-          : const [Color(0xFF0284C7), Color(0xFF0369A1)];
+          : const [Color(0xFF38BDF8), Color(0xFF0284C7)];
       badgeGlow = isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7);
     } else if (lowerTitle.contains('досягнен') || lowerTitle.contains('бейдж') || lowerTitle.contains('нагород') || lowerMsg.contains('акула')) {
       badgeColors = const [Color(0xFFA855F7), Color(0xFF6366F1)];
@@ -493,7 +507,7 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
       badgeGlow = const Color(0xFF10B981);
     } else {
       badgeColors = const [Color(0xFF38BDF8), Color(0xFF0284C7)];
-      badgeGlow = const Color(0xFF38BDF8);
+      badgeGlow = const Color(0xFF0284C7);
     }
 
     final isFamilyInvite = notif.actionType == 'family_invite';
@@ -515,28 +529,30 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
                       Color(0xFF0B253F),
                     ])
               : (notif.isRead
-                  ? const [Color(0xFFFFFFFF), Color(0xFFF8FAFC)]
-                  : const [Color(0xFFFFFFFF), Color(0xFFF0F9FF)]),
+                  ? const [Color(0xFFFFFFFF), Color(0xFFEEF7FF)]
+                  : const [Color(0xFFFFFFFF), Color(0xFFE4F2FE)]),
         ),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: notif.isRead
               ? (isDark
                   ? const Color(0xFF00E5FF).withValues(alpha: 0.24)
-                  : const Color(0xFFE2E8F0))
+                  : Colors.white)
               : (isDark
                   ? const Color(0xFF00E5FF).withValues(alpha: 0.55)
-                  : const Color(0xFFBAE6FD)),
-          width: notif.isRead ? 1.1 : 1.3,
+                  : const Color(0xFF7DD3FC)),
+          width: isDark ? (notif.isRead ? 1.1 : 1.2) : 1.4,
         ),
         boxShadow: [
           BoxShadow(
-            color: badgeGlow.withValues(alpha: isDark ? 0.12 : 0.08),
+            color: badgeGlow.withValues(alpha: isDark ? 0.12 : 0.12),
             blurRadius: 14,
             offset: const Offset(0, 4),
           ),
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
+            color: isDark
+                ? Colors.black.withValues(alpha: 0.25)
+                : const Color(0xFF0284C7).withValues(alpha: 0.08),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
@@ -545,7 +561,7 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Vibrant Jewel Gradient Icon Badge
+          // Vibrant Jewel Gradient Icon Badge (Variant 1)
           Container(
             width: 44,
             height: 44,
@@ -556,16 +572,26 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
                 end: Alignment.bottomRight,
               ),
               borderRadius: BorderRadius.circular(14),
+              border: isDark
+                  ? null
+                  : Border.all(
+                      color: Colors.white.withValues(alpha: 0.55),
+                      width: 1.2,
+                    ),
               boxShadow: [
                 BoxShadow(
-                  color: badgeGlow.withValues(alpha: isDark ? 0.40 : 0.25),
+                  color: badgeGlow.withValues(alpha: isDark ? 0.40 : 0.30),
                   blurRadius: 10,
                   offset: const Offset(0, 3),
                 ),
               ],
             ),
             child: Center(
-              child: Icon(notif.icon, color: Colors.white, size: 21),
+              child: Icon(
+                notif.icon,
+                color: Colors.white,
+                size: 21,
+              ),
             ),
           ),
           const SizedBox(width: 14),
@@ -673,13 +699,22 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                           decoration: BoxDecoration(
-                            color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                                .withValues(alpha: 0.14),
+                            gradient: isDark
+                                ? null
+                                : const LinearGradient(
+                                    colors: [Color(0xFFDCEFFE), Color(0xFFBAE6FD)],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
+                            color: isDark
+                                ? const Color(0xFF00E5FF).withValues(alpha: 0.14)
+                                : null,
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
-                              color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                                  .withValues(alpha: 0.35),
-                              width: 1.0,
+                              color: isDark
+                                  ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                                  : const Color(0xFF7DD3FC),
+                              width: 1.1,
                             ),
                           ),
                           child: Row(

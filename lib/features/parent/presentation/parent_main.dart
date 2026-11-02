@@ -111,14 +111,15 @@ class _ParentMainState extends ConsumerState<ParentMain> {
                   ]
                 : [
                     BoxShadow(
-                      color: const Color(0xFF0284C7).withValues(alpha: 0.16),
-                      blurRadius: 24,
+                      color: const Color(0xFF0284C7).withValues(alpha: 0.18),
+                      blurRadius: 28,
+                      spreadRadius: -1,
                       offset: const Offset(0, 8),
                     ),
                     BoxShadow(
                       color: const Color(0xFF0F172A).withValues(alpha: 0.08),
-                      blurRadius: 10,
-                      offset: const Offset(0, 2),
+                      blurRadius: 16,
+                      offset: const Offset(0, 4),
                     ),
                   ],
           ),
@@ -130,51 +131,68 @@ class _ParentMainState extends ConsumerState<ParentMain> {
                 borderRadius: BorderRadius.circular(32),
                 // 100% solid & opaque background - zero transparency
                 gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                   colors: themeConfig.isDark
                       ? const [
                           Color(0xFF0E2C4D),
                           Color(0xFF07192C),
                         ]
                       : const [
-                          Color(0xFFFFFFFF),
-                          Color(0xFFF8FAFC),
+                          Color(0xFFFAFDFF),
+                          Color(0xFFEEF7FF),
+                          Color(0xFFE2F0FE),
                         ],
                 ),
                 border: Border.all(
                   color: themeConfig.isDark
                       ? const Color(0xFF00E5FF).withValues(alpha: 0.40)
-                      : const Color(0xFFBAE6FD),
-                  width: 1.2,
+                      : Colors.white,
+                  width: themeConfig.isDark ? 1.1 : 1.5,
                 ),
               ),
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
               child: GNav(
-                rippleColor: themeConfig.accentPrimary.withValues(alpha: 0.1),
-                hoverColor: themeConfig.accentPrimary.withValues(alpha: 0.1),
+                rippleColor: themeConfig.accentPrimary.withValues(alpha: 0.12),
+                hoverColor: themeConfig.accentPrimary.withValues(alpha: 0.10),
                 gap: 6,
-                activeColor: themeConfig.isDark ? Colors.white : const Color(0xFF0284C7),
+                activeColor: Colors.white,
                 iconSize: 20,
-                textStyle: TextStyle(
+                textStyle: const TextStyle(
                   fontWeight: FontWeight.w800,
                   fontSize: 12.0,
-                  color: themeConfig.isDark ? Colors.white : const Color(0xFF0284C7),
+                  color: Colors.white,
                   letterSpacing: 0.2,
                 ),
                 tabBorderRadius: 20,
                 tabActiveBorder: Border.all(
                   color: themeConfig.isDark
                       ? const Color(0xFF00E5FF).withValues(alpha: 0.50)
-                      : const Color(0xFF38BDF8).withValues(alpha: 0.50),
+                      : Colors.white.withValues(alpha: 0.55),
                   width: 1.0,
                 ),
+                tabShadow: themeConfig.isDark
+                    ? null
+                    : [
+                        BoxShadow(
+                          color: const Color(0xFF0284C7).withValues(alpha: 0.28),
+                          blurRadius: 10,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                 duration: const Duration(milliseconds: 300),
+                tabBackgroundGradient: themeConfig.isDark
+                    ? null
+                    : const LinearGradient(
+                        colors: [Color(0xFF0EA5E9), Color(0xFF0284C7)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
                 tabBackgroundColor: themeConfig.isDark
                     ? themeConfig.accentPrimary.withValues(alpha: 0.30)
-                    : const Color(0xFF0284C7).withValues(alpha: 0.12),
-                color: themeConfig.isDark ? Colors.white60 : const Color(0xFF64748B),
+                    : const Color(0xFF0284C7),
+                color: themeConfig.isDark ? Colors.white60 : const Color(0xFF334E68),
                 tabs: [
                   GButton(icon: LucideIcons.home, text: 'parent.tab_home'.tr()),
                   GButton(icon: LucideIcons.calendarDays, text: 'parent.tab_calendar'.tr()),

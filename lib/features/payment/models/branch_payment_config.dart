@@ -48,7 +48,7 @@ class BranchPaymentConfig {
     },
   );
 
-  /// Конфігурація шлюзу для CitySwim Vienna (🇦🇹 Stripe, EUR €)
+  /// Конфігурація шлюзу для CitySwim Vienna (🇦🇹 Stripe / IBAN, EUR €)
   static const BranchPaymentConfig vienna = BranchPaymentConfig(
     branchId: 'vienna',
     organizationId: 'cityswim',
@@ -59,13 +59,12 @@ class BranchPaymentConfig {
     supportedMethods: ['apple_pay', 'google_pay', 'card', 'sepa', 'eps'],
     isTestMode: true,
     legalEntityDetails: {
-      'companyName': 'CitySwim Vienna GmbH',
-      'taxIdLabel': 'UID-Nummer',
-      'taxId': 'ATU78945612',
-      'address': 'In der Au 1, 3400 Klosterneuburg, HappyLand',
-      'iban': 'AT893700000001234567',
-      'bankName': 'Erste Bank der oesterreichischen Sparkassen AG',
-      'zvrNumber': '987654321',
+      'companyName': 'Andrii Forys',
+      'taxIdLabel': '',
+      'taxId': '',
+      'address': 'HappyLand Klosterneuburg (In der Au 1, 3400 Klosterneuburg)',
+      'iban': 'AT891400000910262955',
+      'bankName': '',
       'country': 'Österreich',
     },
   );
@@ -120,6 +119,21 @@ class BranchPaymentConfig {
     final Map<String, String> details = rawDetails != null
         ? rawDetails.map((k, v) => MapEntry(k, v.toString()))
         : Map<String, String>.from(base.legalEntityDetails);
+
+    if (defaultBranchId == 'vienna') {
+      if (details['companyName'] == 'CitySwim Vienna GmbH' || (details['companyName'] ?? '').isEmpty) {
+        details['companyName'] = 'Andrii Forys';
+      }
+      if (details['iban'] == 'AT893700000001234567' || (details['iban'] ?? '').isEmpty) {
+        details['iban'] = 'AT891400000910262955';
+      }
+      if (details['taxId'] == 'ATU78945612') {
+        details['taxId'] = '';
+      }
+      if (details['bankName'] == 'Erste Bank der oesterreichischen Sparkassen AG') {
+        details['bankName'] = '';
+      }
+    }
 
     return BranchPaymentConfig(
       branchId: map['branchId'] as String? ?? base.branchId,

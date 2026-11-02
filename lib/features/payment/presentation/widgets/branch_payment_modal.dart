@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
 import 'package:swimming_school_app/features/payment/models/branch_payment_config.dart';
 import 'package:swimming_school_app/features/payment/models/payment_receipt.dart';
@@ -61,10 +63,39 @@ class BranchPaymentModal extends ConsumerStatefulWidget {
   ConsumerState<BranchPaymentModal> createState() => _BranchPaymentModalState();
 }
 
-class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal> {
+class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
+    with WidgetsBindingObserver {
   bool _isProcessing = false;
   String? _errorMessage;
   PaymentReceipt? _completedReceipt;
+  String? _activeLiqPayOrderId;
+  String? _activeCheckoutUrl;
+  bool _hasLaunchedCheckout = false;
+  StreamSubscription<Map<String, dynamic>?>? _liqPayOrderSub;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _liqPayOrderSub?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        _activeLiqPayOrderId != null &&
+        _completedReceipt == null) {
+      ref
+          .read(branchPaymentServiceProvider)
+          .requestLiqPayOrderStatusCheck(_activeLiqPayOrderId!);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -188,24 +219,32 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.15),
+                color: isVienna
+                    ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.15)
+                    : const Color(0xFF10B981).withValues(alpha: isDark ? 0.18 : 0.12),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.4),
+                  color: isVienna
+                      ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.4)
+                      : const Color(0xFF10B981).withValues(alpha: 0.45),
                 ),
               ),
               child: Row(
                 children: [
                   Icon(
-                    LucideIcons.landmark,
-                    color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                    isVienna ? LucideIcons.landmark : LucideIcons.zap,
+                    color: isVienna
+                        ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                        : (isDark ? const Color(0xFF34D399) : const Color(0xFF059669)),
                     size: 14,
                   ),
                   const SizedBox(width: 5),
                   Text(
-                    'payment.bank_transfer_badge'.tr(),
+                    isVienna ? 'payment.bank_transfer_badge'.tr() : 'payment.liqpay_instant_badge'.tr(),
                     style: TextStyle(
-                      color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                      color: isVienna
+                          ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                          : (isDark ? const Color(0xFF34D399) : const Color(0xFF059669)),
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
                     ),
@@ -313,58 +352,204 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal> {
         ),
         const SizedBox(height: 18),
 
-        // Bank Requisites Pod
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: isDark
-                  ? const [
-                      Color(0xFF071A2E),
-                      Color(0xFF041220),
-                    ]
-                  : const [
-                      Color(0xFFF8FAFC),
-                      Color(0xFFF0F9FF),
-                    ],
-            ),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.28) : const Color(0xFFBAE6FD),
-              width: 1.2,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
-                blurRadius: 12,
-                offset: const Offset(0, 3),
+        // Checkout content: LiqPay Online for Kyiv, Bank Transfer for Vienna
+        if (!isVienna)
+          _buildKyivLiqPaySection(context, currentTheme, isDark, paymentConfig)
+        else ...[
+          // Bank Requisites Pod (Vienna)
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: isDark
+                    ? const [
+                        Color(0xFF071A2E),
+                        Color(0xFF041220),
+                      ]
+                    : const [
+                        Color(0xFFF8FAFC),
+                        Color(0xFFF0F9FF),
+                      ],
               ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.15),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.35),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.28) : const Color(0xFFBAE6FD),
+                width: 1.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
+                  blurRadius: 12,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.15),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Center(
+                        child: Icon(
+                          LucideIcons.landmark,
+                          size: 16,
+                          color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                        ),
                       ),
                     ),
-                    child: Center(
-                      child: Icon(
-                        LucideIcons.landmark,
-                        size: 16,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isVienna ? 'payment.vienna_requisites_title'.tr() : 'payment.requisites_title'.tr(),
+                            style: TextStyle(
+                              color: currentTheme.textPrimary,
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Text(
+                            isVienna ? 'payment.vienna_requisites_subtitle'.tr() : 'payment.requisites_subtitle'.tr(),
+                            style: TextStyle(
+                              color: currentTheme.textSecondary,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+
+                // Requisite fields with individual copy actions
+                _buildRequisiteItem(
+                  label: 'payment.recipient_label'.tr(),
+                  value: paymentConfig.legalEntityDetails['companyName'] ?? (isVienna ? 'Andrii Forys' : 'ТОВ "СітіСвім Україна"'),
+                  icon: LucideIcons.userCheck,
+                  context: context,
+                  currentTheme: currentTheme,
+                  isDark: isDark,
+                ),
+                const SizedBox(height: 8),
+                _buildRequisiteItem(
+                  label: 'IBAN',
+                  value: paymentConfig.legalEntityDetails['iban'] ?? (isVienna ? 'AT891400000910262955' : 'UA82305299000002600123456789'),
+                  icon: LucideIcons.creditCard,
+                  isMonospace: true,
+                  isHighlight: true,
+                  context: context,
+                  currentTheme: currentTheme,
+                  isDark: isDark,
+                ),
+                if ((paymentConfig.legalEntityDetails['taxId'] ?? '').trim().isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  _buildRequisiteItem(
+                    label: (paymentConfig.legalEntityDetails['taxIdLabel'] ?? '').trim().isNotEmpty
+                        ? paymentConfig.legalEntityDetails['taxIdLabel']!
+                        : (isVienna ? 'UID-Nummer' : 'ЄДРПОУ'),
+                    value: paymentConfig.legalEntityDetails['taxId']!,
+                    icon: LucideIcons.fileText,
+                    context: context,
+                    currentTheme: currentTheme,
+                    isDark: isDark,
+                  ),
+                ],
+                if ((paymentConfig.legalEntityDetails['bankName'] ?? '').trim().isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  _buildRequisiteItem(
+                    label: 'payment.bank_label'.tr(),
+                    value: paymentConfig.legalEntityDetails['bankName']!,
+                    icon: LucideIcons.landmark,
+                    context: context,
+                    currentTheme: currentTheme,
+                    isDark: isDark,
+                  ),
+                ],
+                const SizedBox(height: 8),
+                _buildRequisiteItem(
+                  label: 'payment.amount_to_pay_label'.tr(),
+                  value: widget.package.formattedPricePretty,
+                  icon: LucideIcons.coins,
+                  isHighlight: true,
+                  context: context,
+                  currentTheme: currentTheme,
+                  isDark: isDark,
+                ),
+                const SizedBox(height: 8),
+                _buildRequisiteItem(
+                  label: 'payment.payment_purpose_label'.tr(),
+                  value: _buildPaymentPurposeValue(isVienna),
+                  icon: LucideIcons.messageSquare,
+                  context: context,
+                  currentTheme: currentTheme,
+                  isDark: isDark,
+                ),
+                const SizedBox(height: 14),
+
+                // Button: Copy all requisites
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => _copyAllRequisites(context, paymentConfig, isVienna),
+                    icon: Icon(
+                      LucideIcons.copy,
+                      size: 15,
+                      color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                    ),
+                    label: Text(
+                      'payment.copy_all_requisites'.tr(),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.bold,
                         color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
                       ),
                     ),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      side: BorderSide(
+                        color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
+                      ),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Vienna Hinweis Banner (Important payment reference identification note)
+          if (isVienna) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF59E0B).withValues(alpha: isDark ? 0.14 : 0.08),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: const Color(0xFFF59E0B).withValues(alpha: isDark ? 0.45 : 0.35),
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(top: 1.5),
+                    child: Icon(LucideIcons.triangleAlert, color: Color(0xFFF59E0B), size: 18),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -372,18 +557,21 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'payment.requisites_title'.tr(),
+                          'payment.vienna_hinweis_title'.tr(),
                           style: TextStyle(
-                            color: currentTheme.textPrimary,
-                            fontSize: 14.5,
+                            color: isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309),
+                            fontSize: 12.5,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
+                        const SizedBox(height: 2),
                         Text(
-                          'payment.requisites_subtitle'.tr(),
+                          'payment.vienna_hinweis_desc'.tr(),
                           style: TextStyle(
-                            color: currentTheme.textSecondary,
-                            fontSize: 11,
+                            color: isDark ? const Color(0xFFFDE68A) : const Color(0xFF78350F),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            height: 1.32,
                           ),
                         ),
                       ],
@@ -391,241 +579,150 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal> {
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
-
-              // Requisite fields with individual copy actions
-              _buildRequisiteItem(
-                label: 'payment.recipient_label'.tr(),
-                value: paymentConfig.legalEntityDetails['companyName'] ?? (isVienna ? 'CitySwim Vienna GmbH' : 'ТОВ "СітіСвім Україна"'),
-                icon: LucideIcons.building,
-                context: context,
-                currentTheme: currentTheme,
-                isDark: isDark,
-              ),
-              const SizedBox(height: 8),
-              _buildRequisiteItem(
-                label: 'IBAN',
-                value: paymentConfig.legalEntityDetails['iban'] ?? (isVienna ? 'AT893700000001234567' : 'UA82305299000002600123456789'),
-                icon: LucideIcons.creditCard,
-                isMonospace: true,
-                isHighlight: true,
-                context: context,
-                currentTheme: currentTheme,
-                isDark: isDark,
-              ),
-              const SizedBox(height: 8),
-              _buildRequisiteItem(
-                label: paymentConfig.legalEntityDetails['taxIdLabel'] ?? (isVienna ? 'UID-Nummer' : 'ЄДРПОУ'),
-                value: paymentConfig.legalEntityDetails['taxId'] ?? (isVienna ? 'ATU78945612' : '43892104'),
-                icon: LucideIcons.fileText,
-                context: context,
-                currentTheme: currentTheme,
-                isDark: isDark,
-              ),
-              const SizedBox(height: 8),
-              _buildRequisiteItem(
-                label: 'payment.bank_label'.tr(),
-                value: paymentConfig.legalEntityDetails['bankName'] ?? (isVienna ? 'Erste Bank AG' : 'АТ КБ "ПриватБанк"'),
-                icon: LucideIcons.landmark,
-                context: context,
-                currentTheme: currentTheme,
-                isDark: isDark,
-              ),
-              const SizedBox(height: 8),
-              _buildRequisiteItem(
-                label: 'payment.amount_to_pay_label'.tr(),
-                value: widget.package.formattedPricePretty,
-                icon: LucideIcons.coins,
-                isHighlight: true,
-                context: context,
-                currentTheme: currentTheme,
-                isDark: isDark,
-              ),
-              const SizedBox(height: 8),
-              _buildRequisiteItem(
-                label: 'payment.payment_purpose_label'.tr(),
-                value: 'payment.payment_purpose_value'.tr(args: [
-                  widget.package.getLocalizedName(context.locale.languageCode),
-                  widget.childName ?? widget.clientName,
-                ]),
-                icon: LucideIcons.messageSquare,
-                context: context,
-                currentTheme: currentTheme,
-                isDark: isDark,
-              ),
-              const SizedBox(height: 14),
-
-              // Button: Copy all requisites
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: () => _copyAllRequisites(context, paymentConfig, isVienna),
-                  icon: Icon(
-                    LucideIcons.copy,
-                    size: 15,
-                    color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                  ),
-                  label: Text(
-                    'payment.copy_all_requisites'.tr(),
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.bold,
-                      color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                    ),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    side: BorderSide(
-                      color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
-                    ),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        // Information banner
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF082238) : currentTheme.accentPrimary.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.30) : currentTheme.accentPrimary.withValues(alpha: 0.25),
             ),
-          ),
-          child: Row(
-            children: [
-              Icon(LucideIcons.info, color: isDark ? const Color(0xFF00E5FF) : currentTheme.accentPrimary, size: 18),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'payment.bank_transfer_info_banner'.tr(),
-                  style: TextStyle(
-                    color: isDark ? const Color(0xFFE2E8F0) : currentTheme.textPrimary,
-                    fontSize: 12,
-                    height: 1.3,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 20),
+            const SizedBox(height: 10),
+          ],
 
-        // Error display if payment failed
-        if (_errorMessage != null) ...[
+          // Information banner
           Container(
-            width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            margin: const EdgeInsets.only(bottom: 14),
             decoration: BoxDecoration(
-              color: const Color(0xFFEF4444).withValues(alpha: isDark ? 0.20 : 0.12),
+              color: isDark ? const Color(0xFF082238) : currentTheme.accentPrimary.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: const Color(0xFFEF4444).withValues(alpha: isDark ? 0.55 : 0.40),
-                width: 1.2,
+                color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.30) : currentTheme.accentPrimary.withValues(alpha: 0.25),
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFFEF4444).withValues(alpha: isDark ? 0.20 : 0.08),
-                  blurRadius: 10,
-                  offset: const Offset(0, 2),
-                ),
-              ],
             ),
             child: Row(
               children: [
-                const Icon(LucideIcons.alertCircle, color: Color(0xFFEF4444), size: 18),
+                Icon(LucideIcons.info, color: isDark ? const Color(0xFF00E5FF) : currentTheme.accentPrimary, size: 18),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    _errorMessage!,
+                    'payment.bank_transfer_info_banner'.tr(),
                     style: TextStyle(
-                      color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFFDC2626),
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
-                      height: 1.25,
+                      color: isDark ? const Color(0xFFE2E8F0) : currentTheme.textPrimary,
+                      fontSize: 12,
+                      height: 1.3,
                     ),
                   ),
                 ),
               ],
             ),
-          ).animate().fadeIn(duration: 250.ms).shake(duration: 350.ms, hz: 4),
-        ],
-
-        // Action Button: "Я оплатив(ла) за реквізитами"
-        Container(
-          width: double.infinity,
-          height: 52,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: isDark
-                  ? const [Color(0xFF0E2E50), Color(0xFF081C32)]
-                  : const [Color(0xFF0284C7), Color(0xFF0369A1)],
-            ),
-            border: Border.all(
-              color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.65) : Colors.white.withValues(alpha: 0.35),
-              width: 1.4,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.30 : 0.20),
-                blurRadius: 18,
-                offset: const Offset(0, 4),
-              ),
-            ],
           ),
-          child: ElevatedButton(
-            onPressed: _isProcessing ? null : () => _handlePayment(paymentConfig),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.transparent,
-              shadowColor: Colors.transparent,
-              disabledBackgroundColor: Colors.transparent,
-              disabledForegroundColor: Colors.white60,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
+          const SizedBox(height: 20),
+
+          // Error display if payment failed
+          if (_errorMessage != null) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              margin: const EdgeInsets.only(bottom: 14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEF4444).withValues(alpha: isDark ? 0.20 : 0.12),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: const Color(0xFFEF4444).withValues(alpha: isDark ? 0.55 : 0.40),
+                  width: 1.2,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFFEF4444).withValues(alpha: isDark ? 0.20 : 0.08),
+                    blurRadius: 10,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
               ),
-            ),
-            child: _isProcessing
-                ? SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(
-                      color: isDark ? const Color(0xFF00E5FF) : Colors.white,
-                      strokeWidth: 2.5,
-                    ),
-                  )
-                : FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          LucideIcons.sendHorizontal,
-                          color: isDark ? const Color(0xFF00E5FF) : Colors.white,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'payment.i_have_paid_btn'.tr(),
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
+              child: Row(
+                children: [
+                  const Icon(LucideIcons.alertCircle, color: Color(0xFFEF4444), size: 18),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _errorMessage!,
+                      style: TextStyle(
+                        color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFFDC2626),
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        height: 1.25,
+                      ),
                     ),
                   ),
+                ],
+              ),
+            ).animate().fadeIn(duration: 250.ms).shake(duration: 350.ms, hz: 4),
+          ],
+
+          // Action Button: "Я оплатив(ла) за реквізитами"
+          Container(
+            width: double.infinity,
+            height: 52,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: isDark
+                    ? const [Color(0xFF0E2E50), Color(0xFF081C32)]
+                    : const [Color(0xFF0284C7), Color(0xFF0369A1)],
+              ),
+              border: Border.all(
+                color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.65) : Colors.white.withValues(alpha: 0.35),
+                width: 1.4,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.30 : 0.20),
+                  blurRadius: 18,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: ElevatedButton(
+              onPressed: _isProcessing ? null : () => _handlePayment(paymentConfig),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.transparent,
+                shadowColor: Colors.transparent,
+                disabledBackgroundColor: Colors.transparent,
+                disabledForegroundColor: Colors.white60,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+              child: _isProcessing
+                  ? SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        color: isDark ? const Color(0xFF00E5FF) : Colors.white,
+                        strokeWidth: 2.5,
+                      ),
+                    )
+                  : FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            LucideIcons.sendHorizontal,
+                            color: isDark ? const Color(0xFF00E5FF) : Colors.white,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            'payment.i_have_paid_btn'.tr(),
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+            ),
           ),
-        ),
+        ],
         const SizedBox(height: 10),
 
         // Cancel / Pay later button
@@ -736,18 +833,41 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal> {
     );
   }
 
+  String _buildPaymentPurposeValue(bool isVienna) {
+    final swimmerName = (widget.childName != null && widget.childName!.trim().isNotEmpty)
+        ? widget.childName!.trim()
+        : widget.clientName.trim();
+    if (isVienna) {
+      final courseNameDe = widget.package.getLocalizedName('de');
+      final unitsDe = widget.package.classes == 1
+          ? '1 Einheit'
+          : '${widget.package.classes} Einheiten';
+      return '$swimmerName, Schwimmkurs ($courseNameDe • $unitsDe) – HappyLand Klosterneuburg';
+    }
+    return 'payment.payment_purpose_value'.tr(args: [
+      widget.package.getLocalizedName(context.locale.languageCode),
+      swimmerName,
+    ]);
+  }
+
   void _copyAllRequisites(BuildContext context, BranchPaymentConfig config, bool isVienna) {
     HapticFeedback.mediumImpact();
-    final purpose = 'payment.payment_purpose_value'.tr(args: [
-      widget.package.getLocalizedName(context.locale.languageCode),
-      widget.childName ?? widget.clientName,
-    ]);
+    final purpose = _buildPaymentPurposeValue(isVienna);
+    final recipient = config.legalEntityDetails['companyName'] ?? (isVienna ? 'Andrii Forys' : '');
+    final iban = config.legalEntityDetails['iban'] ?? (isVienna ? 'AT891400000910262955' : '');
+    final taxId = (config.legalEntityDetails['taxId'] ?? '').trim();
+    final bankName = (config.legalEntityDetails['bankName'] ?? '').trim();
 
     final text = StringBuffer()
-      ..writeln(config.legalEntityDetails['companyName'] ?? '')
-      ..writeln('IBAN: ${config.legalEntityDetails['iban'] ?? ''}')
-      ..writeln('${config.legalEntityDetails['taxIdLabel'] ?? (isVienna ? 'UID-Nummer' : 'ЄДРПОУ')}: ${config.legalEntityDetails['taxId'] ?? ''}')
-      ..writeln('${'payment.bank_label'.tr()}: ${config.legalEntityDetails['bankName'] ?? ''}')
+      ..writeln('${'payment.recipient_label'.tr()}: $recipient')
+      ..writeln('IBAN: $iban');
+    if (taxId.isNotEmpty) {
+      text.writeln('${config.legalEntityDetails['taxIdLabel'] ?? (isVienna ? 'UID-Nummer' : 'ЄДРПОУ')}: $taxId');
+    }
+    if (bankName.isNotEmpty) {
+      text.writeln('${'payment.bank_label'.tr()}: $bankName');
+    }
+    text
       ..writeln('${'payment.amount_to_pay_label'.tr()}: ${widget.package.formattedPricePretty}')
       ..writeln('${'payment.payment_purpose_label'.tr()}: $purpose');
 
@@ -796,6 +916,372 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal> {
     );
   }
 
+  Widget _buildKyivLiqPaySection(
+    BuildContext context,
+    dynamic currentTheme,
+    bool isDark,
+    BranchPaymentConfig paymentConfig,
+  ) {
+    final isWaitingForLiqPay = _activeLiqPayOrderId != null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // LiqPay Checkout Pod
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: isDark
+                  ? const [
+                      Color(0xFF071A2E),
+                      Color(0xFF041220),
+                    ]
+                  : const [
+                      Colors.white,
+                      Color(0xFFFAFCFF),
+                    ],
+            ),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.28) : const Color(0xFFE2E8F0),
+              width: 1.1,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
+                blurRadius: 12,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF10B981).withValues(alpha: isDark ? 0.18 : 0.12),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: const Color(0xFF10B981).withValues(alpha: 0.45),
+                      ),
+                    ),
+                    child: Center(
+                      child: Icon(
+                        LucideIcons.shieldCheck,
+                        size: 18,
+                        color: isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'payment.liqpay_checkout_title'.tr(),
+                          style: TextStyle(
+                            color: currentTheme.textPrimary,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          'payment.liqpay_checkout_subtitle'.tr(),
+                          style: TextStyle(
+                            color: currentTheme.textSecondary,
+                            fontSize: 11.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+
+              // Payment method badges
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _buildMetaBadge(
+                    icon: LucideIcons.smartphone,
+                    text: 'Apple Pay',
+                    currentTheme: currentTheme,
+                    isDark: isDark,
+                  ),
+                  _buildMetaBadge(
+                    icon: LucideIcons.wallet,
+                    text: 'Google Pay',
+                    currentTheme: currentTheme,
+                    isDark: isDark,
+                  ),
+                  _buildMetaBadge(
+                    icon: LucideIcons.zap,
+                    text: 'Приват24',
+                    currentTheme: currentTheme,
+                    isDark: isDark,
+                  ),
+                  _buildMetaBadge(
+                    icon: LucideIcons.creditCard,
+                    text: 'Visa / Mastercard',
+                    currentTheme: currentTheme,
+                    isDark: isDark,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+
+              _buildRequisiteItem(
+                label: 'payment.amount_to_pay_label'.tr(),
+                value: widget.package.formattedPricePretty,
+                icon: LucideIcons.coins,
+                isHighlight: true,
+                context: context,
+                currentTheme: currentTheme,
+                isDark: isDark,
+              ),
+              const SizedBox(height: 8),
+              _buildRequisiteItem(
+                label: 'payment.payment_purpose_label'.tr(),
+                value: 'payment.payment_purpose_value'.tr(args: [
+                  widget.package.getLocalizedName(context.locale.languageCode),
+                  widget.childName ?? widget.clientName,
+                ]),
+                icon: LucideIcons.messageSquare,
+                context: context,
+                currentTheme: currentTheme,
+                isDark: isDark,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // Waiting status card when checkout page is open
+        if (isWaitingForLiqPay) ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: const Color(0xFF10B981).withValues(alpha: isDark ? 0.14 : 0.08),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: const Color(0xFF10B981).withValues(alpha: 0.40),
+              ),
+            ),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.2,
+                    color: isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'payment.liqpay_waiting_title'.tr(),
+                        style: TextStyle(
+                          color: isDark ? const Color(0xFF34D399) : const Color(0xFF047857),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'payment.liqpay_waiting_desc'.tr(),
+                        style: TextStyle(
+                          color: isDark ? const Color(0xFFE2E8F0) : currentTheme.textSecondary,
+                          fontSize: 11.5,
+                          height: 1.3,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ).animate().fadeIn(duration: 250.ms),
+          const SizedBox(height: 14),
+        ] else ...[
+          // Security banner
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF082238) : currentTheme.accentPrimary.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.30) : currentTheme.accentPrimary.withValues(alpha: 0.25),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(LucideIcons.lock, color: isDark ? const Color(0xFF00E5FF) : currentTheme.accentPrimary, size: 18),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'payment.liqpay_security_banner'.tr(),
+                    style: TextStyle(
+                      color: isDark ? const Color(0xFFE2E8F0) : currentTheme.textPrimary,
+                      fontSize: 12,
+                      height: 1.3,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+        ],
+
+        // Error display if payment failed
+        if (_errorMessage != null) ...[
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            margin: const EdgeInsets.only(bottom: 14),
+            decoration: BoxDecoration(
+              color: const Color(0xFFEF4444).withValues(alpha: isDark ? 0.20 : 0.12),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: const Color(0xFFEF4444).withValues(alpha: isDark ? 0.55 : 0.40),
+                width: 1.2,
+              ),
+            ),
+            child: Row(
+              children: [
+                const Icon(LucideIcons.alertCircle, color: Color(0xFFEF4444), size: 18),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    _errorMessage!,
+                    style: TextStyle(
+                      color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFFDC2626),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      height: 1.25,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ).animate().fadeIn(duration: 250.ms).shake(duration: 350.ms, hz: 4),
+        ],
+
+        // Primary CTA button (Pay via LiqPay or Check Status)
+        Container(
+          width: double.infinity,
+          height: 52,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: isDark
+                  ? const [Color(0xFF0E2E50), Color(0xFF081C32)]
+                  : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
+            ),
+            border: Border.all(
+              color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.65) : Colors.white.withValues(alpha: 0.35),
+              width: 1.4,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.30 : 0.20),
+                blurRadius: 18,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: ElevatedButton(
+            onPressed: _isProcessing
+                ? null
+                : () => isWaitingForLiqPay
+                    ? _verifyKyivLiqPayStatus()
+                    : _startKyivLiqPayCheckout(paymentConfig),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.transparent,
+              shadowColor: Colors.transparent,
+              disabledBackgroundColor: Colors.transparent,
+              disabledForegroundColor: Colors.white60,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
+            ),
+            child: _isProcessing
+                ? SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      color: isDark ? const Color(0xFF00E5FF) : Colors.white,
+                      strokeWidth: 2.5,
+                    ),
+                  )
+                : FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          isWaitingForLiqPay ? LucideIcons.refreshCw : LucideIcons.creditCard,
+                          color: isDark ? const Color(0xFF00E5FF) : Colors.white,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          isWaitingForLiqPay
+                              ? 'payment.liqpay_verify_btn'.tr()
+                              : 'payment.liqpay_pay_btn'.tr(),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+          ),
+        ),
+
+        if (isWaitingForLiqPay && _activeCheckoutUrl != null) ...[
+          const SizedBox(height: 8),
+          Center(
+            child: TextButton.icon(
+              onPressed: () => _launchLiqPayCheckoutUrl(_activeCheckoutUrl!),
+              icon: Icon(
+                LucideIcons.externalLink,
+                size: 14,
+                color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+              ),
+              label: Text(
+                'payment.liqpay_reopen_btn'.tr(),
+                style: TextStyle(
+                  color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
   Widget _buildReceiptView(
     BuildContext context,
     PaymentReceipt receipt,
@@ -803,34 +1289,42 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal> {
     bool isDark,
   ) {
     final isVienna = widget.package.branchId == 'vienna';
+    final isLiqPayCompleted = !isVienna || receipt.paymentGateway == 'LiqPay';
+    final statusColor = isLiqPayCompleted ? const Color(0xFF10B981) : const Color(0xFFF59E0B);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        // Pending approval icon circle (Amber/Gold)
+        // Status icon circle (Emerald for instant LiqPay, Amber for pending Bank Transfer)
         Container(
           width: 60,
           height: 60,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: const Color(0xFFF59E0B).withValues(alpha: 0.18),
-            border: Border.all(color: const Color(0xFFF59E0B), width: 2),
+            color: statusColor.withValues(alpha: 0.18),
+            border: Border.all(color: statusColor, width: 2),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
+                color: statusColor.withValues(alpha: 0.35),
                 blurRadius: 16,
               ),
             ],
           ),
-          child: const Center(
-            child: Icon(LucideIcons.clockAlert, color: Color(0xFFF59E0B), size: 30),
+          child: Center(
+            child: Icon(
+              isLiqPayCompleted ? LucideIcons.circleCheckBig : LucideIcons.clockAlert,
+              color: statusColor,
+              size: 30,
+            ),
           ),
         ).animate().scale(duration: 350.ms, curve: Curves.easeOutBack),
         const SizedBox(height: 14),
 
         Text(
-          'payment.verification_sent_title'.tr(),
+          isLiqPayCompleted
+              ? 'payment.liqpay_paid_title'.tr()
+              : 'payment.verification_sent_title'.tr(),
           textAlign: TextAlign.center,
           style: TextStyle(
             color: currentTheme.textPrimary,
@@ -840,7 +1334,9 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal> {
         ),
         const SizedBox(height: 6),
         Text(
-          'payment.verification_sent_subtitle'.tr(),
+          isLiqPayCompleted
+              ? 'payment.liqpay_paid_subtitle'.tr()
+              : 'payment.verification_sent_subtitle'.tr(),
           textAlign: TextAlign.center,
           style: TextStyle(
             color: currentTheme.textSecondary,
@@ -905,14 +1401,16 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
+                      color: statusColor.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.4)),
+                      border: Border.all(color: statusColor.withValues(alpha: 0.4)),
                     ),
                     child: Text(
-                      'payment.awaiting_verification_badge'.tr(),
-                      style: const TextStyle(
-                        color: Color(0xFFF59E0B),
+                      isLiqPayCompleted
+                          ? 'payment.liqpay_paid_badge'.tr()
+                          : 'payment.awaiting_verification_badge'.tr(),
+                      style: TextStyle(
+                        color: statusColor,
                         fontSize: 10.5,
                         fontWeight: FontWeight.w800,
                       ),
@@ -936,7 +1434,12 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal> {
               ),
               _buildReceiptRow('payment.amount_label'.tr(), receipt.formattedAmount, currentTheme, isDark),
               _buildReceiptRow('payment.classes_count'.tr(), _formatClassesCount(receipt.classesCount), currentTheme, isDark),
-              _buildReceiptRow('payment.payment_method_label'.tr(), 'payment.bank_transfer_method'.tr(), currentTheme, isDark),
+              _buildReceiptRow(
+                'payment.payment_method_label'.tr(),
+                isLiqPayCompleted ? 'payment.liqpay_method_label'.tr() : 'payment.bank_transfer_method'.tr(),
+                currentTheme,
+                isDark,
+              ),
               _buildReceiptRow('payment.transaction'.tr(), receipt.transactionId, currentTheme, isDark),
               Container(
                 margin: const EdgeInsets.symmetric(vertical: 10),
@@ -954,7 +1457,9 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal> {
               ),
               const SizedBox(height: 3),
               Text(
-                'IBAN: ${receipt.legalDetails['iban'] ?? ''} • ${receipt.legalDetails['taxIdLabel'] ?? (isVienna ? 'UID-Nummer' : 'ЄДРПОУ')}: ${receipt.legalDetails['taxId'] ?? ''}',
+                (receipt.legalDetails['taxId'] ?? '').trim().isNotEmpty
+                    ? 'IBAN: ${receipt.legalDetails['iban'] ?? ''} • ${receipt.legalDetails['taxIdLabel'] ?? (isVienna ? 'UID-Nummer' : 'ЄДРПОУ')}: ${receipt.legalDetails['taxId']}'
+                    : 'IBAN: ${receipt.legalDetails['iban'] ?? ''}${(receipt.legalDetails['address'] ?? '').trim().isNotEmpty ? " • ${receipt.legalDetails['address']}" : ""}',
                 style: TextStyle(
                   color: isDark ? const Color(0xFF64748B) : currentTheme.textSecondary,
                   fontSize: 11,
@@ -976,7 +1481,7 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal> {
               end: Alignment.bottomRight,
               colors: isDark
                   ? const [Color(0xFF0E3D64), Color(0xFF082038)]
-                  : const [Color(0xFF0284C7), Color(0xFF0369A1)],
+                  : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
             ),
             border: Border.all(
               color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.65) : Colors.white.withValues(alpha: 0.35),
@@ -1079,6 +1584,121 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal> {
         ],
       ),
     );
+  }
+
+  Future<void> _launchLiqPayCheckoutUrl(String checkoutUrl) async {
+    final uri = Uri.tryParse(checkoutUrl);
+    if (uri == null) return;
+    try {
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.inAppBrowserView,
+      );
+      if (!launched) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      }
+    } catch (_) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+  }
+
+  Future<void> _startKyivLiqPayCheckout(BranchPaymentConfig config) async {
+    setState(() {
+      _isProcessing = true;
+      _errorMessage = null;
+      _hasLaunchedCheckout = false;
+    });
+    HapticFeedback.mediumImpact();
+
+    try {
+      final paymentService = ref.read(branchPaymentServiceProvider);
+      final orderId = await paymentService.createKyivLiqPayOrder(
+        branchId: 'kyiv',
+        clientId: widget.clientId,
+        clientName: widget.clientName,
+        childId: widget.childId,
+        childName: widget.childName,
+        package: widget.package,
+        language: context.locale.languageCode,
+        customConfig: config,
+      );
+
+      _liqPayOrderSub?.cancel();
+      _liqPayOrderSub = paymentService.watchLiqPayOrder(orderId).listen((orderData) async {
+        if (!mounted || orderData == null) return;
+        final status = orderData['status'] as String? ?? 'creating';
+        final checkoutUrl = orderData['checkoutUrl'] as String?;
+
+        if (status == 'ready' && checkoutUrl != null && checkoutUrl.isNotEmpty) {
+          setState(() {
+            _activeLiqPayOrderId = orderId;
+            _activeCheckoutUrl = checkoutUrl;
+            _isProcessing = false;
+          });
+          if (!_hasLaunchedCheckout) {
+            _hasLaunchedCheckout = true;
+            await _launchLiqPayCheckoutUrl(checkoutUrl);
+          }
+        } else if (status == 'completed') {
+          final receipt = paymentService.buildReceiptFromLiqPayOrder(
+            orderData: orderData,
+            package: widget.package,
+            customConfig: config,
+          );
+          HapticFeedback.heavyImpact();
+          widget.onPaymentSuccess?.call();
+          if (mounted) {
+            setState(() {
+              _isProcessing = false;
+              _completedReceipt = receipt;
+            });
+          }
+        } else if (status == 'failed') {
+          final err = orderData['errorMessage'] as String? ?? 'Помилка оплати в LiqPay';
+          if (mounted) {
+            setState(() {
+              _isProcessing = false;
+              _errorMessage = err;
+            });
+          }
+        }
+      });
+    } catch (e, stack) {
+      debugPrint('BranchPaymentModal: LiqPay checkout error: $e\n$stack');
+      if (mounted) {
+        setState(() {
+          _isProcessing = false;
+          _errorMessage = e.toString().replaceAll('Exception: ', '');
+        });
+      }
+    }
+  }
+
+  Future<void> _verifyKyivLiqPayStatus() async {
+    final orderId = _activeLiqPayOrderId;
+    if (orderId == null) return;
+    setState(() {
+      _isProcessing = true;
+      _errorMessage = null;
+    });
+    HapticFeedback.lightImpact();
+
+    try {
+      await ref.read(branchPaymentServiceProvider).requestLiqPayOrderStatusCheck(orderId);
+      await Future.delayed(const Duration(milliseconds: 1200));
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _errorMessage = e.toString().replaceAll('Exception: ', '');
+        });
+      }
+    } finally {
+      if (mounted && _completedReceipt == null) {
+        setState(() {
+          _isProcessing = false;
+        });
+      }
+    }
   }
 
   Future<void> _handlePayment(BranchPaymentConfig config) async {

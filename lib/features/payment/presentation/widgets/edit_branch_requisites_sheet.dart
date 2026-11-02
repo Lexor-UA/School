@@ -353,7 +353,7 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
                       currentTheme: currentTheme,
                       isDark: isDark,
                       isMonospace: true,
-                      hint: _selectedBranchId == 'vienna' ? 'AT893700000001234567' : 'UA82305299000002600123456789',
+                      hint: _selectedBranchId == 'vienna' ? 'AT891400000910262955' : 'UA82305299000002600123456789',
                     ),
                     const SizedBox(height: 12),
 

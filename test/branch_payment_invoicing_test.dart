@@ -48,11 +48,9 @@ void main() {
 
       // Перевірка австрійських реквізитів інвойсингу
       final legal = config.legalEntityDetails;
-      expect(legal['companyName'], equals('CitySwim Vienna GmbH'));
-      expect(legal['taxIdLabel'], equals('UID-Nummer'));
-      expect(legal['taxId'], equals('ATU78945612'));
-      expect(legal['address'], contains('Klosterneuburg'));
-      expect(legal['iban'], startsWith('AT'));
+      expect(legal['companyName'], equals('Andrii Forys'));
+      expect(legal['address'], contains('HappyLand Klosterneuburg'));
+      expect(legal['iban'], equals('AT891400000910262955'));
       expect(legal['country'], equals('Österreich'));
     });
 
@@ -121,8 +119,8 @@ void main() {
       expect(receipt.paymentGateway, equals('Stripe'));
       expect(receipt.transactionId, startsWith('TX-VIE-STRIPE'));
       expect(receipt.receiptNumber, startsWith('REC-CS-AT'));
-      expect(receipt.legalDetails['taxIdLabel'], equals('UID-Nummer'));
-      expect(receipt.legalDetails['taxId'], equals('ATU78945612'));
+      expect(receipt.legalDetails['companyName'], equals('Andrii Forys'));
+      expect(receipt.legalDetails['iban'], equals('AT891400000910262955'));
     });
 
     test('Security & Data Integrity: Cross-branch payment is strictly rejected', () async {
@@ -200,8 +198,9 @@ void main() {
       expect(plainText, contains('Anna Müller'));
       expect(plainText, contains('Maximilian Müller'));
       expect(plainText, contains('130.0 €'));
-      expect(plainText, contains('UID-Nummer: ATU78945612'));
-      expect(plainText, contains('In der Au 1, 3400 Klosterneuburg'));
+      expect(plainText, contains('Andrii Forys'));
+      expect(plainText, contains('AT891400000910262955'));
+      expect(plainText, contains('HappyLand Klosterneuburg'));
     });
 
     test('PaymentTransaction serialization to/from Map preserves all fields', () {
@@ -242,6 +241,68 @@ void main() {
       expect(restored.currency, equals('UAH'));
       expect(restored.currencySymbol, equals('₴'));
       expect(restored.status, equals(PaymentStatus.completed));
+    });
+
+    test('createKyivLiqPayOrder strictly rejects Vienna packages and non-Kyiv branchIds', () async {
+      final viennaPackage = SubscriptionPackageCatalog.getById('vienna_monat_8')!;
+      final kyivPackage = SubscriptionPackageCatalog.getById('kyiv_month_8')!;
+
+      expect(
+        () => paymentService.createKyivLiqPayOrder(
+          branchId: 'vienna',
+          clientId: 'client_1',
+          clientName: 'Anna Müller',
+          package: viennaPackage,
+        ),
+        throwsA(isA<ArgumentError>()),
+      );
+
+      expect(
+        () => paymentService.createKyivLiqPayOrder(
+          branchId: 'kyiv',
+          clientId: 'client_1',
+          clientName: 'Anna Müller',
+          package: viennaPackage,
+        ),
+        throwsA(isA<ArgumentError>()),
+      );
+
+      expect(
+        () => paymentService.createKyivLiqPayOrder(
+          branchId: 'vienna',
+          clientId: 'client_1',
+          clientName: 'Петро Коваленко',
+          package: kyivPackage,
+        ),
+        throwsA(isA<ArgumentError>()),
+      );
+    });
+
+    test('buildReceiptFromLiqPayOrder builds a completed UAH LiqPay receipt for Kyiv', () {
+      final kyivPackage = SubscriptionPackageCatalog.getById('kyiv_month_8')!;
+      final receipt = paymentService.buildReceiptFromLiqPayOrder(
+        orderData: {
+          'paymentDocId': 'pay_kyiv_999',
+          'clientId': 'client_petro',
+          'clientName': 'Петро Коваленко',
+          'childName': 'Богдан Коваленко',
+          'transactionId': 'TX-KYIV-LIQPAY-777888',
+          'receiptNumber': 'REC-CS-UA-11223',
+          'paymentMethod': 'apay',
+        },
+        package: kyivPackage,
+      );
+
+      expect(receipt.branchId, equals('kyiv'));
+      expect(receipt.branchName, equals('CitySwim Kyiv'));
+      expect(receipt.paymentGateway, equals('LiqPay'));
+      expect(receipt.paymentMethod, equals('apay'));
+      expect(receipt.currency, equals('UAH'));
+      expect(receipt.currencySymbol, equals('₴'));
+      expect(receipt.amount, equals(3000.0));
+      expect(receipt.transactionId, equals('TX-KYIV-LIQPAY-777888'));
+      expect(receipt.receiptNumber, equals('REC-CS-UA-11223'));
+      expect(receipt.legalDetails['taxIdLabel'], equals('ЄДРПОУ'));
     });
   });
 }

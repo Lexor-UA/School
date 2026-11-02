@@ -216,12 +216,15 @@ class _ParentHomeTabState extends ConsumerState<ParentHomeTab> {
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             )
-                          : null,
-                      color: isDark ? null : Colors.white.withValues(alpha: 0.92),
+                          : const LinearGradient(
+                              colors: [Color(0xFFFFFFFF), Color(0xFFE6F4FE)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.50) : const Color(0xFFBAE6FD),
-                        width: 1.2,
+                        color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.50) : Colors.white,
+                        width: isDark ? 1.1 : 1.4,
                       ),
                       boxShadow: isDark
                           ? [
@@ -238,15 +241,20 @@ class _ParentHomeTabState extends ConsumerState<ParentHomeTab> {
                             ]
                           : [
                               BoxShadow(
-                                color: const Color(0xFF0284C7).withValues(alpha: 0.08),
-                                blurRadius: 10,
-                                offset: const Offset(0, 2),
-                              )
+                                color: const Color(0xFF0284C7).withValues(alpha: 0.15),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
+                              ),
+                              BoxShadow(
+                                color: Colors.white.withValues(alpha: 0.70),
+                                blurRadius: 4,
+                                offset: const Offset(0, -1),
+                              ),
                             ],
                     ),
                     child: IconButton(
                       padding: EdgeInsets.zero,
-                      icon: Icon(LucideIcons.bell, color: isDark ? const Color(0xFF00E5FF) : textColor, size: 19),
+                      icon: Icon(LucideIcons.bell, color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7), size: 19),
                       onPressed: () => _showNotifications(context, isDark),
                     ),
                   ).animate().fade(delay: 200.ms),
@@ -283,25 +291,35 @@ class _ParentHomeTabState extends ConsumerState<ParentHomeTab> {
               child: Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(5),
+                    padding: const EdgeInsets.all(5.5),
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         colors: isDark
                             ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
-                            : const [Color(0xFF0284C7), Color(0xFF0369A1)],
+                            : const [Color(0xFF38BDF8), Color(0xFF0284C7)],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(9),
+                      border: isDark
+                          ? null
+                          : Border.all(
+                              color: Colors.white.withValues(alpha: 0.55),
+                              width: 1.0,
+                            ),
                       boxShadow: [
                         BoxShadow(
-                          color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.35 : 0.22),
-                          blurRadius: 5,
-                          offset: const Offset(0, 1.5),
+                          color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.35 : 0.28),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
                         ),
                       ],
                     ),
-                    child: const Icon(LucideIcons.calendarCheck, color: Colors.white, size: 13),
+                    child: const Icon(
+                      LucideIcons.calendarCheck,
+                      color: Colors.white,
+                      size: 13.5,
+                    ),
                   ),
                   const SizedBox(width: 8),
                   Text(
@@ -357,14 +375,14 @@ class _ParentHomeTabState extends ConsumerState<ParentHomeTab> {
                             end: Alignment.bottomRight,
                             colors: isDark
                                 ? const [Color(0xFF0A2239), Color(0xFF051525)]
-                                : const [Colors.white, Color(0xFFF8FAFC)],
+                                : const [Color(0xFFFAFDFF), Color(0xFFEEF7FF), Color(0xFFE2F0FE)],
                           ),
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
                             color: isDark
                                 ? const Color(0xFF00E5FF).withValues(alpha: 0.28)
-                                : const Color(0xFFBAE6FD),
-                            width: 1.0,
+                                : Colors.white,
+                            width: isDark ? 1.1 : 1.5,
                           ),
                           boxShadow: [
                             if (isDark) ...[
@@ -380,14 +398,14 @@ class _ParentHomeTabState extends ConsumerState<ParentHomeTab> {
                               ),
                             ] else ...[
                               BoxShadow(
-                                color: const Color(0xFF0284C7).withValues(alpha: 0.08),
-                                blurRadius: 14,
-                                offset: const Offset(0, 4),
+                                color: const Color(0xFF0284C7).withValues(alpha: 0.14),
+                                blurRadius: 20,
+                                offset: const Offset(0, 6),
                               ),
                               BoxShadow(
-                                color: Colors.white.withValues(alpha: 0.85),
-                                blurRadius: 1,
-                                offset: const Offset(0, -1),
+                                color: const Color(0xFF0F172A).withValues(alpha: 0.05),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
                               ),
                             ],
                           ],
@@ -402,20 +420,30 @@ class _ParentHomeTabState extends ConsumerState<ParentHomeTab> {
                                 gradient: LinearGradient(
                                   colors: isDark
                                       ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
-                                      : const [Color(0xFF0284C7), Color(0xFF0369A1)],
+                                      : const [Color(0xFF38BDF8), Color(0xFF0284C7)],
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
                                 ),
+                                border: isDark
+                                    ? null
+                                    : Border.all(
+                                        color: Colors.white.withValues(alpha: 0.55),
+                                        width: 1.1,
+                                      ),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.35 : 0.22),
-                                    blurRadius: 6,
-                                    offset: const Offset(0, 1.5),
+                                    color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.35 : 0.28),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 2.5),
                                   ),
                                 ],
                               ),
                               child: Center(
-                                child: Icon(LucideIcons.sparkles, color: Colors.white, size: iconSize),
+                                child: Icon(
+                                  LucideIcons.sparkles,
+                                  color: Colors.white,
+                                  size: iconSize,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -437,7 +465,7 @@ class _ParentHomeTabState extends ConsumerState<ParentHomeTab> {
                                         child: Text(
                                           displayTitle,
                                           style: TextStyle(
-                                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                            color: isDark ? Colors.white : const Color(0xFF0C1E35),
                                             fontWeight: FontWeight.w800,
                                             fontSize: isCompact ? 13.5 : 15.0,
                                           ),
@@ -454,7 +482,7 @@ class _ParentHomeTabState extends ConsumerState<ParentHomeTab> {
                                           ? '${'parent.balance'.tr()}: ${_formatSubClassesCount(currentSub.remainingClasses, context.locale.languageCode)} • ${'parent.valid_until'.tr()} ${currentSub.expiryDate != null ? DateFormat("dd.MM.yyyy").format(currentSub.expiryDate!) : "parent.unlimited".tr()}'
                                           : 'parent.active_subscription'.tr(),
                                       style: TextStyle(
-                                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF334E68),
                                         fontWeight: FontWeight.w600,
                                         fontSize: isCompact ? 11.5 : 12.5,
                                       ),
@@ -463,10 +491,20 @@ class _ParentHomeTabState extends ConsumerState<ParentHomeTab> {
                                 ],
                               ),
                             ),
-                            Icon(
-                              LucideIcons.chevronRight,
-                              color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF94A3B8),
-                              size: isCompact ? 18 : 20,
+                            Container(
+                              padding: isDark ? EdgeInsets.zero : const EdgeInsets.all(5),
+                              decoration: isDark
+                                  ? null
+                                  : BoxDecoration(
+                                      color: const Color(0xFFDCEFFE),
+                                      shape: BoxShape.circle,
+                                      border: Border.all(color: const Color(0xFFBAE6FD), width: 0.9),
+                                    ),
+                              child: Icon(
+                                LucideIcons.chevronRight,
+                                color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                size: isDark ? (isCompact ? 18 : 20) : 15,
+                              ),
                             ),
                           ],
                         ),
@@ -492,14 +530,14 @@ class _ParentHomeTabState extends ConsumerState<ParentHomeTab> {
                                 end: Alignment.bottomRight,
                                 colors: isDark
                                     ? const [Color(0xFF0A2239), Color(0xFF051525)]
-                                    : const [Colors.white, Color(0xFFF8FAFC)],
+                                    : const [Color(0xFFFAFDFF), Color(0xFFEEF7FF), Color(0xFFE2F0FE)],
                               ),
                               borderRadius: BorderRadius.circular(18),
                               border: Border.all(
                                 color: isDark
                                     ? const Color(0xFF00E5FF).withValues(alpha: 0.28)
-                                    : const Color(0xFFBAE6FD),
-                                width: 1.0,
+                                    : Colors.white,
+                                width: isDark ? 1.1 : 1.5,
                               ),
                               boxShadow: [
                                 if (isDark) ...[
@@ -515,14 +553,14 @@ class _ParentHomeTabState extends ConsumerState<ParentHomeTab> {
                                   ),
                                 ] else ...[
                                   BoxShadow(
-                                    color: const Color(0xFF0284C7).withValues(alpha: 0.08),
-                                    blurRadius: 14,
-                                    offset: const Offset(0, 4),
+                                    color: const Color(0xFF0284C7).withValues(alpha: 0.14),
+                                    blurRadius: 18,
+                                    offset: const Offset(0, 6),
                                   ),
                                   BoxShadow(
-                                    color: Colors.white.withValues(alpha: 0.80),
-                                    blurRadius: 1,
-                                    offset: const Offset(0, -1),
+                                    color: const Color(0xFF0F172A).withValues(alpha: 0.05),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 2),
                                   ),
                                 ],
                               ],
@@ -536,21 +574,31 @@ class _ParentHomeTabState extends ConsumerState<ParentHomeTab> {
                                     gradient: LinearGradient(
                                       colors: isDark
                                           ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
-                                          : const [Color(0xFF0284C7), Color(0xFF0369A1)],
+                                          : const [Color(0xFF38BDF8), Color(0xFF0284C7)],
                                       begin: Alignment.topLeft,
                                       end: Alignment.bottomRight,
                                     ),
                                     borderRadius: BorderRadius.circular(11),
+                                    border: isDark
+                                        ? null
+                                        : Border.all(
+                                            color: Colors.white.withValues(alpha: 0.55),
+                                            width: 1.0,
+                                          ),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.35 : 0.22),
-                                        blurRadius: 6,
-                                        offset: const Offset(0, 1.5),
+                                        color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.35 : 0.26),
+                                        blurRadius: 8,
+                                        offset: const Offset(0, 2.5),
                                       ),
                                     ],
                                   ),
                                   child: Center(
-                                    child: Icon(LucideIcons.userCheck, color: Colors.white, size: iconSize),
+                                    child: Icon(
+                                      LucideIcons.userCheck,
+                                      color: Colors.white,
+                                      size: iconSize,
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: 10),
@@ -561,7 +609,7 @@ class _ParentHomeTabState extends ConsumerState<ParentHomeTab> {
                                       Text(
                                         'parent.chat'.tr(),
                                         style: TextStyle(
-                                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                          color: isDark ? Colors.white : const Color(0xFF0C1E35),
                                           fontWeight: FontWeight.w800,
                                           fontSize: isCompact ? 13.0 : 14.5,
                                         ),
@@ -569,7 +617,7 @@ class _ParentHomeTabState extends ConsumerState<ParentHomeTab> {
                                       Text(
                                         'parent.chat_with_coach'.tr(),
                                         style: TextStyle(
-                                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+                                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF334E68),
                                           fontWeight: isDark ? FontWeight.w500 : FontWeight.w600,
                                           fontSize: isCompact ? 11.0 : 12.0,
                                         ),
@@ -614,14 +662,14 @@ class _ParentHomeTabState extends ConsumerState<ParentHomeTab> {
                                 end: Alignment.bottomRight,
                                 colors: isDark
                                     ? const [Color(0xFF0A2239), Color(0xFF051525)]
-                                    : const [Colors.white, Color(0xFFF8FAFC)],
+                                    : const [Color(0xFFFAFDFF), Color(0xFFEEF7FF), Color(0xFFE2F0FE)],
                               ),
                               borderRadius: BorderRadius.circular(18),
                               border: Border.all(
                                 color: isDark
                                     ? const Color(0xFF00E5FF).withValues(alpha: 0.28)
-                                    : const Color(0xFFBAE6FD),
-                                width: 1.0,
+                                    : Colors.white,
+                                width: isDark ? 1.1 : 1.5,
                               ),
                               boxShadow: [
                                 if (isDark) ...[
@@ -637,14 +685,14 @@ class _ParentHomeTabState extends ConsumerState<ParentHomeTab> {
                                   ),
                                 ] else ...[
                                   BoxShadow(
-                                    color: const Color(0xFF0284C7).withValues(alpha: 0.08),
-                                    blurRadius: 14,
-                                    offset: const Offset(0, 4),
+                                    color: const Color(0xFF0284C7).withValues(alpha: 0.14),
+                                    blurRadius: 18,
+                                    offset: const Offset(0, 6),
                                   ),
                                   BoxShadow(
-                                    color: Colors.white.withValues(alpha: 0.80),
-                                    blurRadius: 1,
-                                    offset: const Offset(0, -1),
+                                    color: const Color(0xFF0F172A).withValues(alpha: 0.05),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 2),
                                   ),
                                 ],
                               ],
@@ -658,21 +706,31 @@ class _ParentHomeTabState extends ConsumerState<ParentHomeTab> {
                                     gradient: LinearGradient(
                                       colors: isDark
                                           ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
-                                          : const [Color(0xFF0284C7), Color(0xFF0369A1)],
+                                          : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                                       begin: Alignment.topLeft,
                                       end: Alignment.bottomRight,
                                     ),
                                     borderRadius: BorderRadius.circular(11),
+                                    border: isDark
+                                        ? null
+                                        : Border.all(
+                                            color: Colors.white.withValues(alpha: 0.55),
+                                            width: 1.0,
+                                          ),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.35 : 0.22),
-                                        blurRadius: 6,
-                                        offset: const Offset(0, 1.5),
+                                        color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.35 : 0.26),
+                                        blurRadius: 8,
+                                        offset: const Offset(0, 2.5),
                                       ),
                                     ],
                                   ),
                                   child: Center(
-                                    child: Icon(LucideIcons.messageCircle, color: Colors.white, size: iconSize),
+                                    child: Icon(
+                                      LucideIcons.messageCircle,
+                                      color: Colors.white,
+                                      size: iconSize,
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: 10),
@@ -683,7 +741,7 @@ class _ParentHomeTabState extends ConsumerState<ParentHomeTab> {
                                       Text(
                                         'parent.chat'.tr(),
                                         style: TextStyle(
-                                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                          color: isDark ? Colors.white : const Color(0xFF0C1E35),
                                           fontWeight: FontWeight.w800,
                                           fontSize: isCompact ? 13.0 : 14.5,
                                         ),
@@ -691,7 +749,7 @@ class _ParentHomeTabState extends ConsumerState<ParentHomeTab> {
                                       Text(
                                         'parent.chat_with_school'.tr(),
                                         style: TextStyle(
-                                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+                                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF334E68),
                                           fontWeight: isDark ? FontWeight.w500 : FontWeight.w600,
                                           fontSize: isCompact ? 11.0 : 12.0,
                                         ),
@@ -787,22 +845,23 @@ class _ParentHomeTabState extends ConsumerState<ParentHomeTab> {
                           Color(0xFF051525),
                         ]
                       : const [
-                          Colors.white,
-                          Color(0xFFF0F9FF),
+                          Color(0xFFFAFDFF),
+                          Color(0xFFEEF7FF),
+                          Color(0xFFE2F0FE),
                         ],
                 ),
                 borderRadius: BorderRadius.circular(24),
                 border: Border.all(
-                  color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.32) : const Color(0xFFBAE6FD),
-                  width: 1.2,
+                  color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.32) : Colors.white,
+                  width: isDark ? 1.1 : 1.5,
                 ),
                 boxShadow: [
                   BoxShadow(
                     color: isDark
                         ? const Color(0xFF00E5FF).withValues(alpha: 0.12)
-                        : const Color(0xFF0284C7).withValues(alpha: 0.12),
-                    blurRadius: 20,
-                    offset: const Offset(0, 6),
+                        : const Color(0xFF0284C7).withValues(alpha: 0.15),
+                    blurRadius: 22,
+                    offset: const Offset(0, 7),
                   ),
                   if (isDark)
                     BoxShadow(
@@ -812,9 +871,9 @@ class _ParentHomeTabState extends ConsumerState<ParentHomeTab> {
                     )
                   else
                     BoxShadow(
-                      color: Colors.white.withValues(alpha: 0.90),
-                      blurRadius: 2,
-                      offset: const Offset(0, -1),
+                      color: const Color(0xFF0F172A).withValues(alpha: 0.05),
+                      blurRadius: 10,
+                      offset: const Offset(0, 2),
                     ),
                 ],
               ),
@@ -830,20 +889,30 @@ class _ParentHomeTabState extends ConsumerState<ParentHomeTab> {
                             gradient: LinearGradient(
                               colors: isDark
                                   ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
-                                  : const [Color(0xFF0284C7), Color(0xFF0369A1)],
+                                  : const [Color(0xFF38BDF8), Color(0xFF0284C7)],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
                             borderRadius: BorderRadius.circular(12),
+                            border: isDark
+                                ? null
+                                : Border.all(
+                                    color: Colors.white.withValues(alpha: 0.55),
+                                    width: 1.0,
+                                  ),
                             boxShadow: [
                               BoxShadow(
-                                color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.40 : 0.22),
+                                color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.40 : 0.28),
                                 blurRadius: 8,
                                 offset: const Offset(0, 2.5),
                               ),
                             ],
                           ),
-                          child: const Icon(LucideIcons.waves, color: Colors.white, size: 19),
+                          child: const Icon(
+                            LucideIcons.waves,
+                            color: Colors.white,
+                            size: 19,
+                          ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -998,12 +1067,12 @@ class _ParentHomeTabState extends ConsumerState<ParentHomeTab> {
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.05) : const Color(0xFFF0F9FF).withValues(alpha: 0.85),
+                      color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.05) : const Color(0xFFDCEFFE).withValues(alpha: 0.72),
                       borderRadius: const BorderRadius.vertical(bottom: Radius.circular(24)),
                       border: Border(
                         top: BorderSide(
                           color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.22) : const Color(0xFFBAE6FD),
-                          width: 0.9,
+                          width: 1.0,
                         ),
                       ),
                     ),
@@ -1180,20 +1249,23 @@ class _ParentHomeTabState extends ConsumerState<ParentHomeTab> {
                           Color(0xFF051525),
                         ]
                       : const [
-                          Colors.white,
-                          Color(0xFFF0F9FF),
+                          Color(0xFFFAFDFF),
+                          Color(0xFFEEF7FF),
+                          Color(0xFFE2F0FE),
                         ],
                 ),
                 borderRadius: BorderRadius.circular(22),
                 border: Border.all(
-                  color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.32) : const Color(0xFFBAE6FD),
-                  width: 1.2,
+                  color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.32) : Colors.white,
+                  width: isDark ? 1.1 : 1.5,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.12) : const Color(0xFF0284C7).withValues(alpha: 0.08),
-                    blurRadius: 18,
-                    offset: const Offset(0, 5),
+                    color: isDark
+                        ? const Color(0xFF00E5FF).withValues(alpha: 0.12)
+                        : const Color(0xFF0284C7).withValues(alpha: 0.15),
+                    blurRadius: 22,
+                    offset: const Offset(0, 7),
                   ),
                   if (isDark)
                     BoxShadow(
@@ -1203,15 +1275,43 @@ class _ParentHomeTabState extends ConsumerState<ParentHomeTab> {
                     )
                   else
                     BoxShadow(
-                      color: Colors.white.withValues(alpha: 0.90),
-                      blurRadius: 2,
-                      offset: const Offset(0, -1),
+                      color: const Color(0xFF0F172A).withValues(alpha: 0.05),
+                      blurRadius: 10,
+                      offset: const Offset(0, 2),
                     ),
                 ],
               ),
               child: Column(
                 children: [
-                  Icon(LucideIcons.calendarX2, color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7), size: 28),
+                  if (isDark)
+                    const Icon(LucideIcons.calendarX2, color: Color(0xFF00E5FF), size: 28)
+                  else
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF38BDF8), Color(0xFF0284C7)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.75),
+                          width: 1.4,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF0284C7).withValues(alpha: 0.28),
+                            blurRadius: 12,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: const Center(
+                        child: Icon(LucideIcons.calendarX2, color: Colors.white, size: 21),
+                      ),
+                    ),
                   const SizedBox(height: 8),
                   Text(
                     'parent.no_planned_classes'.tr(),
@@ -1219,7 +1319,7 @@ class _ParentHomeTabState extends ConsumerState<ParentHomeTab> {
                     style: TextStyle(
                       color: isDark ? const Color(0xFFF1F5F9) : textColor,
                       fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: isDark ? FontWeight.w600 : FontWeight.w700,
                       height: 1.35,
                     ),
                   ),
@@ -1228,25 +1328,25 @@ class _ParentHomeTabState extends ConsumerState<ParentHomeTab> {
                     onTap: () => ref.read(parentTabProvider.notifier).setTab(1),
                     child: Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 9),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           colors: isDark
                               ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
-                              : const [Color(0xFF0284C7), Color(0xFF0369A1)],
+                              : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(13),
                         border: Border.all(
-                          color: Colors.white.withValues(alpha: isDark ? 0.35 : 0.45),
-                          width: 0.8,
+                          color: Colors.white.withValues(alpha: isDark ? 0.35 : 0.55),
+                          width: isDark ? 0.8 : 1.1,
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.35 : 0.22),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2.5),
+                            color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.35 : 0.28),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
                           ),
                         ],
                       ),

@@ -45,25 +45,26 @@ class _ProfileStyleConfig {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Colors.white,
-            Color(0xFFF0F9FF),
+            Color(0xFFFAFDFF),
+            Color(0xFFEEF7FF),
+            Color(0xFFE2F0FE),
           ],
         ),
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(
-          color: const Color(0xFFBAE6FD),
-          width: 1.2,
+          color: Colors.white,
+          width: 1.5,
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF0284C7).withValues(alpha: 0.06),
+            color: const Color(0xFF0284C7).withValues(alpha: 0.15),
             blurRadius: 24,
-            offset: const Offset(0, 6),
+            offset: const Offset(0, 7),
           ),
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 16,
-            offset: const Offset(0, 3),
+            color: const Color(0xFF0F172A).withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
           ),
         ],
       );
@@ -171,17 +172,26 @@ class _ProfileStyleConfig {
   static BoxDecoration statusBadgeDecoration(bool isDark, Color accentColor) {
     if (!isDark) {
       return BoxDecoration(
-        gradient: LinearGradient(
+        gradient: const LinearGradient(
           colors: [
-            const Color(0xFF0284C7).withValues(alpha: 0.14),
-            const Color(0xFF0369A1).withValues(alpha: 0.05),
+            Color(0xFFE0F2FE),
+            Color(0xFFBAE6FD),
           ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(11),
         border: Border.all(
-          color: const Color(0xFF0284C7).withValues(alpha: 0.35),
-          width: 0.9,
+          color: const Color(0xFF7DD3FC),
+          width: 1.0,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0284C7).withValues(alpha: 0.12),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       );
     }
 
@@ -406,25 +416,34 @@ class ParentProfileTab extends ConsumerWidget {
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0E2847).withValues(alpha: 0.85) : Colors.white.withValues(alpha: 0.92),
+                  gradient: isDark
+                      ? null
+                      : const LinearGradient(
+                          colors: [Color(0xFFFFFFFF), Color(0xFFE6F4FE)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                  color: isDark ? const Color(0xFF0E2847).withValues(alpha: 0.85) : null,
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: isDark
                         ? const Color(0xFF00E5FF).withValues(alpha: 0.45)
-                        : const Color(0xFFBAE6FD),
-                    width: 1.1,
+                        : Colors.white,
+                    width: isDark ? 1.1 : 1.4,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: isDark ? const Color(0xFF021020).withValues(alpha: 0.45) : const Color(0xFF0284C7).withValues(alpha: 0.08),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
+                      color: isDark
+                          ? const Color(0xFF021020).withValues(alpha: 0.45)
+                          : const Color(0xFF0284C7).withValues(alpha: 0.15),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
                     ),
                   ],
                 ),
                 child: IconButton(
                   padding: EdgeInsets.zero,
-                  icon: Icon(LucideIcons.bell, color: isDark ? const Color(0xFF00E5FF) : textColor, size: 18),
+                  icon: Icon(LucideIcons.bell, color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7), size: 18),
                   onPressed: () => ParentNotificationsSheet.show(context),
                 ),
               ),
@@ -723,80 +742,99 @@ class ParentProfileTab extends ConsumerWidget {
               SizedBox(height: isCompact ? 8 : 11),
 
               // Swimming Quick Stats Counters
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildHeroStatItem(
-                      icon: LucideIcons.calendarCheck,
-                      value: '$availableTodayCount',
-                      label: 'parent.available_today'.tr(),
-                      color: const Color(0xFF06B6D4),
-                      isDark: isDark,
-                      textColor: textColor,
-                      subColor: subColor,
-                      isCompact: isCompact,
-                      onTap: () {
-                        ref.read(parentTabProvider.notifier).setTab(1);
-                      },
-                    ),
-                  ),
-                  Container(
-                    width: 1,
-                    height: isCompact ? 24 : 28,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: isDark
-                            ? [
-                                Colors.transparent,
-                                const Color(0xFF00E5FF).withValues(alpha: 0.25),
-                                Colors.transparent,
-                              ]
-                            : [
-                                Colors.transparent,
-                                const Color(0xFF0284C7).withValues(alpha: 0.25),
-                                Colors.transparent,
-                              ],
+              Container(
+                padding: isDark
+                    ? EdgeInsets.zero
+                    : EdgeInsets.symmetric(vertical: isCompact ? 7 : 9, horizontal: 8),
+                decoration: isDark
+                    ? null
+                    : BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFE2F1FE), Color(0xFFD2ECFD)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: const Color(0xFFBAE6FD),
+                          width: 1.0,
+                        ),
+                      ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _buildHeroStatItem(
+                        icon: LucideIcons.calendarCheck,
+                        value: '$availableTodayCount',
+                        label: 'parent.available_today'.tr(),
+                        color: isDark ? const Color(0xFF06B6D4) : const Color(0xFF0284C7),
+                        isDark: isDark,
+                        textColor: textColor,
+                        subColor: subColor,
+                        isCompact: isCompact,
+                        onTap: () {
+                          ref.read(parentTabProvider.notifier).setTab(1);
+                        },
                       ),
                     ),
-                  ),
-                  Expanded(
-                    child: _buildHeroStatItem(
-                      icon: LucideIcons.thermometer,
-                      value: '+28',
-                      unit: '°C',
-                      label: 'parent.pool_water'.tr(),
-                      color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                      isDark: isDark,
-                      textColor: textColor,
-                      subColor: subColor,
-                      isCompact: isCompact,
-                      onTap: () {
-                        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            behavior: SnackBarBehavior.floating,
-                            backgroundColor: isDark ? const Color(0xFF0C233C) : const Color(0xFF0284C7),
-                            content: Row(
-                              children: [
-                                Icon(LucideIcons.droplets, color: isDark ? const Color(0xFF00E5FF) : const Color(0xFFE0F2FE), size: 18),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    'parent.stable_water_temp'.tr(),
-                                    style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            duration: const Duration(seconds: 2),
-                          ),
-                        );
-                      },
+                    Container(
+                      width: 1,
+                      height: isCompact ? 24 : 28,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: isDark
+                              ? [
+                                  Colors.transparent,
+                                  const Color(0xFF00E5FF).withValues(alpha: 0.25),
+                                  Colors.transparent,
+                                ]
+                              : [
+                                  Colors.transparent,
+                                  const Color(0xFF0284C7).withValues(alpha: 0.35),
+                                  Colors.transparent,
+                                ],
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                    Expanded(
+                      child: _buildHeroStatItem(
+                        icon: LucideIcons.thermometer,
+                        value: '+28',
+                        unit: '°C',
+                        label: 'parent.pool_water'.tr(),
+                        color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                        isDark: isDark,
+                        textColor: textColor,
+                        subColor: subColor,
+                        isCompact: isCompact,
+                        onTap: () {
+                          ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              behavior: SnackBarBehavior.floating,
+                              backgroundColor: isDark ? const Color(0xFF0C233C) : const Color(0xFF0284C7),
+                              content: Row(
+                                children: [
+                                  Icon(LucideIcons.droplets, color: isDark ? const Color(0xFF00E5FF) : const Color(0xFFE0F2FE), size: 18),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      'parent.stable_water_temp'.tr(),
+                                      style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              duration: const Duration(seconds: 2),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -914,9 +952,28 @@ class ParentProfileTab extends ConsumerWidget {
                             end: Alignment.bottomRight,
                           ),
                           borderRadius: BorderRadius.circular(isCompact ? 8 : 9),
+                          border: isDark
+                              ? null
+                              : Border.all(
+                                  color: Colors.white.withValues(alpha: 0.55),
+                                  width: 1.0,
+                                ),
+                          boxShadow: isDark
+                              ? null
+                              : [
+                                  BoxShadow(
+                                    color: const Color(0xFF059669).withValues(alpha: 0.28),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
                         ),
                         child: Center(
-                          child: Icon(LucideIcons.users, color: Colors.white, size: isCompact ? 15 : 16),
+                          child: Icon(
+                            LucideIcons.users,
+                            color: Colors.white,
+                            size: isCompact ? 15 : 16,
+                          ),
                         ),
                       ),
                       SizedBox(width: isCompact ? 8 : 9),
@@ -1388,7 +1445,7 @@ class ParentProfileTab extends ConsumerWidget {
                               Colors.transparent,
                             ]
                           : [
-                              const Color(0xFFBAE6FD).withValues(alpha: 0.50),
+                              const Color(0xFF7DD3FC).withValues(alpha: 0.55),
                               Colors.transparent,
                             ],
                     ),
@@ -1421,7 +1478,7 @@ class ParentProfileTab extends ConsumerWidget {
                               Colors.transparent,
                             ]
                           : [
-                              const Color(0xFFBAE6FD).withValues(alpha: 0.50),
+                              const Color(0xFF7DD3FC).withValues(alpha: 0.55),
                               Colors.transparent,
                             ],
                     ),
@@ -1431,7 +1488,7 @@ class ParentProfileTab extends ConsumerWidget {
               // Row 3: Messages & Support Chat
               _buildGroupedItem(
                 icon: LucideIcons.messageSquare,
-                gradientColors: const [Color(0xFF06B6D4), Color(0xFF0284C7)],
+                gradientColors: const [Color(0xFF38BDF8), Color(0xFF0284C7)],
                 title: 'parent.messages_and_support'.tr(),
                 subtitle: 'parent.chat_admin_coach'.tr(),
                 textColor: textColor,
@@ -1445,7 +1502,7 @@ class ParentProfileTab extends ConsumerWidget {
                           gradient: LinearGradient(
                             colors: isDark
                                 ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
-                                : const [Color(0xFF0284C7), Color(0xFF0369A1)],
+                                : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                           ),
@@ -1454,7 +1511,7 @@ class ParentProfileTab extends ConsumerWidget {
                             BoxShadow(
                               color: isDark
                                   ? const Color(0xFF00E5FF).withValues(alpha: 0.45)
-                                  : const Color(0xFF0284C7).withValues(alpha: 0.25),
+                                  : const Color(0xFF0284C7).withValues(alpha: 0.30),
                               blurRadius: 6,
                             ),
                           ],
@@ -1483,7 +1540,7 @@ class ParentProfileTab extends ConsumerWidget {
                               Colors.transparent,
                             ]
                           : [
-                              const Color(0xFFBAE6FD).withValues(alpha: 0.50),
+                              const Color(0xFF7DD3FC).withValues(alpha: 0.55),
                               Colors.transparent,
                             ],
                     ),
@@ -1495,7 +1552,7 @@ class ParentProfileTab extends ConsumerWidget {
                 icon: LucideIcons.mapPin,
                 gradientColors: isDark
                     ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
-                    : const [Color(0xFF0284C7), Color(0xFF0369A1)],
+                    : const [Color(0xFF0EA5E9), Color(0xFF0369A1)],
                 title: 'parent.branch_and_location'.tr(),
                 subtitle: user?.branchId == 'vienna' ? 'parent.branch_vienna'.tr() : 'parent.branch_kyiv'.tr(),
                 textColor: textColor,
@@ -1512,21 +1569,21 @@ class ParentProfileTab extends ConsumerWidget {
                               const Color(0xFF00E5FF).withValues(alpha: 0.16),
                               const Color(0xFF0284C7).withValues(alpha: 0.10),
                             ]
-                          : [
-                              const Color(0xFFE0F2FE),
-                              const Color(0xFFBAE6FD).withValues(alpha: 0.6),
+                          : const [
+                              Color(0xFFE0F2FE),
+                              Color(0xFFBAE6FD),
                             ],
                     ),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
                       color: isDark
                           ? const Color(0xFF00E5FF).withValues(alpha: currentProfileVariant == ProfileStyleVariant.originalClassic ? 0.45 : 0.65)
-                          : const Color(0xFF0284C7).withValues(alpha: 0.35),
-                      width: 1.0,
+                          : const Color(0xFF7DD3FC),
+                      width: 1.1,
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.18),
+                        color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.18 : 0.10),
                         blurRadius: 10,
                         offset: const Offset(0, 2),
                       ),
@@ -1899,11 +1956,17 @@ class ParentProfileTab extends ConsumerWidget {
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(isCompact ? 9 : 10),
+                  border: isDark
+                      ? null
+                      : Border.all(
+                          color: Colors.white.withValues(alpha: 0.55),
+                          width: 1.2,
+                        ),
                   boxShadow: [
                     BoxShadow(
-                      color: gradientColors.first.withValues(alpha: 0.35),
-                      blurRadius: isCompact ? 6 : 8,
-                      offset: const Offset(0, 2),
+                      color: gradientColors.first.withValues(alpha: isDark ? 0.35 : 0.28),
+                      blurRadius: isCompact ? 6 : 10,
+                      offset: const Offset(0, 3),
                     ),
                   ],
                 ),
@@ -1951,15 +2014,33 @@ class ParentProfileTab extends ConsumerWidget {
                 if (showChevron) SizedBox(width: isCompact ? 4 : 6),
               ],
               if (showChevron)
-                Icon(
-                  LucideIcons.chevronRight,
-                  size: isCompact ? 15 : 16,
-                  color: isDark
-                      ? (currentProfileVariant == ProfileStyleVariant.originalClassic
-                          ? const Color(0xFFB0D4EC).withValues(alpha: 0.7)
-                          : Colors.white.withValues(alpha: 0.7))
-                      : subColor.withValues(alpha: 0.6),
-                ),
+                isDark
+                    ? Icon(
+                        LucideIcons.chevronRight,
+                        size: isCompact ? 15 : 16,
+                        color: currentProfileVariant == ProfileStyleVariant.originalClassic
+                            ? const Color(0xFFB0D4EC).withValues(alpha: 0.7)
+                            : Colors.white.withValues(alpha: 0.7),
+                      )
+                    : Container(
+                        width: isCompact ? 24 : 26,
+                        height: isCompact ? 24 : 26,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE0F2FE),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: const Color(0xFFBAE6FD),
+                            width: 1.0,
+                          ),
+                        ),
+                        child: Center(
+                          child: Icon(
+                            LucideIcons.chevronRight,
+                            size: isCompact ? 13.5 : 14.5,
+                            color: const Color(0xFF0284C7),
+                          ),
+                        ),
+                      ),
             ],
           ),
         ),
@@ -1967,7 +2048,7 @@ class ParentProfileTab extends ConsumerWidget {
     );
   }
 
-  // 5. Luminous Velvet Ruby Logout Button (High-contrast, vibrant ruby gradient with crisp white text)
+  // 5. Luminous Velvet Ruby Logout Button (Dark) / Noble Ruby-Coral Satin Gradient (Light)
   Widget _buildLogoutFooter(BuildContext context, WidgetRef ref, bool isDark, {bool isCompact = false}) {
     return Container(
       width: double.infinity,
@@ -1975,28 +2056,30 @@ class ParentProfileTab extends ConsumerWidget {
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: isDark
-              ? [
-                  const Color(0xFFFF2A55),
-                  const Color(0xFFC00030),
+              ? const [
+                  Color(0xFFFF2A55),
+                  Color(0xFFC00030),
                 ]
-              : [
-                  const Color(0xFFE11D48),
-                  const Color(0xFFBE123C),
+              : const [
+                  Color(0xFFF43F5E),
+                  Color(0xFFE11D48),
                 ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(isCompact ? 16 : 18),
         border: Border.all(
-          color: Colors.white.withValues(alpha: isDark ? 0.30 : 0.40),
-          width: 1.2,
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.30)
+              : Colors.white.withValues(alpha: 0.55),
+          width: isDark ? 1.2 : 1.4,
         ),
         boxShadow: [
           BoxShadow(
             color: isDark
                 ? const Color(0xFFFF2A55).withValues(alpha: 0.42)
-                : const Color(0xFFE11D48).withValues(alpha: 0.22),
-            blurRadius: isCompact ? 16 : 20,
+                : const Color(0xFFE11D48).withValues(alpha: 0.28),
+            blurRadius: isCompact ? 16 : 18,
             offset: Offset(0, isCompact ? 4 : 6),
           ),
           if (isDark)
@@ -2004,6 +2087,12 @@ class ParentProfileTab extends ConsumerWidget {
               color: Colors.black.withValues(alpha: 0.35),
               blurRadius: isCompact ? 8 : 10,
               offset: const Offset(0, 3),
+            )
+          else
+            BoxShadow(
+              color: const Color(0xFF881337).withValues(alpha: 0.10),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
             ),
         ],
       ),
@@ -2018,7 +2107,11 @@ class ParentProfileTab extends ConsumerWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(LucideIcons.logOut, color: Colors.white, size: isCompact ? 18 : 20),
+              Icon(
+                LucideIcons.logOut,
+                color: Colors.white,
+                size: isCompact ? 18 : 20,
+              ),
               SizedBox(width: isCompact ? 8 : 10),
               Text(
                 'parent.logout_short'.tr(),
@@ -2123,16 +2216,26 @@ class ParentProfileTab extends ConsumerWidget {
                 end: Alignment.bottomRight,
               ),
               borderRadius: BorderRadius.circular(isCompact ? 9 : 10),
+              border: isDark
+                  ? null
+                  : Border.all(
+                      color: Colors.white.withValues(alpha: 0.55),
+                      width: 1.2,
+                    ),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF10B981).withValues(alpha: 0.30),
-                  blurRadius: isCompact ? 4 : 5,
-                  offset: const Offset(0, 1.5),
+                  color: const Color(0xFF10B981).withValues(alpha: isDark ? 0.30 : 0.28),
+                  blurRadius: isCompact ? 6 : 10,
+                  offset: const Offset(0, 3),
                 ),
               ],
             ),
             child: Center(
-              child: Icon(LucideIcons.bell, color: Colors.white, size: isCompact ? 16.5 : 18),
+              child: Icon(
+                LucideIcons.bell,
+                color: Colors.white,
+                size: isCompact ? 16.5 : 18,
+              ),
             ),
           ),
           SizedBox(width: isCompact ? 11 : 13),
@@ -2178,7 +2281,7 @@ class ParentProfileTab extends ConsumerWidget {
                 ref.read(pushNotificationsEnabledProvider.notifier).toggle(v);
               },
               activeThumbColor: Colors.white,
-              activeTrackColor: const Color(0xFF0284C7),
+              activeTrackColor: isDark ? const Color(0xFF0284C7) : const Color(0xFF0EA5E9),
               inactiveThumbColor: isDark ? const Color(0xFF94A3B8) : Colors.white,
               inactiveTrackColor: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
               trackOutlineColor: WidgetStateProperty.all(Colors.transparent),

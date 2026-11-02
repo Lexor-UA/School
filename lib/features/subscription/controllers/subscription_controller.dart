@@ -3,15 +3,16 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:swimming_school_app/features/subscription/models/subscription.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
-import 'package:intl/intl.dart';
 import 'package:swimming_school_app/features/parent/controllers/family_controller.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
 import 'package:swimming_school_app/features/auth/models/app_user.dart';
 import 'package:swimming_school_app/features/schedule/models/group_class.dart';
 import 'package:swimming_school_app/features/coach/models/qr_check_in_result.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:swimming_school_app/features/tenancy/services/branch_data_integrity_validator.dart';
 import 'package:swimming_school_app/features/parent/models/family.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
+import 'package:swimming_school_app/features/tenancy/utils/branch_timezone_helper.dart';
 
 part 'subscription_controller.g.dart';
 
@@ -461,6 +462,22 @@ class SubscriptionController extends _$SubscriptionController {
     return true;
   }
 
+  static String _trOrFallback(
+    String key,
+    Map<String, String> namedArgs,
+    String fallback,
+  ) {
+    try {
+      final translated = key.tr(namedArgs: namedArgs);
+      if (translated.isEmpty || translated == key || translated.contains('{')) {
+        return fallback;
+      }
+      return translated;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
   Future<QrCheckInResult> processQrCheckIn({
     required String code,
     required GroupClass targetClass,
@@ -469,9 +486,13 @@ class SubscriptionController extends _$SubscriptionController {
   }) async {
     final cleanCode = code.trim();
     if (cleanCode.isEmpty) {
-      return const QrCheckInResult(
+      return QrCheckInResult(
         status: QrCheckInStatus.notFound,
-        message: 'Порожній QR-код.',
+        message: _trOrFallback(
+          'qr_checkin.empty_code',
+          const {},
+          'Порожній QR-код.',
+        ),
       );
     }
 
@@ -484,23 +505,38 @@ class SubscriptionController extends _$SubscriptionController {
         return QrCheckInResult(
           status: QrCheckInStatus.wrongService,
           classTitle: targetClass.title,
-          message: 'Тренер з філії $coachBranchName не має доступу до списання перепусток на занятті $classBranchName.',
+          message: _trOrFallback(
+            'qr_checkin.coach_branch_denied',
+            {'coachBranch': coachBranchName, 'classBranch': classBranchName},
+            'Тренер з філії $coachBranchName не має доступу до списання перепусток на занятті $classBranchName.',
+          ),
         );
       }
     }
 
-    // 1. Validate date: class MUST be scheduled for today
+    // 1. Validate date: class MUST be scheduled for today in its branch timezone
     final now = DateTime.now();
-    final isToday = targetClass.startTime.year == now.year &&
-        targetClass.startTime.month == now.month &&
-        targetClass.startTime.day == now.day;
+    final branchLocalStart = targetClass.branchStartTime;
+    final nowInBranch = targetClass.startTime.isUtc
+        ? BranchTimezoneHelper.toBranchLocalTime(
+            now.toUtc(),
+            targetClass.timezone.isNotEmpty ? targetClass.timezone : targetClass.branchId,
+          )
+        : now;
+    final isToday = branchLocalStart.year == nowInBranch.year &&
+        branchLocalStart.month == nowInBranch.month &&
+        branchLocalStart.day == nowInBranch.day;
 
     if (!isToday) {
-      final classDateStr = DateFormat('dd.MM.yyyy').format(targetClass.startTime);
+      final classDateStr = DateFormat('dd.MM.yyyy').format(branchLocalStart);
       return QrCheckInResult(
         status: QrCheckInStatus.wrongDate,
         classTitle: targetClass.title,
-        message: 'Заняття призначено на $classDateStr. Списання за QR-кодом можливе лише в день заняття.',
+        message: _trOrFallback(
+          'qr_checkin.wrong_date',
+          {'date': classDateStr},
+          'Заняття призначено на $classDateStr. Списання за QR-кодом можливе лише в день заняття.',
+        ),
       );
     }
 
@@ -591,9 +627,13 @@ class SubscriptionController extends _$SubscriptionController {
     }
 
     if (targetSub == null) {
-      return const QrCheckInResult(
+      return QrCheckInResult(
         status: QrCheckInStatus.notFound,
-        message: 'Абонемент або клієнта не знайдено за цим кодом.',
+        message: _trOrFallback(
+          'qr_checkin.not_found',
+          const {},
+          'Абонемент або клієнта не знайдено за цим кодом.',
+        ),
       );
     }
 
@@ -617,19 +657,25 @@ class SubscriptionController extends _$SubscriptionController {
 
     // 3. Service compatibility check
     if (!canSubscriptionBeUsedForClass(sub, targetClass)) {
+      final serviceTitle = sub.serviceName ?? 'Невідомий';
       return QrCheckInResult(
         status: QrCheckInStatus.wrongService,
         studentName: sub.ownerName,
         classTitle: targetClass.title,
         subServiceName: sub.serviceName,
         remainingClasses: sub.remainingClasses,
-        message: 'Абонемент "${sub.serviceName ?? 'Невідомий'}" не відповідає типу заняття "${targetClass.title}".',
+        message: _trOrFallback(
+          'qr_checkin.wrong_service',
+          {'service': serviceTitle, 'title': targetClass.title},
+          'Абонемент "$serviceTitle" не відповідає типу заняття "${targetClass.title}".',
+        ),
       );
     }
 
     // 4. Remaining classes and active/expiry check
     final isExpired = sub.expiryDate != null && sub.expiryDate!.isBefore(now);
     if (!sub.isActive || sub.pendingApproval || sub.remainingClasses <= 0 || isExpired) {
+      final expDateStr = sub.expiryDate != null ? DateFormat('dd.MM.yyyy').format(sub.expiryDate!) : '';
       return QrCheckInResult(
         status: QrCheckInStatus.expiredOrEmpty,
         studentName: sub.ownerName,
@@ -637,10 +683,22 @@ class SubscriptionController extends _$SubscriptionController {
         subServiceName: sub.serviceName,
         remainingClasses: sub.remainingClasses,
         message: sub.pendingApproval
-            ? 'Абонемент очікує підтвердження оплати адміністратором.'
+            ? _trOrFallback(
+                'qr_checkin.pending_approval',
+                const {},
+                'Абонемент очікує підтвердження оплати адміністратором.',
+              )
             : (isExpired
-                ? 'Термін дії абонемента закінчився (${DateFormat('dd.MM.yyyy').format(sub.expiryDate!)}).'
-                : 'На абонементі вичерпано всі заняття (залишок 0).'),
+                ? _trOrFallback(
+                    'qr_checkin.expired',
+                    {'date': expDateStr},
+                    'Термін дії абонемента закінчився ($expDateStr).',
+                  )
+                : _trOrFallback(
+                    'qr_checkin.empty_passes',
+                    const {},
+                    'На абонементі вичерпано всі заняття (залишок 0).',
+                  )),
       );
     }
 
@@ -811,7 +869,11 @@ class SubscriptionController extends _$SubscriptionController {
             classTitle: targetClass.title,
             subServiceName: sub.serviceName,
             remainingClasses: currentRem,
-            message: '$studentName вже відмічений(-а) на цьому занятті. Повторне списання заблоковано.',
+            message: _trOrFallback(
+              'qr_checkin.already_attended',
+              {'name': studentName},
+              '$studentName вже відмічений(-а) на цьому занятті. Повторне списання заблоковано.',
+            ),
           );
           return;
         }
@@ -834,7 +896,11 @@ class SubscriptionController extends _$SubscriptionController {
             classTitle: targetClass.title,
             subServiceName: sub.serviceName,
             remainingClasses: currentRem,
-            message: 'Присутність для $studentName підтверджено (за попереднім записом). Залишок: $currentRem',
+            message: _trOrFallback(
+              'qr_checkin.prebooked_success',
+              {'name': studentName, 'remaining': currentRem.toString()},
+              'Присутність для $studentName підтверджено (за попереднім записом). Залишок: $currentRem',
+            ),
           );
         } else {
           // --- CASE B: Drop-in (Student was NOT pre-booked) ---
@@ -846,7 +912,11 @@ class SubscriptionController extends _$SubscriptionController {
               classTitle: targetClass.title,
               subServiceName: sub.serviceName,
               remainingClasses: sub.remainingClasses,
-              message: 'Група заповнена ($maxCap/$maxCap). Вільних місць для додаткового запису немає.',
+              message: _trOrFallback(
+                'qr_checkin.class_full',
+                {'max': maxCap.toString()},
+                'Група заповнена ($maxCap/$maxCap). Вільних місць для додаткового запису немає.',
+              ),
             );
             return;
           }
@@ -904,7 +974,11 @@ class SubscriptionController extends _$SubscriptionController {
             classTitle: targetClass.title,
             subServiceName: sub.serviceName,
             remainingClasses: newRemaining,
-            message: 'Заняття успішно списано для $studentName (Drop-in). Залишок: $newRemaining',
+            message: _trOrFallback(
+              'qr_checkin.dropin_success',
+              {'name': studentName, 'remaining': newRemaining.toString()},
+              'Заняття успішно списано для $studentName (Drop-in). Залишок: $newRemaining',
+            ),
           );
         }
       });

@@ -341,12 +341,11 @@ class ParentNotificationsController extends Notifier<ParentNotificationsState> {
     final userId = user?.id ?? 'guest';
 
     final updatedReadIds = Set<String>.from(state.readIds);
+    final cloudIdsToUpdate = <String>[];
     for (final notif in state.notifications) {
       updatedReadIds.add(notif.id);
-      if (_isCloudNotification(notif.id)) {
-        try {
-          FirebaseFirestore.instance.collection('notifications').doc(notif.id).update({'isRead': true});
-        } catch (_) {}
+      if (!notif.isRead && _isCloudNotification(notif.id)) {
+        cloudIdsToUpdate.add(notif.id);
       }
     }
 
@@ -358,6 +357,19 @@ class ParentNotificationsController extends Notifier<ParentNotificationsState> {
       notifications: updatedNotifications,
       readIds: updatedReadIds,
     );
+
+    if (cloudIdsToUpdate.isNotEmpty) {
+      try {
+        final batch = FirebaseFirestore.instance.batch();
+        for (final docId in cloudIdsToUpdate) {
+          batch.update(
+            FirebaseFirestore.instance.collection('notifications').doc(docId),
+            {'isRead': true},
+          );
+        }
+        await batch.commit();
+      } catch (_) {}
+    }
   }
 
   Future<void> markAsRead(String id) async {
@@ -393,12 +405,11 @@ class ParentNotificationsController extends Notifier<ParentNotificationsState> {
     final userId = user?.id ?? 'guest';
 
     final updatedClearedIds = prefs.getStringList(_getClearedPrefsKey(userId))?.toSet() ?? <String>{};
+    final cloudIdsToDelete = <String>[];
     for (final notif in state.notifications) {
       updatedClearedIds.add(notif.id);
       if (_isCloudNotification(notif.id)) {
-        try {
-          await FirebaseFirestore.instance.collection('notifications').doc(notif.id).delete();
-        } catch (_) {}
+        cloudIdsToDelete.add(notif.id);
       }
     }
 
@@ -408,6 +419,18 @@ class ParentNotificationsController extends Notifier<ParentNotificationsState> {
       notifications: [],
       readIds: state.readIds,
     );
+
+    if (cloudIdsToDelete.isNotEmpty) {
+      try {
+        final batch = FirebaseFirestore.instance.batch();
+        for (final docId in cloudIdsToDelete) {
+          batch.delete(
+            FirebaseFirestore.instance.collection('notifications').doc(docId),
+          );
+        }
+        await batch.commit();
+      } catch (_) {}
+    }
   }
 
   Future<void> deleteNotification(String id) async {

@@ -1,8 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swimming_school_app/features/auth/models/app_user.dart';
 import 'package:swimming_school_app/features/schedule/models/group_class.dart';
+import 'package:swimming_school_app/features/schedule/models/class_activity.dart';
+import 'package:swimming_school_app/features/schedule/controllers/schedule_controller.dart';
 import 'package:swimming_school_app/features/subscription/models/subscription.dart';
 import 'package:swimming_school_app/features/tenancy/services/branch_data_integrity_validator.dart';
+import 'package:swimming_school_app/features/tenancy/utils/branch_timezone_helper.dart';
 import 'package:swimming_school_app/features/subscription/controllers/subscription_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -305,6 +308,96 @@ void main() {
         expect(canUseKyivForVienna, isFalse);
         expect(canUseViennaForVienna, isTrue);
         expect(canUseKyivForKyiv, isTrue);
+      });
+    });
+
+    group('Schedule & Activity Edge-Case Regression Tests', () {
+      test('removeParticipantsFromClasses with onlyClassId only removes from target class', () {
+        final c1 = kyivClass.copyWith(
+          id: 'c_1',
+          enrolledChildIds: ['child_1', 'child_2'],
+          attendedChildIds: ['child_1'],
+        );
+        final c2 = kyivClass.copyWith(
+          id: 'c_2',
+          enrolledChildIds: ['child_1', 'child_2'],
+          attendedChildIds: ['child_1'],
+        );
+        ScheduleController.cachedClasses = [c1, c2];
+
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+        final scheduleNotifier = container.read(scheduleControllerProvider.notifier);
+
+        // Cancel only on c_1
+        scheduleNotifier.removeParticipantsFromClasses(['child_1'], onlyClassId: 'c_1');
+
+        final updatedC1 = ScheduleController.cachedClasses!.firstWhere((c) => c.id == 'c_1');
+        final updatedC2 = ScheduleController.cachedClasses!.firstWhere((c) => c.id == 'c_2');
+
+        expect(updatedC1.enrolledChildIds, ['child_2']);
+        expect(updatedC1.attendedChildIds, isEmpty);
+        // c_2 must remain untouched!
+        expect(updatedC2.enrolledChildIds, ['child_1', 'child_2']);
+        expect(updatedC2.attendedChildIds, ['child_1']);
+
+        // Global removal (without onlyClassId) removes from all classes
+        scheduleNotifier.removeParticipantsFromClasses(['child_1']);
+        final afterGlobalC2 = ScheduleController.cachedClasses!.firstWhere((c) => c.id == 'c_2');
+        expect(afterGlobalC2.enrolledChildIds, ['child_2']);
+        expect(afterGlobalC2.attendedChildIds, isEmpty);
+      });
+
+      test('Vienna vs Kyiv midnight boundary preserves branch local day and time', () {
+        // 2026-06-15 21:30 UTC is 23:30 on June 15 in Vienna (CEST, UTC+2),
+        // and 00:30 on June 16 in Kyiv (EEST, UTC+3).
+        final utcMoment = DateTime.utc(2026, 6, 15, 21, 30);
+
+        final viennaLateClass = viennaClass.copyWith(
+          startTime: utcMoment,
+          endTime: utcMoment.add(const Duration(minutes: 45)),
+        );
+        final kyivMidnightClass = kyivClass.copyWith(
+          startTime: utcMoment,
+          endTime: utcMoment.add(const Duration(minutes: 45)),
+        );
+
+        expect(viennaLateClass.branchStartTime.day, 15);
+        expect(viennaLateClass.branchStartTime.hour, 23);
+        expect(viennaLateClass.branchStartTime.minute, 30);
+
+        expect(kyivMidnightClass.branchStartTime.day, 16);
+        expect(kyivMidnightClass.branchStartTime.hour, 0);
+        expect(kyivMidnightClass.branchStartTime.minute, 30);
+
+        // Round-trip via BranchTimezoneHelper.toUtc preserves exact UTC instant
+        final roundTripUtc = BranchTimezoneHelper.toUtc(viennaLateClass.branchStartTime, 'vienna');
+        expect(roundTripUtc, utcMoment);
+      });
+
+      test('ClassActivity serializes branchId and defaults legacy records to kyiv', () {
+        final viennaAct = ClassActivity(
+          id: 'act_1',
+          type: ClassActivityType.booking,
+          classId: 'class_vienna_1',
+          classTitle: 'Schwimmkurs',
+          coachId: 'coach_vienna_1',
+          coachName: 'Maria Huber',
+          timestamp: DateTime.utc(2026, 6, 15, 10, 0),
+          message: 'Booked in Vienna',
+          branchId: 'vienna',
+        );
+
+        final json = viennaAct.toJson();
+        expect(json['branchId'], 'vienna');
+
+        final restored = ClassActivity.fromJson(json);
+        expect(restored.branchId, 'vienna');
+
+        // Legacy record without branchId defaults to kyiv
+        final legacyJson = Map<String, dynamic>.from(json)..remove('branchId');
+        final legacyRestored = ClassActivity.fromJson(legacyJson);
+        expect(legacyRestored.branchId, 'kyiv');
       });
     });
   });

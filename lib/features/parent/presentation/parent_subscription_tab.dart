@@ -1630,37 +1630,56 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
                               decoration: BoxDecoration(
                                 gradient: isSelected
                                     ? LinearGradient(
-                                        colors: [
-                                          (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0EA5E9)).withValues(alpha: isDark ? 0.32 : 0.20),
-                                          const Color(0xFF0284C7).withValues(alpha: isDark ? 0.20 : 0.10),
-                                        ],
+                                        colors: isDark
+                                            ? [
+                                                const Color(0xFF00E5FF).withValues(alpha: 0.32),
+                                                const Color(0xFF0284C7).withValues(alpha: 0.20),
+                                              ]
+                                            : const [
+                                                Color(0xFF0EA5E9),
+                                                Color(0xFF0284C7),
+                                              ],
                                         begin: Alignment.topLeft,
                                         end: Alignment.bottomRight,
                                       )
-                                    : null,
+                                    : (isDark
+                                        ? null
+                                        : const LinearGradient(
+                                            colors: [Color(0xFFFAFDFF), Color(0xFFE6F4FE)],
+                                            begin: Alignment.topLeft,
+                                            end: Alignment.bottomRight,
+                                          )),
                                 color: isSelected
                                     ? null
                                     : (isDark
                                         ? Colors.white.withValues(alpha: 0.08)
-                                        : Colors.white.withValues(alpha: 0.85)),
+                                        : null),
                                 borderRadius: BorderRadius.circular(20),
                                 border: Border.all(
                                   color: isSelected
-                                      ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7).withValues(alpha: 0.60))
+                                      ? (isDark ? const Color(0xFF00E5FF) : Colors.white.withValues(alpha: 0.70))
                                       : (isDark
                                           ? Colors.white.withValues(alpha: 0.15)
-                                          : const Color(0xFFBAE6FD)),
-                                  width: isSelected ? 1.2 : 1.0,
+                                          : Colors.white),
+                                  width: isSelected ? 1.3 : (isDark ? 1.0 : 1.3),
                                 ),
                                 boxShadow: isSelected
                                     ? [
                                         BoxShadow(
-                                          color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.30 : 0.16),
-                                          blurRadius: 10,
-                                          offset: const Offset(0, 2),
+                                          color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.30 : 0.26),
+                                          blurRadius: 12,
+                                          offset: const Offset(0, 3),
                                         ),
                                       ]
-                                    : null,
+                                    : (isDark
+                                        ? null
+                                        : [
+                                            BoxShadow(
+                                              color: const Color(0xFF0284C7).withValues(alpha: 0.10),
+                                              blurRadius: 8,
+                                              offset: const Offset(0, 2),
+                                            ),
+                                          ]),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -1671,15 +1690,15 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
                                         : (owner['isParent'] == true ? LucideIcons.user : LucideIcons.baby),
                                     size: 15,
                                     color: isSelected
-                                        ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                                        : (isDark ? Colors.white70 : themeConfig.textSecondary),
+                                        ? (isDark ? const Color(0xFF00E5FF) : Colors.white)
+                                        : (isDark ? Colors.white70 : const Color(0xFF0284C7)),
                                   ),
                                   const SizedBox(width: 7),
                                   Text(
                                     owner['name'] as String,
                                     style: TextStyle(
                                       color: isSelected
-                                          ? (isDark ? Colors.white : const Color(0xFF0369A1))
+                                          ? Colors.white
                                           : (isDark ? Colors.white70 : themeConfig.textPrimary),
                                       fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                                       fontSize: 13,
@@ -1731,26 +1750,27 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
                             Color(0xFF04101D),
                           ]
                         : const [
-                            Colors.white,
-                            Color(0xFFF0F9FF),
+                            Color(0xFFFAFDFF),
+                            Color(0xFFEEF7FF),
+                            Color(0xFFE2F0FE),
                           ],
                   ),
                   border: Border.all(
-                    color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
-                    width: 1.3,
+                    color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.35) : Colors.white,
+                    width: isDark ? 1.1 : 1.5,
                   ),
                   boxShadow: [
                     BoxShadow(
                       color: isDark
                           ? const Color(0xFF00E5FF).withValues(alpha: 0.10)
-                          : const Color(0xFF0284C7).withValues(alpha: 0.06),
-                      blurRadius: 28,
-                      offset: const Offset(0, 8),
+                          : const Color(0xFF0284C7).withValues(alpha: 0.15),
+                      blurRadius: 24,
+                      offset: const Offset(0, 7),
                     ),
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.40 : 0.06),
-                      blurRadius: 16,
-                      offset: const Offset(0, 4),
+                      color: Colors.black.withValues(alpha: isDark ? 0.40 : 0.05),
+                      blurRadius: 12,
+                      offset: const Offset(0, 3),
                     ),
                   ],
                 ),
@@ -1773,19 +1793,19 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
                                   const Color(0xFF0284C7).withValues(alpha: 0.25),
                                   const Color(0xFF003B73).withValues(alpha: 0.45),
                                 ]
-                              : [
-                                  const Color(0xFFE0F2FE),
-                                  const Color(0xFFBAE6FD),
-                                  const Color(0xFF7DD3FC),
+                              : const [
+                                  Color(0xFF38BDF8),
+                                  Color(0xFF0EA5E9),
+                                  Color(0xFF0284C7),
                                 ],
                         ),
                         border: Border.all(
                           color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.60) : Colors.white,
-                          width: 1.5,
+                          width: 1.6,
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.35 : 0.20),
+                            color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.35 : 0.28),
                             blurRadius: 18,
                             spreadRadius: 1,
                           ),
@@ -1794,7 +1814,7 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
                       child: Center(
                         child: Icon(
                           LucideIcons.creditCard,
-                          color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                          color: isDark ? const Color(0xFF00E5FF) : Colors.white,
                           size: 26,
                         ),
                       ),
@@ -1856,26 +1876,27 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
                             Color(0xFF04101D),
                           ]
                         : const [
-                            Colors.white,
-                            Color(0xFFF0F9FF),
+                            Color(0xFFFAFDFF),
+                            Color(0xFFEEF7FF),
+                            Color(0xFFE2F0FE),
                           ],
                   ),
                   border: Border.all(
-                    color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
-                    width: 1.3,
+                    color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.35) : Colors.white,
+                    width: isDark ? 1.1 : 1.5,
                   ),
                   boxShadow: [
                     BoxShadow(
                       color: isDark
                           ? const Color(0xFF00E5FF).withValues(alpha: 0.10)
-                          : const Color(0xFF0284C7).withValues(alpha: 0.06),
-                      blurRadius: 28,
-                      offset: const Offset(0, 8),
+                          : const Color(0xFF0284C7).withValues(alpha: 0.15),
+                      blurRadius: 24,
+                      offset: const Offset(0, 7),
                     ),
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.40 : 0.06),
-                      blurRadius: 18,
-                      offset: const Offset(0, 4),
+                      color: Colors.black.withValues(alpha: isDark ? 0.40 : 0.05),
+                      blurRadius: 14,
+                      offset: const Offset(0, 3),
                     ),
                   ],
                 ),
@@ -2068,7 +2089,7 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
             if (hasActiveSubscription)
               Container(
                 margin: const EdgeInsets.symmetric(horizontal: 4.0),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(18),
                   gradient: LinearGradient(
@@ -2077,56 +2098,86 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
                     colors: isPendingSub
                         ? (isDark
                             ? const [Color(0xFF3B2406), Color(0xFF231403)]
-                            : const [Colors.white, Color(0xFFFEF3C7)])
+                            : const [Color(0xFFFFFBEB), Color(0xFFFEF3C7), Color(0xFFFDE68A)])
                         : (isDark
                             ? const [
                                 Color(0xFF042F24),
                                 Color(0xFF021C15),
                               ]
                             : const [
-                                Colors.white,
-                                Color(0xFFECFDF5),
+                                Color(0xFFF0FDF4),
+                                Color(0xFFD1FAE5),
+                                Color(0xFFA7F3D0),
                               ]),
                   ),
                   border: Border.all(
-                    color: (isPendingSub ? const Color(0xFFF59E0B) : const Color(0xFF10B981))
-                        .withValues(alpha: isDark ? 0.50 : 0.40),
-                    width: 1.2,
+                    color: isDark
+                        ? (isPendingSub ? const Color(0xFFF59E0B) : const Color(0xFF10B981)).withValues(alpha: 0.50)
+                        : Colors.white,
+                    width: isDark ? 1.1 : 1.5,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: (isPendingSub ? const Color(0xFFF59E0B) : const Color(0xFF10B981))
-                          .withValues(alpha: isDark ? 0.16 : 0.08),
-                      blurRadius: 18,
-                      offset: const Offset(0, 4),
+                      color: (isPendingSub ? const Color(0xFFF59E0B) : const Color(0xFF059669))
+                          .withValues(alpha: isDark ? 0.16 : 0.14),
+                      blurRadius: 20,
+                      offset: const Offset(0, 6),
                     ),
                     if (isDark)
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.06),
+                        color: Colors.black.withValues(alpha: 0.35),
                         blurRadius: 12,
                         offset: const Offset(0, 3),
+                      )
+                    else
+                      BoxShadow(
+                        color: const Color(0xFF0F172A).withValues(alpha: 0.04),
+                        blurRadius: 10,
+                        offset: const Offset(0, 2),
                       ),
                   ],
                 ),
                 child: Row(
                   children: [
                     Container(
-                      padding: const EdgeInsets.all(7),
+                      padding: const EdgeInsets.all(7.5),
                       decoration: BoxDecoration(
-                        color: (isPendingSub ? const Color(0xFFF59E0B) : const Color(0xFF10B981))
-                            .withValues(alpha: 0.22),
+                        gradient: isDark
+                            ? null
+                            : LinearGradient(
+                                colors: isPendingSub
+                                    ? const [Color(0xFFF59E0B), Color(0xFFD97706)]
+                                    : const [Color(0xFF10B981), Color(0xFF059669)],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                        color: isDark
+                            ? (isPendingSub ? const Color(0xFFF59E0B) : const Color(0xFF10B981)).withValues(alpha: 0.22)
+                            : null,
                         border: Border.all(
-                          color: (isPendingSub ? const Color(0xFFF59E0B) : const Color(0xFF10B981))
-                              .withValues(alpha: 0.50),
-                          width: 1.2,
+                          color: isDark
+                              ? (isPendingSub ? const Color(0xFFF59E0B) : const Color(0xFF10B981)).withValues(alpha: 0.50)
+                              : Colors.white.withValues(alpha: 0.65),
+                          width: 1.1,
                         ),
+                        boxShadow: isDark
+                            ? null
+                            : [
+                                BoxShadow(
+                                  color: (isPendingSub ? const Color(0xFFF59E0B) : const Color(0xFF059669)).withValues(alpha: 0.28),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
                         isPendingSub
                             ? LucideIcons.clock
                             : (isDark ? LucideIcons.checkCircle2 : LucideIcons.check),
-                        color: isPendingSub ? const Color(0xFFF59E0B) : const Color(0xFF10B981),
+                        color: isDark
+                            ? (isPendingSub ? const Color(0xFFF59E0B) : const Color(0xFF10B981))
+                            : Colors.white,
                         size: 18,
                       ),
                     ),
@@ -2183,7 +2234,7 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
                     end: Alignment.bottomRight,
                     colors: isDark
                         ? const [Color(0xFF0E3D64), Color(0xFF082038)]
-                        : const [Color(0xFF0284C7), Color(0xFF0369A1)],
+                        : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                   ),
                   border: Border.all(
                     color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.65) : Colors.white.withValues(alpha: 0.35),
@@ -2267,7 +2318,13 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
     Color? iconBgColor,
   }) {
     final effectiveIconColor = iconColor ?? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7));
-    final effectiveIconBg = iconBgColor ?? effectiveIconColor.withValues(alpha: isDark ? 0.12 : 0.10);
+    final bool isEmerald = effectiveIconColor == const Color(0xFF059669) || effectiveIconColor == const Color(0xFF34D399);
+    final bool isAmber = effectiveIconColor == const Color(0xFFF59E0B);
+    final List<Color> lightGradientColors = isEmerald
+        ? const [Color(0xFF10B981), Color(0xFF059669)]
+        : (isAmber
+            ? const [Color(0xFFF59E0B), Color(0xFFD97706)]
+            : const [Color(0xFF38BDF8), Color(0xFF0284C7)]);
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -2276,21 +2333,37 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              padding: const EdgeInsets.all(5.5),
+              padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
-                color: effectiveIconBg,
+                gradient: isDark
+                    ? null
+                    : LinearGradient(
+                        colors: lightGradientColors,
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                color: isDark ? (iconBgColor ?? effectiveIconColor.withValues(alpha: 0.12)) : null,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
                   color: isDark
                       ? effectiveIconColor.withValues(alpha: 0.25)
-                      : effectiveIconColor.withValues(alpha: 0.20),
-                  width: 0.8,
+                      : Colors.white.withValues(alpha: 0.55),
+                  width: 0.9,
                 ),
+                boxShadow: isDark
+                    ? null
+                    : [
+                        BoxShadow(
+                          color: lightGradientColors.last.withValues(alpha: 0.25),
+                          blurRadius: 6,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
               ),
               child: Icon(
                 icon,
                 size: 14,
-                color: effectiveIconColor,
+                color: isDark ? effectiveIconColor : Colors.white,
               ),
             ),
             const SizedBox(width: 9),
@@ -2330,7 +2403,7 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
                 ]
               : [
                   Colors.transparent,
-                  const Color(0xFF0284C7).withValues(alpha: 0.20),
+                  const Color(0xFF7DD3FC).withValues(alpha: 0.65),
                   Colors.transparent,
                 ],
         ),

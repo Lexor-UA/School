@@ -84,16 +84,17 @@ class ParentCalendarCard extends ConsumerWidget {
                     Color(0xFF04101D),
                   ]
                 : const [
-                    Colors.white,
-                    Color(0xFFF0F9FF),
+                    Color(0xFFFAFDFF),
+                    Color(0xFFEEF7FF),
+                    Color(0xFFE2F0FE),
                   ],
           ),
           borderRadius: BorderRadius.circular(24),
           border: Border.all(
             color: isDark
                 ? const Color(0xFF00E5FF).withValues(alpha: 0.32)
-                : const Color(0xFFBAE6FD),
-            width: 1.3,
+                : Colors.white,
+            width: isDark ? 1.1 : 1.5,
           ),
           boxShadow: isDark
               ? [
@@ -110,13 +111,13 @@ class ParentCalendarCard extends ConsumerWidget {
                 ]
               : [
                   BoxShadow(
-                    color: const Color(0xFF0284C7).withValues(alpha: 0.10),
-                    blurRadius: 20,
-                    offset: const Offset(0, 6),
+                    color: const Color(0xFF0284C7).withValues(alpha: 0.15),
+                    blurRadius: 24,
+                    offset: const Offset(0, 7),
                   ),
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.03),
-                    blurRadius: 8,
+                    color: const Color(0xFF0F172A).withValues(alpha: 0.05),
+                    blurRadius: 10,
                     offset: const Offset(0, 2),
                   ),
                 ],
@@ -131,22 +132,35 @@ class ParentCalendarCard extends ConsumerWidget {
                     Row(
                       children: [
                         Container(
-                          padding: const EdgeInsets.all(7),
+                          padding: const EdgeInsets.all(7.5),
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
-                              colors: currentTheme.accentGradient,
+                              colors: isDark
+                                  ? currentTheme.accentGradient
+                                  : const [Color(0xFF38BDF8), Color(0xFF0284C7)],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
                             borderRadius: BorderRadius.circular(10),
+                            border: isDark
+                                ? null
+                                : Border.all(
+                                    color: Colors.white.withValues(alpha: 0.55),
+                                    width: 1.0,
+                                  ),
                             boxShadow: [
                               BoxShadow(
-                                color: currentTheme.accentPrimary.withValues(alpha: 0.35),
+                                color: currentTheme.accentPrimary.withValues(alpha: isDark ? 0.35 : 0.28),
                                 blurRadius: 8,
+                                offset: const Offset(0, 2),
                               ),
                             ],
                           ),
-                          child: const Icon(LucideIcons.calendar, color: Colors.white, size: 15),
+                          child: const Icon(
+                            LucideIcons.calendar,
+                            color: Colors.white,
+                            size: 15,
+                          ),
                         ),
                         const SizedBox(width: 10),
                         Text(
@@ -185,25 +199,42 @@ class ParentCalendarCard extends ConsumerWidget {
                 const SizedBox(height: 6),
 
                 // Days of week header
-                Row(
-                  children: daysOfWeek.asMap().entries.map((entry) {
-                    final idx = entry.key;
-                    final d = entry.value;
-                    return Expanded(
-                      child: Center(
-                        child: Text(
-                          d,
-                          style: TextStyle(
-                            color: (idx == 5 || idx == 6)
-                                ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                                : (isDark ? const Color(0xFFB0D4EC) : currentTheme.textSecondary),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
+                Container(
+                  padding: isDark ? EdgeInsets.zero : const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
+                  decoration: isDark
+                      ? null
+                      : BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFE0F2FE), Color(0xFFD2ECFD)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: const Color(0xFFBAE6FD),
+                            width: 0.9,
                           ),
                         ),
-                      ),
-                    );
-                  }).toList(),
+                  child: Row(
+                    children: daysOfWeek.asMap().entries.map((entry) {
+                      final idx = entry.key;
+                      final d = entry.value;
+                      return Expanded(
+                        child: Center(
+                          child: Text(
+                            d,
+                            style: TextStyle(
+                              color: (idx == 5 || idx == 6)
+                                  ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                                  : (isDark ? const Color(0xFFB0D4EC) : const Color(0xFF1E3A5F)),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
                 ),
                 const SizedBox(height: 4),
 
@@ -279,7 +310,7 @@ class ParentCalendarCard extends ConsumerWidget {
                                 ? LinearGradient(
                                     colors: isDark
                                         ? const [Color(0xFF0E2E50), Color(0xFF081C32)]
-                                        : const [Color(0xFF0284C7), Color(0xFF0369A1)],
+                                        : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                                     begin: Alignment.topLeft,
                                     end: Alignment.bottomRight,
                                   )
@@ -289,7 +320,7 @@ class ParentCalendarCard extends ConsumerWidget {
                                 : (isToday
                                     ? (isDark
                                         ? const Color(0xFF00E5FF).withValues(alpha: 0.18)
-                                        : currentTheme.accentPrimary.withValues(alpha: 0.12))
+                                        : const Color(0xFFE0F2FE).withValues(alpha: 0.75))
                                     : Colors.transparent),
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
@@ -300,14 +331,14 @@ class ParentCalendarCard extends ConsumerWidget {
                                   : (isToday
                                       ? (isDark
                                           ? const Color(0xFF00E5FF).withValues(alpha: 0.75)
-                                          : currentTheme.accentPrimary.withValues(alpha: 0.7))
+                                          : const Color(0xFF7DD3FC))
                                       : Colors.transparent),
                               width: isSelected ? 1.4 : (isToday ? 1.2 : 0),
                             ),
                             boxShadow: isSelected
                                 ? [
                                     BoxShadow(
-                                      color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.35 : 0.22),
+                                      color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0EA5E9)).withValues(alpha: isDark ? 0.35 : 0.24),
                                       blurRadius: 10,
                                       offset: const Offset(0, 2),
                                     ),
@@ -427,24 +458,40 @@ class ParentCalendarCard extends ConsumerWidget {
             width: 32,
             height: 32,
             decoration: BoxDecoration(
+              gradient: isDark
+                  ? null
+                  : const LinearGradient(
+                      colors: [Color(0xFFE6F4FE), Color(0xFFD2ECFD)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
               color: isDark
                   ? const Color(0xFF0B2540)
-                  : Colors.white.withValues(alpha: 0.85),
+                  : null,
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
                 color: isDark
                     ? const Color(0xFF00E5FF).withValues(alpha: isEnabled ? 0.35 : 0.15)
-                    : const Color(0xFFBAE6FD).withValues(alpha: isEnabled ? 1.0 : 0.5),
-                width: 0.9,
+                    : const Color(0xFF93C5FD),
+                width: 1.0,
               ),
+              boxShadow: isDark
+                  ? null
+                  : [
+                      BoxShadow(
+                        color: const Color(0xFF0284C7).withValues(alpha: 0.10),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
             ),
             child: Center(
               child: Icon(
                 icon,
                 size: 16,
                 color: isEnabled
-                    ? (isDark ? const Color(0xFF00E5FF) : currentTheme.textPrimary)
-                    : (isDark ? Colors.white38 : const Color(0xFF94A3B8)),
+                    ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                    : (isDark ? Colors.white38 : const Color(0xFF64748B)),
               ),
             ),
           ),

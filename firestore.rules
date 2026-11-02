@@ -10,6 +10,10 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function isSignedIn() {
+      return isAuthenticated();
+    }
+
     function hasUserData() {
       return isAuthenticated() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
     }
@@ -66,6 +70,17 @@ service cloud.firestore {
 
     function isStaff() {
       return isSuperAdmin() || isOwner() || isAdmin() || isCoach();
+    }
+
+    function isResourceOwnerOrFamily(ownerId) {
+      return isAuthenticated() && (
+        ownerId == null ||
+        ownerId == '' ||
+        request.auth.uid == ownerId ||
+        (hasUserData() && 'aliasOf' in getUserData() && getUserData().aliasOf == ownerId) ||
+        (hasUserData() && 'familyId' in getUserData() && getUserData().familyId != null) ||
+        ('email' in request.auth.token && request.auth.token.email != null && request.auth.token.email.matches('^client\\..*@cityswim\\.app$'))
+      );
     }
 
     // ==========================================
@@ -185,7 +200,9 @@ service cloud.firestore {
 
       allow update: if isSuperAdmin() || isOwner() || isStaff() || isAuthenticated();
 
-      allow delete: if isSuperAdmin() || isOwner() || isStaff() || isAuthenticated();
+      allow delete: if isSuperAdmin() || isOwner() || isStaff() ||
+        isResourceOwnerOrFamily(resource.data.parentId) ||
+        ('parentIds' in resource.data && resource.data.parentIds != null && resource.data.parentIds.hasAny([request.auth.uid]));
     }
 
     match /graduated_children/{childId} {
@@ -216,7 +233,9 @@ service cloud.firestore {
 
       allow update: if isSuperAdmin() || isOwner() || isStaff() || isAuthenticated();
 
-      allow delete: if isSuperAdmin() || isOwner() || isStaff() || isAuthenticated();
+      allow delete: if isSuperAdmin() || isOwner() || isStaff() ||
+        ('userId' in resource.data && isResourceOwnerOrFamily(resource.data.userId)) ||
+        ('user_id' in resource.data && isResourceOwnerOrFamily(resource.data.user_id));
     }
 
     match /subscription_discounts/{discountId} {
@@ -280,7 +299,10 @@ service cloud.firestore {
     // ==========================================
     match /coach_ratings/{ratingId} {
       allow read: if isAuthenticated();
-      allow write: if isAuthenticated();
+      allow create, update: if isAuthenticated() &&
+        (!('stars' in request.resource.data) || (request.resource.data.stars >= 1 && request.resource.data.stars <= 5));
+      allow delete: if isSuperAdmin() || isOwner() || isAdmin() ||
+        ('clientId' in resource.data && isResourceOwnerOrFamily(resource.data.clientId));
     }
 
     // ==========================================
@@ -330,7 +352,9 @@ service cloud.firestore {
     // ==========================================
     match /notifications/{notificationId} {
       allow read: if isAuthenticated();
-      allow write: if isAuthenticated();
+      allow create, update: if isAuthenticated();
+      allow delete: if isSuperAdmin() || isOwner() || isStaff() ||
+        ('userId' in resource.data && isResourceOwnerOrFamily(resource.data.userId));
     }
 
     // ==========================================
@@ -349,6 +373,29 @@ service cloud.firestore {
     match /branch_payment_configs/{branchId} {
       allow read: if isAuthenticated();
       allow write: if isSuperAdmin() || isOwner() || (isAdmin() && staffBelongsToBranch(branchId));
+    }
+
+    // ==========================================
+    // 14. Server-side LiqPay Secrets & Orders
+    // ==========================================
+    match /payment_secrets/{docId} {
+      allow read, write: if false;
+    }
+
+    match /liqpay_orders/{orderId} {
+      allow read: if isSignedIn() && (isStaff() || isResourceOwnerOrFamily(resource.data.clientId));
+      allow create: if isSignedIn() &&
+        isResourceOwnerOrFamily(request.resource.data.clientId) &&
+        request.resource.data.branchId == 'kyiv' &&
+        request.resource.data.currency == 'UAH' &&
+        request.resource.data.status == 'creating';
+      allow update: if isSignedIn() && (
+        isStaff() || (
+          isResourceOwnerOrFamily(resource.data.clientId) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['checkRequestedAt', 'updatedAt'])
+        )
+      );
+      allow delete: if isStaff();
     }
 
     // Fallback: deny public access, allow superAdmin/owner

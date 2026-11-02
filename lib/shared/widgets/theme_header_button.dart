@@ -77,15 +77,19 @@ class _ThemeHeaderButtonState extends ConsumerState<ThemeHeaderButton>
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         )
-                      : null,
-                  color: isDark
-                      ? null
-                      : Colors.white.withValues(alpha: _isHovered ? 0.95 : 0.85),
+                      : LinearGradient(
+                          colors: [
+                            Colors.white.withValues(alpha: _isHovered ? 0.99 : 0.96),
+                            const Color(0xFFE6F4FE).withValues(alpha: 0.94),
+                          ],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
                   border: Border.all(
                     color: isDark
                         ? const Color(0xFF38BDF8).withValues(alpha: _isHovered ? 0.70 : 0.45)
-                        : currentTheme.accentPrimary.withValues(alpha: 0.35),
-                    width: 1.2,
+                        : Colors.white,
+                    width: 1.4,
                   ),
                   boxShadow: isDark
                       ? [
@@ -97,9 +101,14 @@ class _ThemeHeaderButtonState extends ConsumerState<ThemeHeaderButton>
                         ]
                       : [
                           BoxShadow(
-                            color: const Color(0xFF0284C7).withValues(alpha: _isHovered ? 0.20 : 0.10),
-                            blurRadius: _isHovered ? 12 : 8,
-                            offset: const Offset(0, 2),
+                            color: const Color(0xFF0284C7).withValues(alpha: _isHovered ? 0.22 : 0.14),
+                            blurRadius: _isHovered ? 14 : 11,
+                            offset: const Offset(0, 4),
+                          ),
+                          BoxShadow(
+                            color: Colors.white.withValues(alpha: 0.65),
+                            blurRadius: 4,
+                            offset: const Offset(0, -1),
                           ),
                         ],
                 ),

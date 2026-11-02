@@ -107,8 +107,8 @@ class _WaterPainter extends CustomPainter {
         center: const Alignment(0.0, -0.65),
         radius: 1.25,
         colors: [
-          (isLight ? const Color(0xFF7DD3FC) : const Color(0xFF00E5FF)).withValues(alpha: isLight ? 0.18 : 0.18),
-          (isLight ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isLight ? 0.08 : 0.08),
+          (isLight ? const Color(0xFFFFFFFF) : const Color(0xFF00E5FF)).withValues(alpha: isLight ? 0.55 : 0.18),
+          (isLight ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isLight ? 0.18 : 0.08),
           Colors.transparent,
         ],
         stops: const [0.0, 0.42, 1.0],
@@ -125,9 +125,9 @@ class _WaterPainter extends CustomPainter {
     final crestPath3 = Path();
 
     // Wave baseline heights — balanced for depth & screen presence
-    final y1 = size.height * (isLight ? 0.38 : 0.44);
-    final y2 = size.height * (isLight ? 0.50 : 0.56);
-    final y3 = size.height * (isLight ? 0.62 : 0.70);
+    final y1 = size.height * (isLight ? 0.34 : 0.44);
+    final y2 = size.height * (isLight ? 0.47 : 0.56);
+    final y3 = size.height * (isLight ? 0.60 : 0.70);
 
     // Amplitudes for dual-harmonic hydrodynamics (Calm & delicate oceanic presence)
     final amp1 = isLight ? 22.0 : 18.0;
@@ -200,9 +200,9 @@ class _WaterPainter extends CustomPainter {
                 const Color(0xFF001B3A).withValues(alpha: 0.78),
               ]
             : [
-                const Color(0xFFBAE6FD).withValues(alpha: 0.28),
-                const Color(0xFF7DD3FC).withValues(alpha: 0.22),
-                const Color(0xFF38BDF8).withValues(alpha: 0.16),
+                const Color(0xFF7DD3FC).withValues(alpha: 0.36),
+                const Color(0xFF38BDF8).withValues(alpha: 0.28),
+                const Color(0xFF0EA5E9).withValues(alpha: 0.20),
               ],
         stops: const [0.0, 0.40, 1.0],
       ).createShader(waveRect1);
@@ -220,9 +220,9 @@ class _WaterPainter extends CustomPainter {
                 const Color(0xFF001F3F).withValues(alpha: 0.82),
               ]
             : [
-                const Color(0xFF7DD3FC).withValues(alpha: 0.30),
-                const Color(0xFF38BDF8).withValues(alpha: 0.22),
-                const Color(0xFF0284C7).withValues(alpha: 0.18),
+                const Color(0xFF38BDF8).withValues(alpha: 0.34),
+                const Color(0xFF0EA5E9).withValues(alpha: 0.26),
+                const Color(0xFF0284C7).withValues(alpha: 0.20),
               ],
         stops: const [0.0, 0.35, 1.0],
       ).createShader(waveRect2);
@@ -240,8 +240,8 @@ class _WaterPainter extends CustomPainter {
                 const Color(0xFF001428).withValues(alpha: 0.72),
               ]
             : [
-                const Color(0xFF38BDF8).withValues(alpha: 0.28),
-                const Color(0xFF0284C7).withValues(alpha: 0.22),
+                const Color(0xFF0EA5E9).withValues(alpha: 0.30),
+                const Color(0xFF0284C7).withValues(alpha: 0.24),
                 const Color(0xFF0369A1).withValues(alpha: 0.18),
               ],
         stops: const [0.0, 0.30, 1.0],
@@ -253,9 +253,9 @@ class _WaterPainter extends CustomPainter {
       begin: Alignment.centerLeft,
       end: Alignment.centerRight,
       colors: [
-        (isLight ? const Color(0xFF7DD3FC) : const Color(0xFF38BDF8)).withValues(alpha: 0.05),
-        (isLight ? const Color(0xFF38BDF8) : const Color(0xFF00E5FF)).withValues(alpha: isLight ? 0.20 : 0.22),
-        (isLight ? const Color(0xFF7DD3FC) : const Color(0xFF38BDF8)).withValues(alpha: 0.05),
+        (isLight ? Colors.white : const Color(0xFF38BDF8)).withValues(alpha: 0.08),
+        (isLight ? Colors.white : const Color(0xFF00E5FF)).withValues(alpha: isLight ? 0.75 : 0.22),
+        (isLight ? Colors.white : const Color(0xFF38BDF8)).withValues(alpha: 0.08),
       ],
     ).createShader(waveRect1);
     final Paint softCrest1 = Paint()
@@ -271,9 +271,9 @@ class _WaterPainter extends CustomPainter {
       begin: Alignment.centerLeft,
       end: Alignment.centerRight,
       colors: [
-        (isLight ? const Color(0xFF38BDF8) : const Color(0xFF00E5FF)).withValues(alpha: 0.05),
-        (isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8)).withValues(alpha: isLight ? 0.25 : 0.30),
-        (isLight ? const Color(0xFF38BDF8) : const Color(0xFF00E5FF)).withValues(alpha: 0.05),
+        (isLight ? Colors.white : const Color(0xFF00E5FF)).withValues(alpha: 0.08),
+        (isLight ? Colors.white : const Color(0xFF38BDF8)).withValues(alpha: isLight ? 0.65 : 0.30),
+        (isLight ? Colors.white : const Color(0xFF00E5FF)).withValues(alpha: 0.08),
       ],
     ).createShader(waveRect2);
     final Paint softCrest2 = Paint()
@@ -289,9 +289,9 @@ class _WaterPainter extends CustomPainter {
       begin: Alignment.centerLeft,
       end: Alignment.centerRight,
       colors: [
-        (isLight ? const Color(0xFF0284C7) : const Color(0xFF00B4D8)).withValues(alpha: 0.06),
-        (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF)).withValues(alpha: isLight ? 0.30 : 0.38),
-        (isLight ? const Color(0xFF0284C7) : const Color(0xFF00B4D8)).withValues(alpha: 0.06),
+        (isLight ? Colors.white : const Color(0xFF00B4D8)).withValues(alpha: 0.08),
+        (isLight ? const Color(0xFFE0F2FE) : const Color(0xFF00E5FF)).withValues(alpha: isLight ? 0.60 : 0.38),
+        (isLight ? Colors.white : const Color(0xFF00B4D8)).withValues(alpha: 0.08),
       ],
     ).createShader(waveRect3);
     final Paint softCrest3 = Paint()

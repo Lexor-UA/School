@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:swimming_school_app/features/auth/models/app_user.dart';
 import 'package:swimming_school_app/features/schedule/models/group_class.dart';
 import 'package:swimming_school_app/features/subscription/models/subscription.dart';
@@ -48,6 +49,22 @@ class BranchDataIntegrityValidator {
     }
   }
 
+  static String _trOrFallback(
+    String key,
+    Map<String, String> namedArgs,
+    String fallback,
+  ) {
+    try {
+      final translated = key.tr(namedArgs: namedArgs);
+      if (translated.isEmpty || translated == key || translated.contains('{')) {
+        return fallback;
+      }
+      return translated;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
   /// Rule 1: Attendance Deduction Guard (TZ Point 29).
   /// Enforces: subscription.branchId == groupClass.branchId == client.branchId.
   /// Prevents deducting a Kyiv subscription for a Vienna lesson or vice versa.
@@ -63,8 +80,12 @@ class BranchDataIntegrityValidator {
       final subBranchName = _formatBranchName(subBranch);
       final classBranchName = _formatBranchName(classBranch);
       return ValidationResult.invalid(
-        'Абонемент належить до філії $subBranchName, а заняття проводиться у $classBranchName. '
-        'Списання заблоковано через міжфіліальну ізоляцію.',
+        _trOrFallback(
+          'tenancy.integrity.sub_branch_mismatch',
+          {'subBranch': subBranchName, 'classBranch': classBranchName},
+          'Абонемент належить до філії $subBranchName, а заняття проводиться у $classBranchName. '
+          'Списання заблоковано через міжфіліальну ізоляцію.',
+        ),
         'BRANCH_MISMATCH_SUBSCRIPTION_CLASS',
       );
     }
@@ -75,8 +96,12 @@ class BranchDataIntegrityValidator {
         final clientBranchName = _formatBranchName(clientBranch);
         final classBranchName = _formatBranchName(classBranch);
         return ValidationResult.invalid(
-          'Учень зареєстрований у філії $clientBranchName, а заняття проводиться у $classBranchName. '
-          'Відмітка відвідуваності заблокована через міжфіліальну ізоляцію.',
+          _trOrFallback(
+            'tenancy.integrity.client_branch_mismatch',
+            {'clientBranch': clientBranchName, 'classBranch': classBranchName},
+            'Учень зареєстрований у філії $clientBranchName, а заняття проводиться у $classBranchName. '
+            'Відмітка відвідуваності заблокована через міжфіліальну ізоляцію.',
+          ),
           'BRANCH_MISMATCH_CLIENT_CLASS',
         );
       }
@@ -108,7 +133,15 @@ class BranchDataIntegrityValidator {
       final targetBranchName = _formatBranchName(targetBranch);
       final coachBranchName = _formatBranchName(coachPrimaryBranch);
       return ValidationResult.invalid(
-        'Тренер ${coach.name} належить до філії $coachBranchName та не має доступу до проведення занять у $targetBranchName.',
+        _trOrFallback(
+          'tenancy.integrity.coach_branch_mismatch',
+          {
+            'coachName': coach.name,
+            'coachBranch': coachBranchName,
+            'targetBranch': targetBranchName,
+          },
+          'Тренер ${coach.name} належить до філії $coachBranchName та не має доступу до проведення занять у $targetBranchName.',
+        ),
         'COACH_BRANCH_MISMATCH',
       );
     }
@@ -132,7 +165,11 @@ class BranchDataIntegrityValidator {
       if (!hasLocation) {
         final branchName = _formatBranchName(targetBranch);
         return ValidationResult.invalid(
-          'Локація "$cleanLocId" не належить до структури філії $branchName.',
+          _trOrFallback(
+            'tenancy.integrity.location_branch_mismatch',
+            {'locationId': cleanLocId, 'branchName': branchName},
+            'Локація "$cleanLocId" не належить до структури філії $branchName.',
+          ),
           'INVALID_LOCATION_FOR_BRANCH',
         );
       }
@@ -145,7 +182,11 @@ class BranchDataIntegrityValidator {
       if (!hasPool) {
         final branchName = _formatBranchName(targetBranch);
         return ValidationResult.invalid(
-          'Басейн "$cleanPoolId" не належить до філії $branchName.',
+          _trOrFallback(
+            'tenancy.integrity.pool_branch_mismatch',
+            {'poolId': cleanPoolId, 'branchName': branchName},
+            'Басейн "$cleanPoolId" не належить до філії $branchName.',
+          ),
           'INVALID_POOL_FOR_BRANCH',
         );
       }
@@ -169,7 +210,11 @@ class BranchDataIntegrityValidator {
       final subName = _formatBranchName(subBranch);
       final clsName = _formatBranchName(clsBranch);
       return ValidationResult.invalid(
-        'Абонемент належить до філії $subName, а тренування проводиться у $clsName. Запис заборонено.',
+        _trOrFallback(
+          'tenancy.integrity.booking_sub_branch_mismatch',
+          {'subBranch': subName, 'classBranch': clsName},
+          'Абонемент належить до філії $subName, а тренування проводиться у $clsName. Запис заборонено.',
+        ),
         'BOOKING_SUB_BRANCH_MISMATCH',
       );
     }
@@ -178,7 +223,11 @@ class BranchDataIntegrityValidator {
       final clName = _formatBranchName(clBranch);
       final clsName = _formatBranchName(clsBranch);
       return ValidationResult.invalid(
-        'Профіль клієнта належить до філії $clName. Для запису у $clsName оберіть відповідну філію.',
+        _trOrFallback(
+          'tenancy.integrity.booking_client_branch_mismatch',
+          {'clientBranch': clName, 'classBranch': clsName},
+          'Профіль клієнта належить до філії $clName. Для запису у $clsName оберіть відповідну філію.',
+        ),
         'BOOKING_CLIENT_BRANCH_MISMATCH',
       );
     }

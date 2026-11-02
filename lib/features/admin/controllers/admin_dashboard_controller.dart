@@ -11,6 +11,7 @@ import 'package:swimming_school_app/features/auth/models/app_user.dart';
 import 'package:swimming_school_app/features/subscription/models/subscription.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
 import 'package:swimming_school_app/features/tenancy/models/branch.dart';
+import 'package:swimming_school_app/features/tenancy/utils/branch_timezone_helper.dart';
 
 part 'admin_dashboard_controller.g.dart';
 
@@ -161,14 +162,24 @@ class AdminDashboardState {
 
 @riverpod
 Stream<List<ActivityLog>> recentActions(Ref ref) {
+  final tenancyState = ref.watch(tenancyControllerProvider);
+  final activeBranchId = tenancyState.activeBranchId;
+  final isAllLocations = tenancyState.isAllLocationsSelected;
+
   return FirebaseFirestore.instance
       .collection('activity_logs')
       .orderBy('timestamp', descending: true)
       .limit(100)
       .snapshots()
       .map((snapshot) {
-    return snapshot.docs.map((doc) {
+    final List<ActivityLog> list = [];
+    for (final doc in snapshot.docs) {
       final data = Map<String, dynamic>.from(doc.data() as Map);
+      final docBranchId = data['branchId'] as String?;
+      if (!isAllLocations && activeBranchId != null) {
+        final effectiveBranch = (docBranchId == null || docBranchId.isEmpty) ? 'kyiv' : docBranchId;
+        if (effectiveBranch != activeBranchId) continue;
+      }
       data['id'] = doc.id;
       // Convert Firestore Timestamp to IsoString for Freezed
       if (data['timestamp'] is Timestamp) {
@@ -176,26 +187,38 @@ Stream<List<ActivityLog>> recentActions(Ref ref) {
       } else if (data['timestamp'] is! String) {
          data['timestamp'] = DateTime.now().toIso8601String();
       }
-      return ActivityLog.fromJson(data);
-    }).toList();
+      list.add(ActivityLog.fromJson(data));
+    }
+    return list;
   });
 }
 
 @riverpod
 Stream<List<AdminTask>> adminTasks(Ref ref) {
+  final tenancyState = ref.watch(tenancyControllerProvider);
+  final activeBranchId = tenancyState.activeBranchId;
+  final isAllLocations = tenancyState.isAllLocationsSelected;
+
   return FirebaseFirestore.instance
       .collection('admin_tasks')
       .orderBy('createdAt', descending: true)
       .snapshots()
       .map((snapshot) {
-    return snapshot.docs.map((doc) {
+    final List<AdminTask> list = [];
+    for (final doc in snapshot.docs) {
       final data = Map<String, dynamic>.from(doc.data() as Map);
+      final docBranchId = data['branchId'] as String?;
+      if (!isAllLocations && activeBranchId != null) {
+        final effectiveBranch = (docBranchId == null || docBranchId.isEmpty) ? 'kyiv' : docBranchId;
+        if (effectiveBranch != activeBranchId) continue;
+      }
       data['id'] = doc.id;
       if (data['createdAt'] is Timestamp) {
          data['createdAt'] = (data['createdAt'] as Timestamp).toDate().toIso8601String();
       }
-      return AdminTask.fromJson(data);
-    }).toList();
+      list.add(AdminTask.fromJson(data));
+    }
+    return list;
   });
 }
 
@@ -360,17 +383,27 @@ AdminDashboardState adminDashboard(Ref ref) {
   final parentsList = ref.watch(adminParentsProvider).value ?? [];
 
   final now = DateTime.now();
+  final nowUtc = now.toUtc();
+
+  DateTime nowForClass(GroupClass c) {
+    if (!c.startTime.isUtc) return now;
+    return BranchTimezoneHelper.toBranchLocalTime(
+      nowUtc,
+      c.timezone.isNotEmpty ? c.timezone : c.branchId,
+    );
+  }
 
   // Derived today classes from allClassesList using branch local time
   final todayClassesList = allClassesList.where((c) {
     final bStart = c.branchStartTime;
-    return bStart.year == now.year &&
-           bStart.month == now.month &&
-           bStart.day == now.day;
+    final bNow = nowForClass(c);
+    return bStart.year == bNow.year &&
+           bStart.month == bNow.month &&
+           bStart.day == bNow.day;
   }).toList()..sort((a, b) => a.branchStartTime.compareTo(b.branchStartTime));
 
   // 1. Активні та майбутні заняття (ті, що ще не закінчились)
-  final activeUpcomingClasses = allClassesList.where((c) => c.branchEndTime.isAfter(now)).toList();
+  final activeUpcomingClasses = allClassesList.where((c) => c.branchEndTime.isAfter(nowForClass(c))).toList();
   activeUpcomingClasses.sort((a, b) => a.branchStartTime.compareTo(b.branchStartTime));
 
   // 2. Найближче заняття (серед майбутніх або поточних)
@@ -432,8 +465,9 @@ AdminDashboardState adminDashboard(Ref ref) {
 
   // 1. Активні заняття, які ПРЯМО ЗАРАЗ проводяться у басейні (live in pool)
   final ongoingClasses = allClassesList.where((c) {
-    return (now.isAfter(c.branchStartTime) || now.isAtSameMomentAs(c.branchStartTime)) &&
-           (now.isBefore(c.branchEndTime) || now.isAtSameMomentAs(c.branchEndTime));
+    final bNow = nowForClass(c);
+    return (bNow.isAfter(c.branchStartTime) || bNow.isAtSameMomentAs(c.branchStartTime)) &&
+           (bNow.isBefore(c.branchEndTime) || bNow.isAtSameMomentAs(c.branchEndTime));
   }).toList();
 
   // 2. Клієнти (діти/учні), які займаються прямо зараз
@@ -484,8 +518,9 @@ AdminDashboardState adminDashboard(Ref ref) {
     final bCoaches = coachesList.where((u) => u.branchId == branch.id || u.branchIds.contains(branch.id)).toList();
     final bSubs = allSubs.where((s) => s.branchId == branch.id).toList();
     final bOngoing = bClasses.where((c) {
-      return (now.isAfter(c.branchStartTime) || now.isAtSameMomentAs(c.branchStartTime)) &&
-             (now.isBefore(c.branchEndTime) || now.isAtSameMomentAs(c.branchEndTime));
+      final bNow = nowForClass(c);
+      return (bNow.isAfter(c.branchStartTime) || bNow.isAtSameMomentAs(c.branchStartTime)) &&
+             (bNow.isBefore(c.branchEndTime) || bNow.isAtSameMomentAs(c.branchEndTime));
     }).toList();
 
     final Set<String> bActiveClientIds = {};
@@ -542,10 +577,11 @@ AdminDashboardState adminDashboard(Ref ref) {
 }
 
 // Helper to add actions
-Future<void> logAdminAction(String action, String adminId) async {
+Future<void> logAdminAction(String action, String adminId, {String? branchId}) async {
   await FirebaseFirestore.instance.collection('activity_logs').add({
     'action': action,
     'timestamp': FieldValue.serverTimestamp(),
     'adminId': adminId,
+    if (branchId != null && branchId.isNotEmpty) 'branchId': branchId,
   });
 }

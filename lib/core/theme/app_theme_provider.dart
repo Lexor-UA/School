@@ -266,7 +266,7 @@ class AppThemeConfig {
     previewColors: const [Color(0xFF09182B), Color(0xFF00E5FF), Color(0xFF38BDF8), Color(0xFF0F172A)],
   );
 
-  // Preset 2: Ocean Pearl (Light 1 — Vibrant Glassmorphism)
+  // Preset 2: Ocean Pearl (Light 1 — Crystal Lagoon & Ice-Pearl Glass)
   static final AppThemeConfig lightAzure = AppThemeConfig(
     id: AppThemeMode.lightAzure,
     title: 'Океанічна Перлина',
@@ -276,55 +276,55 @@ class AppThemeConfig {
     subKey: 'theme_light_pearl_sub',
     badgeKey: 'theme_badge_light',
     isDark: false,
-    scaffoldBg: const Color(0xFFF0F9FF), // Calm airy pearl-azure
+    scaffoldBg: const Color(0xFFDCEFFE), // Soothing Crystal Lagoon Sky-Azure (eliminates flat white glare)
     bgGradient: [
-      const Color(0xFF0284C7).withValues(alpha: 0.08),
-      const Color(0xFF38BDF8).withValues(alpha: 0.06),
-      const Color(0xFF0369A1).withValues(alpha: 0.12),
+      const Color(0xFF38BDF8).withValues(alpha: 0.08),
+      const Color(0xFF0EA5E9).withValues(alpha: 0.06),
+      const Color(0xFF0284C7).withValues(alpha: 0.12),
     ],
-    cardBg: Colors.white.withValues(alpha: 0.82), // Soft frosted white glass
-    cardBorder: Colors.white.withValues(alpha: 0.95), // Crisp white edges
-    cardShadow: const Color(0xFF0284C7).withValues(alpha: 0.08), // Subtle sapphire shadow
-    glassCardBg: Colors.white.withValues(alpha: 0.72), // Clean translucent glass
-    textPrimary: const Color(0xFF0F172A), // Deep Slate Navy
-    textSecondary: const Color(0xFF334155), // Slate Gray
-    textMuted: const Color(0xFF64748B), // Slate gray
+    cardBg: const Color(0xFFF4F9FF).withValues(alpha: 0.92), // Ice-Pearl Satin Glass
+    cardBorder: Colors.white.withValues(alpha: 0.95), // Specular white glass highlight rim
+    cardShadow: const Color(0xFF0284C7).withValues(alpha: 0.14), // Rich sapphire ambient elevation shadow
+    glassCardBg: const Color(0xFFEEF7FF).withValues(alpha: 0.88), // Translucent ice-pearl glass
+    textPrimary: const Color(0xFF0C1E35), // Deep Oceanic Slate Navy
+    textSecondary: const Color(0xFF334E68), // Rich Maritime Slate
+    textMuted: const Color(0xFF627D98), // Soft Maritime Muted
     accentPrimary: const Color(0xFF0284C7), // Noble Sapphire Azure
     accentSecondary: const Color(0xFF0D9488), // Calm Deep Teal
-    accentGradient: const [Color(0xFF0284C7), Color(0xFF0369A1)],
-    chipBg: Colors.white.withValues(alpha: 0.65),
-    chipBorder: const Color(0xFFBAE6FD).withValues(alpha: 0.85),
-    inputBg: Colors.white.withValues(alpha: 0.78),
-    inputBorder: const Color(0xFFBAE6FD),
-    dialogBg: const Color(0xFFF8FAFC),
+    accentGradient: const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
+    chipBg: const Color(0xFFF0F8FF).withValues(alpha: 0.92),
+    chipBorder: const Color(0xFFBAE6FD),
+    inputBg: const Color(0xFFF4F9FF).withValues(alpha: 0.95),
+    inputBorder: const Color(0xFF93C5FD),
+    dialogBg: const Color(0xFFF5FAFF),
     dialogBorder: Colors.white,
-    dividerColor: const Color(0xFF0284C7).withValues(alpha: 0.10),
-    statusActiveBadgeBg: const Color(0xFF059669).withValues(alpha: 0.12),
+    dividerColor: const Color(0xFFBAE6FD).withValues(alpha: 0.65),
+    statusActiveBadgeBg: const Color(0xFF10B981).withValues(alpha: 0.15),
     statusActiveBadgeText: const Color(0xFF047857),
-    statusWarningBadgeBg: const Color(0xFFD97706).withValues(alpha: 0.12),
+    statusWarningBadgeBg: const Color(0xFFF59E0B).withValues(alpha: 0.15),
     statusWarningBadgeText: const Color(0xFFB45309),
-    statusErrorBadgeBg: const Color(0xFFE11D48).withValues(alpha: 0.12),
+    statusErrorBadgeBg: const Color(0xFFE11D48).withValues(alpha: 0.14),
     statusErrorBadgeText: const Color(0xFFBE123C),
-    statusNeutralBadgeBg: Colors.white.withValues(alpha: 0.65),
-    statusNeutralBadgeText: const Color(0xFF475569),
-    // Calm crystal water background with gentle dynamic waves
-    waterBgTop: const Color(0xFFF0F9FF),
-    waterBgBottom: const Color(0xFFE0F2FE),
-    waterWave1: const Color(0xFF38BDF8).withValues(alpha: 0.22),
-    waterWave2: const Color(0xFF0284C7).withValues(alpha: 0.18),
-    waterWave3: const Color(0xFF0369A1).withValues(alpha: 0.14),
-    orb1Color: const Color(0xFF38BDF8).withValues(alpha: 0.16),
-    orb2Color: const Color(0xFF7DD3FC).withValues(alpha: 0.16),
-    orb3Color: const Color(0xFF5EEAD4).withValues(alpha: 0.12),
+    statusNeutralBadgeBg: const Color(0xFFE0F2FE),
+    statusNeutralBadgeText: const Color(0xFF0369A1),
+    // Crystal Lagoon water background with expressive turquoise-sapphire waves
+    waterBgTop: const Color(0xFFDCEFFE),
+    waterBgBottom: const Color(0xFFB6E1FC),
+    waterWave1: const Color(0xFF38BDF8).withValues(alpha: 0.28),
+    waterWave2: const Color(0xFF0EA5E9).withValues(alpha: 0.24),
+    waterWave3: const Color(0xFF0284C7).withValues(alpha: 0.20),
+    orb1Color: const Color(0xFF38BDF8).withValues(alpha: 0.20),
+    orb2Color: const Color(0xFF7DD3FC).withValues(alpha: 0.18),
+    orb3Color: const Color(0xFF2DD4BF).withValues(alpha: 0.15),
     actionCardGradients: const [
-      [Color(0xFF059669), Color(0xFF047857)], // Emerald
-      [Color(0xFF0284C7), Color(0xFF0369A1)], // Sapphire Blue
-      [Color(0xFF7C3AED), Color(0xFF5B21B6)], // Royal Purple
-      [Color(0xFFE11D48), Color(0xFFBE123C)], // Noble Rose
-      [Color(0xFFD97706), Color(0xFFB45309)], // Warm Amber
-      [Color(0xFF0891B2), Color(0xFF0E7490)], // Deep Cyan-Teal
+      [Color(0xFF10B981), Color(0xFF059669)], // Emerald
+      [Color(0xFF0EA5E9), Color(0xFF0284C7)], // Sky Sapphire
+      [Color(0xFF8B5CF6), Color(0xFF6D28D9)], // Royal Purple
+      [Color(0xFFF43F5E), Color(0xFFE11D48)], // Noble Rose
+      [Color(0xFFF59E0B), Color(0xFFD97706)], // Warm Amber
+      [Color(0xFF06B6D4), Color(0xFF0891B2)], // Deep Cyan-Teal
     ],
-    previewColors: const [Color(0xFFF0F9FF), Color(0xFF0284C7), Color(0xFF0369A1), Color(0xFF0F172A)],
+    previewColors: const [Color(0xFFDCEFFE), Color(0xFF0EA5E9), Color(0xFF0284C7), Color(0xFF0C1E35)],
   );
 
   static AppThemeConfig fromMode(AppThemeMode mode) {

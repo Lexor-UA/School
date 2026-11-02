@@ -38,8 +38,8 @@ class SubscriptionFrontCard extends ConsumerWidget {
               onTap: onTap,
               enableHologram: false,
               borderRadius: BorderRadius.circular(24),
-              shadowColor: isDark ? null : const Color(0xFF0284C7).withValues(alpha: 0.18),
-              glowColor: isDark ? null : const Color(0xFF0284C7).withValues(alpha: 0.08),
+              shadowColor: isDark ? null : const Color(0xFF0369A1).withValues(alpha: 0.24),
+              glowColor: isDark ? null : const Color(0xFF0EA5E9).withValues(alpha: 0.14),
               child: cardContent,
             ),
           ),
@@ -74,8 +74,8 @@ class SubscriptionFrontCard extends ConsumerWidget {
         ),
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.28) : const Color(0xFF38BDF8).withValues(alpha: 0.45),
-          width: isDark ? 1.2 : 1.3,
+          color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.28) : Colors.white.withValues(alpha: 0.85),
+          width: isDark ? 1.2 : 1.2,
         ),
         boxShadow: isInteractive
             ? null
@@ -83,12 +83,12 @@ class SubscriptionFrontCard extends ConsumerWidget {
                 BoxShadow(
                   color: isDark
                       ? const Color(0xFF003B73).withValues(alpha: 0.35)
-                      : const Color(0xFF0284C7).withValues(alpha: 0.16),
-                  blurRadius: 20,
+                      : const Color(0xFF0F172A).withValues(alpha: 0.14),
+                  blurRadius: 22,
                   offset: const Offset(0, 8),
                 ),
                 BoxShadow(
-                  color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.10 : 0.06),
+                  color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0EA5E9)).withValues(alpha: isDark ? 0.10 : 0.05),
                   blurRadius: 16,
                   offset: const Offset(0, 2),
                 ),

@@ -389,9 +389,17 @@ class _AdminMainState extends ConsumerState<AdminMain> {
                   Container(
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
+                      border: currentTheme.isDark
+                          ? null
+                          : Border.all(
+                              color: Colors.white,
+                              width: 2.2,
+                            ),
                       boxShadow: [
                         BoxShadow(
-                          color: currentTheme.accentPrimary.withValues(alpha: 0.35),
+                          color: currentTheme.accentPrimary.withValues(
+                            alpha: currentTheme.isDark ? 0.35 : 0.22,
+                          ),
                           blurRadius: 14,
                           spreadRadius: 1,
                         ),
@@ -415,9 +423,11 @@ class _AdminMainState extends ConsumerState<AdminMain> {
                             if (displayName.isEmpty ||
                                 lower == 'admin' ||
                                 lower == 'адміністратор' ||
+                                lower == 'роль' ||
                                 lower.startsWith('адміністратор') ||
                                 lower.startsWith('admin')) {
-                              displayName = 'admin.role_short'.tr();
+                              final lang = context.locale.languageCode;
+                              displayName = (lang == 'uk' || lang == 'ru') ? 'Адмін' : 'Admin';
                             } else if (displayName.contains(' ')) {
                               final parts = displayName.split(' ');
                               if (parts.first.length >= 3) {
@@ -502,18 +512,30 @@ class _AdminMainState extends ConsumerState<AdminMain> {
                   decoration: BoxDecoration(
                     color: currentTheme.isDark
                         ? const Color(0xFFEF4444).withValues(alpha: 0.14)
-                        : Colors.white.withValues(alpha: 0.85),
+                        : null,
+                    gradient: currentTheme.isDark
+                        ? null
+                        : const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              Color(0xFFFFF5F6),
+                              Color(0xFFFFE4E6),
+                            ],
+                          ),
                     shape: BoxShape.circle,
                     border: Border.all(
                       color: currentTheme.isDark
                           ? const Color(0xFFEF4444).withValues(alpha: 0.35)
-                          : Colors.redAccent.withValues(alpha: 0.30),
+                          : Colors.white,
+                      width: currentTheme.isDark ? 1.0 : 1.4,
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: (currentTheme.isDark ? const Color(0xFFEF4444) : Colors.black)
-                            .withValues(alpha: currentTheme.isDark ? 0.18 : 0.05),
-                        blurRadius: 8,
+                        color: (currentTheme.isDark ? const Color(0xFFEF4444) : const Color(0xFFE11D48))
+                            .withValues(alpha: currentTheme.isDark ? 0.18 : 0.12),
+                        blurRadius: currentTheme.isDark ? 8 : 11,
+                        offset: Offset(0, currentTheme.isDark ? 0 : 4),
                       ),
                     ],
                   ),
@@ -522,8 +544,8 @@ class _AdminMainState extends ConsumerState<AdminMain> {
                     constraints: const BoxConstraints.tightFor(width: 38, height: 38),
                     icon: Icon(
                       LucideIcons.logOut,
-                      color: currentTheme.isDark ? const Color(0xFFF87171) : Colors.redAccent,
-                      size: 19,
+                      color: currentTheme.isDark ? const Color(0xFFF87171) : const Color(0xFFE11D48),
+                      size: 18,
                     ),
                     tooltip: 'parent.logout_short'.tr(),
                     onPressed: () async {
@@ -559,19 +581,31 @@ class _AdminMainState extends ConsumerState<AdminMain> {
       decoration: BoxDecoration(
         color: currentTheme.isDark
             ? Colors.white.withValues(alpha: 0.12)
-            : Colors.white.withValues(alpha: 0.85),
+            : null,
+        gradient: currentTheme.isDark
+            ? null
+            : const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xFFFAFDFF),
+                  Color(0xFFE6F4FE),
+                ],
+              ),
         shape: BoxShape.circle,
         border: Border.all(
           color: currentTheme.isDark
               ? Colors.white.withValues(alpha: 0.20)
-              : currentTheme.accentPrimary.withValues(alpha: 0.30),
+              : Colors.white,
+          width: currentTheme.isDark ? 1.0 : 1.4,
         ),
         boxShadow: currentTheme.isDark
             ? null
             : [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 6,
+                  color: const Color(0xFF0284C7).withValues(alpha: 0.14),
+                  blurRadius: 11,
+                  offset: const Offset(0, 4),
                 ),
               ],
       ),
@@ -645,16 +679,16 @@ class _AdminMainState extends ConsumerState<AdminMain> {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  Colors.white,
-                  Color(0xFFF8FAFC),
+                  Color(0xFFFAFDFF),
+                  Color(0xFFEEF7FF),
                 ],
               ),
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
           color: currentTheme.isDark
               ? const Color(0xFF38BDF8).withValues(alpha: 0.30)
-              : const Color(0xFFBAE6FD),
-          width: 1.2,
+              : Colors.white.withValues(alpha: 0.96),
+          width: currentTheme.isDark ? 1.2 : 1.5,
         ),
         boxShadow: [
           if (currentTheme.isDark) ...[
@@ -665,15 +699,16 @@ class _AdminMainState extends ConsumerState<AdminMain> {
               offset: const Offset(0, 6),
             ),
           ] else ...[
-            // Premium glassmorphism shadow
+            // Premium Ice-Pearl glassmorphism shadow
             BoxShadow(
-              color: const Color(0xFF0284C7).withValues(alpha: 0.08),
+              color: const Color(0xFF0284C7).withValues(alpha: 0.10),
               blurRadius: 16,
               offset: const Offset(0, 4),
             ),
             BoxShadow(
-              color: const Color(0xFF00E5FF).withValues(alpha: 0.05),
-              blurRadius: 12,
+              color: Colors.white.withValues(alpha: 0.85),
+              blurRadius: 2,
+              offset: const Offset(0, -1),
             ),
           ]
         ],
@@ -705,7 +740,7 @@ class _AdminMainState extends ConsumerState<AdminMain> {
                         color: currentTheme.isDark
                             ? Colors.transparent
                             : const Color(0xFFBAE6FD),
-                        width: 1,
+                        width: 1.1,
                       ),
                     ),
                     child: Center(
@@ -740,11 +775,21 @@ class _AdminMainState extends ConsumerState<AdminMain> {
                       splashColor: currentTheme.accentPrimary.withValues(alpha: 0.2),
                       highlightColor: currentTheme.accentPrimary.withValues(alpha: 0.1),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6.5),
                         decoration: BoxDecoration(
                           color: currentTheme.isDark
                               ? const Color(0xFF38BDF8).withValues(alpha: 0.12)
-                              : const Color(0xFFE0F2FE),
+                              : null,
+                          gradient: currentTheme.isDark
+                              ? null
+                              : const LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    Color(0xFFE8F5FF),
+                                    Color(0xFFD8EEFE),
+                                  ],
+                                ),
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
                             color: currentTheme.isDark
@@ -835,16 +880,16 @@ class _AdminMainState extends ConsumerState<AdminMain> {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  Colors.white,
-                  Color(0xFFF0F9FF),
+                  Color(0xFFFAFDFF),
+                  Color(0xFFEEF7FF),
                 ],
               ),
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
           color: isDark
               ? Colors.white.withValues(alpha: 0.30)
-              : const Color(0xFFBAE6FD),
-          width: isDark ? 1.2 : 1.0,
+              : Colors.white.withValues(alpha: 0.96),
+          width: isDark ? 1.2 : 1.5,
         ),
         boxShadow: [
           if (isDark) ...[
@@ -861,14 +906,14 @@ class _AdminMainState extends ConsumerState<AdminMain> {
             ),
           ] else ...[
             BoxShadow(
-              color: const Color(0xFF0284C7).withValues(alpha: 0.08),
+              color: const Color(0xFF0284C7).withValues(alpha: 0.10),
               blurRadius: 18,
               offset: const Offset(0, 4),
             ),
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
+              color: Colors.white.withValues(alpha: 0.85),
+              blurRadius: 2,
+              offset: const Offset(0, -1),
             ),
           ]
         ],
@@ -987,29 +1032,25 @@ class _AdminMainState extends ConsumerState<AdminMain> {
                   ],
                 ),
 
-                // Luminous Hairline Divider
-                Container(
-                  height: 1,
-                  margin: const EdgeInsets.symmetric(vertical: 12),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: isDark
-                          ? [
-                              Colors.transparent,
-                              Colors.white.withValues(alpha: 0.15),
-                              const Color(0xFF38BDF8).withValues(alpha: 0.35),
-                              Colors.white.withValues(alpha: 0.15),
-                              Colors.transparent,
-                            ]
-                          : [
-                              Colors.transparent,
-                              const Color(0xFFBAE6FD),
-                              const Color(0xFFBAE6FD),
-                              Colors.transparent,
-                            ],
+                if (isDark)
+                  // Luminous Hairline Divider (Dark Mode only)
+                  Container(
+                    height: 1,
+                    margin: const EdgeInsets.symmetric(vertical: 12),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          Colors.transparent,
+                          Colors.white.withValues(alpha: 0.15),
+                          const Color(0xFF38BDF8).withValues(alpha: 0.35),
+                          Colors.white.withValues(alpha: 0.15),
+                          Colors.transparent,
+                        ],
+                      ),
                     ),
-                  ),
-                ),
+                  )
+                else
+                  const SizedBox(height: 10),
 
                 // 3 Telemetry Columns (Spacious, elegant high-end vertical readout)
                 Padding(
@@ -1022,7 +1063,7 @@ class _AdminMainState extends ConsumerState<AdminMain> {
                           icon: LucideIcons.calendarClock,
                           gradientColors: isDark
                               ? const [Color(0xFF00E5FF), Color(0xFF0077B6)]
-                              : currentTheme.actionCardGradients[1],
+                              : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                           accentColor: isDark
                               ? const Color(0xFF00E5FF)
                               : const Color(0xFF0284C7),
@@ -1032,36 +1073,31 @@ class _AdminMainState extends ConsumerState<AdminMain> {
                         ),
                       ),
 
-                      // Vertical Divider 1
-                      Container(
-                        width: 1,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: isDark
-                                ? [
-                                    Colors.transparent,
-                                    const Color(0xFF00E5FF).withValues(alpha: 0.22),
-                                    Colors.transparent,
-                                  ]
-                                : [
-                                    Colors.transparent,
-                                    const Color(0xFFBAE6FD),
-                                    Colors.transparent,
-                                  ],
+                      if (isDark)
+                        // Vertical Divider 1
+                        Container(
+                          width: 1,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.transparent,
+                                const Color(0xFF00E5FF).withValues(alpha: 0.22),
+                                Colors.transparent,
+                              ],
+                            ),
                           ),
-                        ),
-                      ),
+                        )
+                      else
+                        const SizedBox(width: 8),
 
                       // 2. Клієнти
                       Expanded(
                         child: _buildTelemetryColumn(
                           icon: LucideIcons.users,
-                          gradientColors: isDark
-                              ? const [Color(0xFF10B981), Color(0xFF059669)]
-                              : currentTheme.actionCardGradients[0],
+                          gradientColors: const [Color(0xFF10B981), Color(0xFF059669)],
                           accentColor: isDark
                               ? const Color(0xFF10B981)
                               : const Color(0xFF059669),
@@ -1071,28 +1107,25 @@ class _AdminMainState extends ConsumerState<AdminMain> {
                         ),
                       ),
 
-                      // Vertical Divider 2
-                      Container(
-                        width: 1,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: isDark
-                                ? [
-                                    Colors.transparent,
-                                    const Color(0xFF00E5FF).withValues(alpha: 0.22),
-                                    Colors.transparent,
-                                  ]
-                                : [
-                                    Colors.transparent,
-                                    const Color(0xFFBAE6FD),
-                                    Colors.transparent,
-                                  ],
+                      if (isDark)
+                        // Vertical Divider 2
+                        Container(
+                          width: 1,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.transparent,
+                                const Color(0xFF00E5FF).withValues(alpha: 0.22),
+                                Colors.transparent,
+                              ],
+                            ),
                           ),
-                        ),
-                      ),
+                        )
+                      else
+                        const SizedBox(width: 8),
 
                       // 3. Тренери
                       Expanded(
@@ -1100,10 +1133,10 @@ class _AdminMainState extends ConsumerState<AdminMain> {
                           icon: LucideIcons.award,
                           gradientColors: isDark
                               ? const [Color(0xFFA855F7), Color(0xFF7C3AED)]
-                              : currentTheme.actionCardGradients[2],
+                              : const [Color(0xFF3B82F6), Color(0xFF1D4ED8)],
                           accentColor: isDark
                               ? const Color(0xFFA855F7)
-                              : const Color(0xFF7C3AED),
+                              : const Color(0xFF1D4ED8),
                           title: 'admin.coaches_telemetry'.tr(),
                           value: '$coachesValue',
                           status: 'admin.coaches_status'.tr(),
@@ -1121,13 +1154,13 @@ class _AdminMainState extends ConsumerState<AdminMain> {
                   decoration: BoxDecoration(
                     color: isDark
                         ? Colors.white.withValues(alpha: 0.08)
-                        : const Color(0xFFE0F2FE).withValues(alpha: 0.70),
+                        : const Color(0xFFF0F8FF),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: isDark
                           ? Colors.white.withValues(alpha: 0.14)
-                          : const Color(0xFFBAE6FD),
-                      width: 0.8,
+                          : const Color(0xFFBAE6FD).withValues(alpha: 0.85),
+                      width: isDark ? 0.8 : 1.0,
                     ),
                   ),
                   child: Row(
@@ -1260,7 +1293,7 @@ class _AdminMainState extends ConsumerState<AdminMain> {
     final currentTheme = ref.watch(appThemeControllerProvider);
     final isDark = currentTheme.isDark;
 
-    return Column(
+    final content = Column(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -1275,10 +1308,16 @@ class _AdminMainState extends ConsumerState<AdminMain> {
               colors: gradientColors,
             ),
             borderRadius: BorderRadius.circular(12),
+            border: isDark
+                ? null
+                : Border.all(
+                    color: Colors.white.withValues(alpha: 0.85),
+                    width: 1.4,
+                  ),
             boxShadow: [
               BoxShadow(
-                color: gradientColors.first.withValues(alpha: isDark ? 0.45 : 0.28),
-                blurRadius: 12,
+                color: gradientColors.first.withValues(alpha: isDark ? 0.45 : 0.25),
+                blurRadius: isDark ? 12 : 10,
                 offset: const Offset(0, 3),
               ),
             ],
@@ -1344,6 +1383,41 @@ class _AdminMainState extends ConsumerState<AdminMain> {
         ),
       ],
     );
+
+    if (isDark) return content;
+
+    // In Light Mode, wrap each metric in a sculpted Ice-Azure Satin mini-card
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFFF0F8FF),
+            Color(0xFFE2F1FE),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: const Color(0xFFBAE6FD).withValues(alpha: 0.90),
+          width: 1.1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.white.withValues(alpha: 0.90),
+            blurRadius: 2,
+            offset: const Offset(0, -1),
+          ),
+          BoxShadow(
+            color: const Color(0xFF0284C7).withValues(alpha: 0.05),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: content,
+    );
   }
 
 
@@ -1388,16 +1462,18 @@ class _AdminMainState extends ConsumerState<AdminMain> {
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                         colors: [
-                          Colors.white,
-                          Color(0xFFF0F9FF),
+                          Color(0xFFFAFDFF),
+                          Color(0xFFEEF7FF),
                         ],
                       ),
                 borderRadius: BorderRadius.circular(22),
                 border: Border.all(
-                  color: hasUnread
-                      ? (isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.85) : const Color(0xFF38BDF8))
-                      : (isDark ? Colors.white.withValues(alpha: 0.28) : const Color(0xFFBAE6FD)),
-                  width: isDark ? 1.2 : 1.1,
+                  color: isDark
+                      ? (hasUnread
+                          ? const Color(0xFF38BDF8).withValues(alpha: 0.85)
+                          : Colors.white.withValues(alpha: 0.28))
+                      : Colors.white.withValues(alpha: 0.96),
+                  width: isDark ? 1.2 : 1.5,
                 ),
                 boxShadow: [
                   if (isDark) ...[
@@ -1415,14 +1491,14 @@ class _AdminMainState extends ConsumerState<AdminMain> {
                       ),
                   ] else ...[
                     BoxShadow(
-                      color: const Color(0xFF0284C7).withValues(alpha: 0.08),
+                      color: const Color(0xFF0284C7).withValues(alpha: 0.10),
                       blurRadius: 16,
                       offset: const Offset(0, 4),
                     ),
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.03),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
+                      color: Colors.white.withValues(alpha: 0.85),
+                      blurRadius: 2,
+                      offset: const Offset(0, -1),
                     ),
                   ]
                 ],
@@ -1443,11 +1519,17 @@ class _AdminMainState extends ConsumerState<AdminMain> {
                                 Color(0xFF0077B6),
                               ]
                             : const [
+                                Color(0xFF0EA5E9),
                                 Color(0xFF0284C7),
-                                Color(0xFF0369A1),
                               ],
                       ),
                       borderRadius: BorderRadius.circular(14),
+                      border: isDark
+                          ? null
+                          : Border.all(
+                              color: Colors.white.withValues(alpha: 0.85),
+                              width: 1.4,
+                            ),
                       boxShadow: [
                         BoxShadow(
                           color: isDark
@@ -1464,15 +1546,21 @@ class _AdminMainState extends ConsumerState<AdminMain> {
                         const Icon(LucideIcons.headset, color: Colors.white, size: 22),
                         if (hasUnread)
                           Positioned(
-                            top: 7,
-                            right: 7,
+                            top: 6,
+                            right: 6,
                             child: Container(
                               width: 10,
                               height: 10,
-                              decoration: const BoxDecoration(
-                                color: Color(0xFFF43F5E),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF43F5E),
                                 shape: BoxShape.circle,
-                                boxShadow: [
+                                border: isDark
+                                    ? null
+                                    : Border.all(
+                                        color: Colors.white,
+                                        width: 1.4,
+                                      ),
+                                boxShadow: const [
                                   BoxShadow(
                                     color: Color(0xFFF43F5E),
                                     blurRadius: 6,
@@ -1522,32 +1610,65 @@ class _AdminMainState extends ConsumerState<AdminMain> {
 
                   // Right badge or arrow
                   if (hasUnread)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: isDark
-                              ? const [Color(0xFF00E5FF), Color(0xFF0077B6)]
-                              : const [Color(0xFF0284C7), Color(0xFF0369A1)],
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: isDark
+                                  ? const [Color(0xFF00E5FF), Color(0xFF0077B6)]
+                                  : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
+                            ),
+                            borderRadius: BorderRadius.circular(20),
+                            border: isDark
+                                ? null
+                                : Border.all(
+                                    color: Colors.white.withValues(alpha: 0.90),
+                                    width: 1.4,
+                                  ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: isDark
+                                    ? const Color(0xFF00B4D8).withValues(alpha: 0.5)
+                                    : const Color(0xFF0284C7).withValues(alpha: 0.25),
+                                blurRadius: 8,
+                              ),
+                            ],
+                          ),
+                          child: Text(
+                            '+$unreadCount',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
                         ),
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: [
-                          BoxShadow(
-                            color: isDark
-                                ? const Color(0xFF00B4D8).withValues(alpha: 0.5)
-                                : const Color(0xFF0284C7).withValues(alpha: 0.25),
-                            blurRadius: 8,
+                        if (!isDark) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF0F8FF),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: const Color(0xFFBAE6FD),
+                                width: 1.0,
+                              ),
+                            ),
+                            child: const Center(
+                              child: Icon(
+                                LucideIcons.chevronRight,
+                                color: Color(0xFF0284C7),
+                                size: 15,
+                              ),
+                            ),
                           ),
                         ],
-                      ),
-                      child: Text(
-                        '+$unreadCount',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
+                      ],
                     )
                   else
                     Container(
@@ -1556,7 +1677,7 @@ class _AdminMainState extends ConsumerState<AdminMain> {
                       decoration: BoxDecoration(
                         color: isDark
                             ? Colors.white.withValues(alpha: 0.12)
-                            : const Color(0xFFE0F2FE),
+                            : const Color(0xFFF0F8FF),
                         shape: BoxShape.circle,
                         border: Border.all(
                           color: isDark
@@ -1611,7 +1732,7 @@ class _AdminMainState extends ConsumerState<AdminMain> {
             splashColor: const Color(0xFFF43F5E).withValues(alpha: 0.20),
             highlightColor: const Color(0xFFF43F5E).withValues(alpha: 0.08),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
               decoration: BoxDecoration(
                 gradient: isDark
                     ? const LinearGradient(
@@ -1627,20 +1748,21 @@ class _AdminMainState extends ConsumerState<AdminMain> {
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                         colors: [
-                          Colors.white,
-                          Color(0xFFFFF1F2),
+                          Color(0xFFFAFDFF),
+                          Color(0xFFFFF5F6),
                         ],
                       ),
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(
                   color: isDark
                       ? const Color(0xFFF43F5E).withValues(alpha: 0.40)
-                      : const Color(0xFFFECDD3),
-                  width: 1.2,
+                      : Colors.white.withValues(alpha: 0.96),
+                  width: isDark ? 1.2 : 1.5,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFFF43F5E).withValues(alpha: isDark ? 0.28 : 0.08),
+                    color: (isDark ? const Color(0xFFF43F5E) : const Color(0xFFE11D48))
+                        .withValues(alpha: isDark ? 0.28 : 0.09),
                     blurRadius: 16,
                     offset: const Offset(0, 4),
                   ),
@@ -1659,12 +1781,12 @@ class _AdminMainState extends ConsumerState<AdminMain> {
                       ),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.45),
-                        width: 1.2,
+                        color: Colors.white.withValues(alpha: isDark ? 0.45 : 0.85),
+                        width: isDark ? 1.2 : 1.4,
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFFF43F5E).withValues(alpha: isDark ? 0.45 : 0.32),
+                          color: const Color(0xFFF43F5E).withValues(alpha: isDark ? 0.45 : 0.26),
                           blurRadius: 10,
                           offset: const Offset(0, 3),
                         ),
@@ -1674,7 +1796,7 @@ class _AdminMainState extends ConsumerState<AdminMain> {
                       child: Icon(LucideIcons.creditCard, color: Colors.white, size: 18),
                     ),
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1682,30 +1804,41 @@ class _AdminMainState extends ConsumerState<AdminMain> {
                         Row(
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              padding: const EdgeInsets.symmetric(horizontal: 7.5, vertical: 2.5),
                               margin: const EdgeInsets.only(right: 8),
                               decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  colors: [Color(0xFFF43F5E), Color(0xFFE11D48)],
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                ),
+                                color: isDark ? null : const Color(0xFFFFE4E6),
+                                gradient: isDark
+                                    ? const LinearGradient(
+                                        colors: [Color(0xFFF43F5E), Color(0xFFE11D48)],
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                      )
+                                    : null,
                                 borderRadius: BorderRadius.circular(6),
-                                boxShadow: const [
-                                  BoxShadow(
-                                    color: Color(0x66F43F5E),
-                                    blurRadius: 6,
-                                    offset: Offset(0, 1.5),
-                                  ),
-                                ],
+                                border: isDark
+                                    ? null
+                                    : Border.all(
+                                        color: const Color(0xFFFECDD3),
+                                        width: 1.0,
+                                      ),
+                                boxShadow: isDark
+                                    ? const [
+                                        BoxShadow(
+                                          color: Color(0x66F43F5E),
+                                          blurRadius: 6,
+                                          offset: Offset(0, 1.5),
+                                        ),
+                                      ]
+                                    : null,
                               ),
                               child: Text(
                                 'admin.attention'.tr(),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10,
+                                style: TextStyle(
+                                  color: isDark ? Colors.white : const Color(0xFFE11D48),
+                                  fontSize: 9.5,
                                   fontWeight: FontWeight.w900,
-                                  letterSpacing: 0.8,
+                                  letterSpacing: 0.7,
                                 ),
                               ),
                             ),
@@ -1720,9 +1853,9 @@ class _AdminMainState extends ConsumerState<AdminMain> {
                                           ? 'admin.unpaid_subs_few'.tr(namedArgs: {'count': '$unpaidCount'})
                                           : 'admin.unpaid_subs_many'.tr(namedArgs: {'count': '$unpaidCount'}),
                                   style: TextStyle(
-                                    color: isDark ? Colors.white : const Color(0xFF9F1239),
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
+                                    color: isDark ? Colors.white : const Color(0xFF881337),
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w800,
                                   ),
                                 ),
                               ),
@@ -1735,31 +1868,33 @@ class _AdminMainState extends ConsumerState<AdminMain> {
                           style: TextStyle(
                             color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF64748B),
                             fontSize: 12,
+                            fontWeight: isDark ? FontWeight.normal : FontWeight.w500,
                           ),
                         ),
                       ],
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Container(
-                    width: 32,
-                    height: 32,
+                    width: isDark ? 32 : 28,
+                    height: isDark ? 32 : 28,
                     decoration: BoxDecoration(
                       color: isDark
                           ? Colors.white.withValues(alpha: 0.14)
-                          : const Color(0xFFFEE2E2),
+                          : const Color(0xFFFFF1F2),
                       shape: BoxShape.circle,
                       border: Border.all(
                         color: isDark
                             ? Colors.white.withValues(alpha: 0.25)
-                            : const Color(0xFFFB7185).withValues(alpha: 0.45),
-                        width: 0.9,
+                            : const Color(0xFFFECDD3),
+                        width: 1.0,
                       ),
                     ),
                     child: Center(
                       child: Icon(
                         LucideIcons.chevronRight,
                         color: isDark ? Colors.white : const Color(0xFFE11D48),
-                        size: 17,
+                        size: isDark ? 17 : 15,
                       ),
                     ),
                   ),

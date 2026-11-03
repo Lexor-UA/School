@@ -106,16 +106,16 @@ class BranchInvitationDetails {
   }
 
   String getLocalizedPrimaryPoolName(String locale) {
-    if (primaryPoolName == 'Головний басейн 25м') {
+    if (primaryPoolName == 'Головний басейн 25м' || primaryPoolName == 'Спортивний басейн 25м') {
       switch (locale.toLowerCase()) {
         case 'en':
-          return 'Main Pool 25m';
+          return 'Sports Pool 25m';
         case 'de':
-          return 'Hauptbecken 25m';
+          return 'Sportbecken 25m';
         case 'ru':
-          return 'Главный бассейн 25м';
+          return 'Спортивный бассейн 25м';
         default:
-          return 'Головний басейн 25м';
+          return 'Спортивний басейн 25м';
       }
     }
     return primaryPoolName;
@@ -239,7 +239,7 @@ class BranchInvitationService {
         address: '${custom.city}, ${custom.country}',
         currencyCode: custom.currency,
         currencySymbol: custom.currencySymbol,
-        primaryPoolName: 'Головний басейн 25м',
+        primaryPoolName: 'Спортивний басейн 25м',
         registrationUrl: buildRegistrationUrl(custom.id),
         deepLink: buildDeepLink(custom.id),
         welcomeMessages: {
@@ -260,7 +260,7 @@ class BranchInvitationService {
       address: 'вул. Спортивна, 1, Київ, Україна',
       currencyCode: 'UAH',
       currencySymbol: '₴',
-      primaryPoolName: 'Головний басейн 25м',
+      primaryPoolName: 'Спортивний басейн 25м',
       registrationUrl: buildRegistrationUrl('kyiv'),
       deepLink: buildDeepLink('kyiv'),
       welcomeMessages: const {

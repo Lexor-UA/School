@@ -662,19 +662,41 @@ class ParentProfileTab extends ConsumerWidget {
                           ),
                         ),
                         if (contactInfo != null) ...[
-                          const SizedBox(height: 2.0),
+                          const SizedBox(height: 2.5),
                           FittedBox(
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.centerLeft,
-                            child: Text(
-                              contactInfo,
-                              style: TextStyle(
-                                color: _ProfileStyleConfig.subtitleColor(isDark, subColor),
-                                fontSize: isCompact ? 12.0 : 13.0,
-                                fontWeight: FontWeight.w500,
-                              ),
-                              maxLines: 1,
-                            ),
+                            child: isDark
+                                ? Text(
+                                    contactInfo,
+                                    style: TextStyle(
+                                      color: _ProfileStyleConfig.subtitleColor(isDark, subColor),
+                                      fontSize: isCompact ? 12.0 : 13.0,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                    maxLines: 1,
+                                  )
+                                : Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        contactInfo.contains('@') ? LucideIcons.mail : LucideIcons.phone,
+                                        size: isCompact ? 11.0 : 12.0,
+                                        color: const Color(0xFF0284C7).withValues(alpha: 0.75),
+                                      ),
+                                      const SizedBox(width: 4.5),
+                                      Text(
+                                        contactInfo,
+                                        style: TextStyle(
+                                          color: _ProfileStyleConfig.subtitleColor(isDark, subColor),
+                                          fontSize: isCompact ? 12.0 : 13.0,
+                                          fontWeight: FontWeight.w600,
+                                          letterSpacing: 0.1,
+                                        ),
+                                        maxLines: 1,
+                                      ),
+                                    ],
+                                  ),
                           ),
                         ],
                       ],
@@ -718,65 +740,45 @@ class ParentProfileTab extends ConsumerWidget {
                 ],
               ),
 
-              SizedBox(height: isCompact ? 8 : 12),
-              // Subtle Divider
-              Container(
-                margin: EdgeInsets.symmetric(vertical: isCompact ? 1 : 2),
-                height: 1,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: isDark
-                        ? [
-                            Colors.transparent,
-                            const Color(0xFF00E5FF).withValues(alpha: 0.20),
-                            Colors.transparent,
-                          ]
-                        : [
-                            Colors.transparent,
-                            const Color(0xFF0284C7).withValues(alpha: 0.20),
-                            Colors.transparent,
-                          ],
+              if (isDark) ...[
+                SizedBox(height: isCompact ? 8 : 12),
+                // Subtle Divider
+                Container(
+                  margin: EdgeInsets.symmetric(vertical: isCompact ? 1 : 2),
+                  height: 1,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Colors.transparent,
+                        const Color(0xFF00E5FF).withValues(alpha: 0.20),
+                        Colors.transparent,
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              SizedBox(height: isCompact ? 8 : 11),
+                SizedBox(height: isCompact ? 8 : 11),
+              ] else
+                SizedBox(height: isCompact ? 10 : 13),
 
               // Swimming Quick Stats Counters
-              Container(
-                padding: isDark
-                    ? EdgeInsets.zero
-                    : EdgeInsets.symmetric(vertical: isCompact ? 7 : 9, horizontal: 8),
-                decoration: isDark
-                    ? null
-                    : BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFFE2F1FE), Color(0xFFD2ECFD)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: const Color(0xFFBAE6FD),
-                          width: 1.0,
-                        ),
-                      ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _buildHeroStatItem(
-                        icon: LucideIcons.calendarCheck,
-                        value: '$availableTodayCount',
-                        label: 'parent.available_today'.tr(),
-                        color: isDark ? const Color(0xFF06B6D4) : const Color(0xFF0284C7),
-                        isDark: isDark,
-                        textColor: textColor,
-                        subColor: subColor,
-                        isCompact: isCompact,
-                        onTap: () {
-                          ref.read(parentTabProvider.notifier).setTab(1);
-                        },
-                      ),
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildHeroStatItem(
+                      icon: LucideIcons.calendarCheck,
+                      value: '$availableTodayCount',
+                      label: 'parent.available_today'.tr(),
+                      color: isDark ? const Color(0xFF06B6D4) : const Color(0xFF0284C7),
+                      isDark: isDark,
+                      textColor: textColor,
+                      subColor: subColor,
+                      isCompact: isCompact,
+                      onTap: () {
+                        ref.read(parentTabProvider.notifier).setTab(1);
+                      },
                     ),
+                  ),
+                  if (isDark)
                     Container(
                       width: 1,
                       height: isCompact ? 24 : 28,
@@ -784,57 +786,52 @@ class ParentProfileTab extends ConsumerWidget {
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: isDark
-                              ? [
-                                  Colors.transparent,
-                                  const Color(0xFF00E5FF).withValues(alpha: 0.25),
-                                  Colors.transparent,
-                                ]
-                              : [
-                                  Colors.transparent,
-                                  const Color(0xFF0284C7).withValues(alpha: 0.35),
-                                  Colors.transparent,
-                                ],
+                          colors: [
+                            Colors.transparent,
+                            const Color(0xFF00E5FF).withValues(alpha: 0.25),
+                            Colors.transparent,
+                          ],
                         ),
                       ),
-                    ),
-                    Expanded(
-                      child: _buildHeroStatItem(
-                        icon: LucideIcons.thermometer,
-                        value: '+28',
-                        unit: '°C',
-                        label: 'parent.pool_water'.tr(),
-                        color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                        isDark: isDark,
-                        textColor: textColor,
-                        subColor: subColor,
-                        isCompact: isCompact,
-                        onTap: () {
-                          ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              behavior: SnackBarBehavior.floating,
-                              backgroundColor: isDark ? const Color(0xFF0C233C) : const Color(0xFF0284C7),
-                              content: Row(
-                                children: [
-                                  Icon(LucideIcons.droplets, color: isDark ? const Color(0xFF00E5FF) : const Color(0xFFE0F2FE), size: 18),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(
-                                      'parent.stable_water_temp'.tr(),
-                                      style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
-                                    ),
+                    )
+                  else
+                    SizedBox(width: isCompact ? 8 : 10),
+                  Expanded(
+                    child: _buildHeroStatItem(
+                      icon: LucideIcons.thermometer,
+                      value: '+28',
+                      unit: '°C',
+                      label: 'parent.pool_water'.tr(),
+                      color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                      isDark: isDark,
+                      textColor: textColor,
+                      subColor: subColor,
+                      isCompact: isCompact,
+                      onTap: () {
+                        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            behavior: SnackBarBehavior.floating,
+                            backgroundColor: isDark ? const Color(0xFF0C233C) : const Color(0xFF0284C7),
+                            content: Row(
+                              children: [
+                                Icon(LucideIcons.droplets, color: isDark ? const Color(0xFF00E5FF) : const Color(0xFFE0F2FE), size: 18),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    'parent.stable_water_temp'.tr(),
+                                    style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
                                   ),
-                                ],
-                              ),
-                              duration: const Duration(seconds: 2),
+                                ),
+                              ],
                             ),
-                          );
-                        },
-                      ),
+                            duration: const Duration(seconds: 2),
+                          ),
+                        );
+                      },
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -853,50 +850,160 @@ class ParentProfileTab extends ConsumerWidget {
     bool isCompact = false,
     VoidCallback? onTap,
   }) {
-    final itemWidget = Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            Icon(icon, size: isCompact ? 15.0 : 16.5, color: color),
-            const SizedBox(width: 4.5),
-            Text(
-              value,
-              style: TextStyle(
-                color: textColor,
-                fontSize: isCompact ? 17.0 : 18.5,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.4,
+    final Widget itemWidget = isDark
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Icon(icon, size: isCompact ? 15.0 : 16.5, color: color),
+                  const SizedBox(width: 4.5),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        value,
+                        style: TextStyle(
+                          color: textColor,
+                          fontSize: isCompact ? 17.0 : 18.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.4,
+                        ),
+                      ),
+                      if (unit != null) ...[
+                        const SizedBox(width: 2.0),
+                        Text(
+                          unit,
+                          style: TextStyle(
+                            color: _ProfileStyleConfig.statsUnitColor(isDark, color),
+                            fontSize: isCompact ? 11.5 : 12.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
               ),
-            ),
-            if (unit != null) ...[
-              const SizedBox(width: 2.0),
+              SizedBox(height: isCompact ? 2 : 3.5),
               Text(
-                unit,
+                label,
                 style: TextStyle(
-                  color: _ProfileStyleConfig.statsUnitColor(isDark, color),
+                  color: _ProfileStyleConfig.subtitleColor(isDark, subColor),
                   fontSize: isCompact ? 11.5 : 12.5,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.1,
                 ),
               ),
             ],
-          ],
-        ),
-        SizedBox(height: isCompact ? 2 : 3),
-        Text(
-          label,
-          style: TextStyle(
-            color: _ProfileStyleConfig.subtitleColor(isDark, subColor),
-            fontSize: isCompact ? 11.5 : 12.5,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 0.1,
-          ),
-        ),
-      ],
-    );
+          )
+        : Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: isCompact ? 10 : 12,
+              vertical: isCompact ? 8 : 9.5,
+            ),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFFE8F4FE), Color(0xFFD8ECFD)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: const Color(0xFFBAE6FD),
+                width: 1.0,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF0284C7).withValues(alpha: 0.07),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: isCompact ? 31 : 34,
+                  height: isCompact ? 31 : 34,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: const Color(0xFFBAE6FD),
+                      width: 1.0,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF0284C7).withValues(alpha: 0.12),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Center(
+                    child: Icon(icon, size: isCompact ? 15.0 : 16.5, color: color),
+                  ),
+                ),
+                SizedBox(width: isCompact ? 8 : 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text(
+                            value,
+                            style: TextStyle(
+                              color: textColor,
+                              fontSize: isCompact ? 16.5 : 18.0,
+                              fontWeight: FontWeight.w800,
+                              height: 1.05,
+                              letterSpacing: -0.4,
+                            ),
+                          ),
+                          if (unit != null) ...[
+                            const SizedBox(width: 1.5),
+                            Text(
+                              unit,
+                              style: TextStyle(
+                                color: color,
+                                fontSize: isCompact ? 11.5 : 12.5,
+                                fontWeight: FontWeight.w800,
+                                height: 1.05,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 2.0),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          label,
+                          style: TextStyle(
+                            color: subColor,
+                            fontSize: isCompact ? 11.0 : 11.8,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0.05,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
 
     if (onTap != null) {
       return GestureDetector(
@@ -1020,16 +1127,19 @@ class ParentProfileTab extends ConsumerWidget {
                             ),
                             const SizedBox(width: 4.5),
                             Flexible(
-                              child: Text(
-                                isPaired ? '${'parent.family'.tr()}: $partnerDisplayName' : 'parent.family_account'.tr(),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: isPaired
-                                      ? (isDark ? const Color(0xFF34D399) : const Color(0xFF047857))
-                                      : (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)),
-                                  fontSize: isCompact ? 11.0 : 11.5,
-                                  fontWeight: FontWeight.bold,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  isPaired ? '${'parent.family'.tr()}: $partnerDisplayName' : 'parent.family_account'.tr(),
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    color: isPaired
+                                        ? (isDark ? const Color(0xFF34D399) : const Color(0xFF047857))
+                                        : (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)),
+                                    fontSize: isCompact ? 11.0 : 11.5,
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
                               ),
                             ),
@@ -1283,126 +1393,201 @@ class ParentProfileTab extends ConsumerWidget {
               ],
 
               // Bottom Row: Children List & Add Button
-              Row(
-                children: [
-                  if (children.isNotEmpty) ...[
-                    Expanded(
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        physics: const BouncingScrollPhysics(),
-                        child: Row(
-                          children: children.map((child) {
-                            final childColor = Color(int.tryParse(child.colorHex) ?? 0xFF06B6D4);
-                            return InkWell(
-                              borderRadius: BorderRadius.circular(12),
-                              onTap: () => _showEditChildDialog(context, ref, child, isDark),
-                              child: Container(
-                                margin: const EdgeInsets.only(right: 7),
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: isDark ? 0.06 : 0.40),
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: childColor.withValues(alpha: isDark ? 0.35 : 0.25),
-                                    width: 0.9,
-                                  ),
+              if (!isDark && children.isEmpty)
+                Container(
+                  padding: EdgeInsets.fromLTRB(
+                    isCompact ? 10 : 12,
+                    isCompact ? 6 : 7,
+                    isCompact ? 6 : 7,
+                    isCompact ? 6 : 7,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFF0FDF4), Color(0xFFDCFCE7)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: const Color(0xFFA7F3D0),
+                      width: 1.0,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'parent.add_child_for_training'.tr(),
+                            style: TextStyle(
+                              color: const Color(0xFF065F46),
+                              fontSize: isCompact ? 12.2 : 13.0,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            maxLines: 1,
+                          ),
+                        ),
+                      ),
+                      SizedBox(width: isCompact ? 7 : 9),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(11),
+                        onTap: () => _showAddChildDialog(context, ref, isDark),
+                        child: Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: isCompact ? 10 : 12,
+                            vertical: isCompact ? 5.5 : 7,
+                          ),
+                          decoration: _ProfileStyleConfig.addChildButtonDecoration(isDark),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                LucideIcons.plus,
+                                size: isCompact ? 13 : 14,
+                                color: _ProfileStyleConfig.addChildTextColor(isDark),
+                              ),
+                              const SizedBox(width: 4.5),
+                              Text(
+                                'parent.add_btn'.tr(),
+                                style: TextStyle(
+                                  color: _ProfileStyleConfig.addChildTextColor(isDark),
+                                  fontSize: isCompact ? 11.5 : 12.5,
+                                  fontWeight: FontWeight.w700,
                                 ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Container(
-                                      width: 20,
-                                      height: 20,
-                                      decoration: BoxDecoration(
-                                        color: childColor,
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: Center(
-                                        child: Text(
-                                          child.name.isNotEmpty ? child.name[0].toUpperCase() : '?',
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.bold,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                Row(
+                  children: [
+                    if (children.isNotEmpty) ...[
+                      Expanded(
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          physics: const BouncingScrollPhysics(),
+                          child: Row(
+                            children: children.map((child) {
+                              final childColor = Color(int.tryParse(child.colorHex) ?? 0xFF06B6D4);
+                              return InkWell(
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: () => _showEditChildDialog(context, ref, child, isDark),
+                                child: Container(
+                                  margin: const EdgeInsets.only(right: 7),
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: isDark ? 0.06 : 0.40),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: childColor.withValues(alpha: isDark ? 0.35 : 0.25),
+                                      width: 0.9,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        width: 20,
+                                        height: 20,
+                                        decoration: BoxDecoration(
+                                          color: childColor,
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: Center(
+                                          child: Text(
+                                            child.name.isNotEmpty ? child.name[0].toUpperCase() : '?',
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.bold,
+                                            ),
                                           ),
                                         ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      child.currentAge != null ? '${child.name} (${formatAgeUk(child.currentAge!)})' : child.name,
-                                      style: TextStyle(
-                                        color: textColor,
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.bold,
+                                      const SizedBox(width: 6),
+                                      Text(
+                                        child.currentAge != null ? '${child.name} (${formatAgeUk(child.currentAge!)})' : child.name,
+                                        style: TextStyle(
+                                          color: textColor,
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.bold,
+                                        ),
                                       ),
-                                    ),
-                                    if (child.isAdultAge) ...[
-                                      const SizedBox(width: 3.5),
-                                      const Text('🎓', style: TextStyle(fontSize: 11.5)),
+                                      if (child.isAdultAge) ...[
+                                        const SizedBox(width: 3.5),
+                                        const Text('🎓', style: TextStyle(fontSize: 11.5)),
+                                      ],
+                                      const SizedBox(width: 5),
+                                      Icon(
+                                        LucideIcons.pencil,
+                                        size: 12,
+                                        color: childColor.withValues(alpha: isDark ? 0.75 : 0.85),
+                                      ),
                                     ],
-                                    const SizedBox(width: 5),
-                                    Icon(
-                                      LucideIcons.pencil,
-                                      size: 12,
-                                      color: childColor.withValues(alpha: isDark ? 0.75 : 0.85),
-                                    ),
-                                  ],
+                                  ),
                                 ),
-                              ),
-                            );
-                          }).toList(),
+                              );
+                            }).toList(),
+                          ),
                         ),
                       ),
-                    ),
-                  ] else ...[
-                    Expanded(
-                      child: Text(
-                        'parent.add_child_for_training'.tr(),
-                        style: TextStyle(
-                          color: _ProfileStyleConfig.subtitleColor(isDark, subColor),
-                          fontSize: isCompact ? 12.0 : 13.0,
-                          fontWeight: FontWeight.w500,
+                    ] else ...[
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'parent.add_child_for_training'.tr(),
+                            style: TextStyle(
+                              color: _ProfileStyleConfig.subtitleColor(isDark, subColor),
+                              fontSize: isCompact ? 12.0 : 13.0,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            maxLines: 1,
+                          ),
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                    SizedBox(width: isCompact ? 7 : 9),
+                    // Add child button
+                    InkWell(
+                      borderRadius: BorderRadius.circular(11),
+                      onTap: () => _showAddChildDialog(context, ref, isDark),
+                      child: Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: isCompact ? 10 : 12,
+                          vertical: isCompact ? 5.5 : 7,
+                        ),
+                        decoration: _ProfileStyleConfig.addChildButtonDecoration(isDark),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              LucideIcons.plus,
+                              size: isCompact ? 13 : 14,
+                              color: _ProfileStyleConfig.addChildTextColor(isDark),
+                            ),
+                            const SizedBox(width: 4.5),
+                            Text(
+                              'parent.add_btn'.tr(),
+                              style: TextStyle(
+                                color: _ProfileStyleConfig.addChildTextColor(isDark),
+                                fontSize: isCompact ? 11.5 : 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
-                  SizedBox(width: isCompact ? 7 : 9),
-                  // Add child button
-                  InkWell(
-                    borderRadius: BorderRadius.circular(11),
-                    onTap: () => _showAddChildDialog(context, ref, isDark),
-                    child: Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: isCompact ? 10 : 12,
-                        vertical: isCompact ? 5.5 : 7,
-                      ),
-                      decoration: _ProfileStyleConfig.addChildButtonDecoration(isDark),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            LucideIcons.plus,
-                            size: isCompact ? 13 : 14,
-                            color: _ProfileStyleConfig.addChildTextColor(isDark),
-                          ),
-                          const SizedBox(width: 4.5),
-                          Text(
-                            'parent.add_btn'.tr(),
-                            style: TextStyle(
-                              color: _ProfileStyleConfig.addChildTextColor(isDark),
-                              fontSize: isCompact ? 11.5 : 12.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+                ),
             ],
           ),
         );
@@ -1437,25 +1622,26 @@ class ParentProfileTab extends ConsumerWidget {
                 padding: const EdgeInsets.only(left: 64, right: 16),
                 child: Container(
                   height: 1,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: isDark
-                          ? [
+                  decoration: isDark
+                      ? BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
                               const Color(0xFF00E5FF).withValues(alpha: 0.16),
                               Colors.transparent,
-                            ]
-                          : [
-                              const Color(0xFF7DD3FC).withValues(alpha: 0.55),
-                              Colors.transparent,
                             ],
-                    ),
-                  ),
+                          ),
+                        )
+                      : BoxDecoration(
+                          color: const Color(0xFFBAE6FD).withValues(alpha: 0.70),
+                        ),
                 ),
               ),
               // Row 2: Family Account Tile
               _buildGroupedItem(
                 icon: LucideIcons.heartHandshake,
-                gradientColors: const [Color(0xFF10B981), Color(0xFF059669)],
+                gradientColors: isDark
+                    ? const [Color(0xFF10B981), Color(0xFF059669)]
+                    : const [Color(0xFF14B8A6), Color(0xFF0D9488)],
                 title: 'parent.family_account'.tr(),
                 subtitle: ref.watch(familyStreamProvider).value?.isPaired == true
                     ? 'parent.shared_access_active'.tr()
@@ -1470,25 +1656,26 @@ class ParentProfileTab extends ConsumerWidget {
                 padding: const EdgeInsets.only(left: 64, right: 16),
                 child: Container(
                   height: 1,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: isDark
-                          ? [
+                  decoration: isDark
+                      ? BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
                               const Color(0xFF00E5FF).withValues(alpha: 0.16),
                               Colors.transparent,
-                            ]
-                          : [
-                              const Color(0xFF7DD3FC).withValues(alpha: 0.55),
-                              Colors.transparent,
                             ],
-                    ),
-                  ),
+                          ),
+                        )
+                      : BoxDecoration(
+                          color: const Color(0xFFBAE6FD).withValues(alpha: 0.70),
+                        ),
                 ),
               ),
               // Row 3: Messages & Support Chat
               _buildGroupedItem(
                 icon: LucideIcons.messageSquare,
-                gradientColors: const [Color(0xFF38BDF8), Color(0xFF0284C7)],
+                gradientColors: isDark
+                    ? const [Color(0xFF38BDF8), Color(0xFF0284C7)]
+                    : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                 title: 'parent.messages_and_support'.tr(),
                 subtitle: 'parent.chat_admin_coach'.tr(),
                 textColor: textColor,
@@ -1497,7 +1684,9 @@ class ParentProfileTab extends ConsumerWidget {
                 isCompact: isCompact,
                 trailingWidget: clientUnread > 0
                     ? Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        height: isDark ? null : (isCompact ? 24 : 26),
+                        constraints: isDark ? null : BoxConstraints(minWidth: isCompact ? 24 : 26),
+                        padding: EdgeInsets.symmetric(horizontal: isDark ? 8 : 7, vertical: isDark ? 3 : 0),
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             colors: isDark
@@ -1506,22 +1695,32 @@ class ParentProfileTab extends ConsumerWidget {
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                           ),
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(isDark ? 10 : 13),
+                          border: isDark
+                              ? null
+                              : Border.all(
+                                  color: Colors.white,
+                                  width: 1.2,
+                                ),
                           boxShadow: [
                             BoxShadow(
                               color: isDark
                                   ? const Color(0xFF00E5FF).withValues(alpha: 0.45)
-                                  : const Color(0xFF0284C7).withValues(alpha: 0.30),
+                                  : const Color(0xFF0284C7).withValues(alpha: 0.28),
                               blurRadius: 6,
+                              offset: isDark ? Offset.zero : const Offset(0, 2),
                             ),
                           ],
                         ),
-                        child: Text(
-                          '$clientUnread',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w900,
+                        child: Center(
+                          widthFactor: 1.0,
+                          child: Text(
+                            '$clientUnread',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w900,
+                            ),
                           ),
                         ),
                       )
@@ -1532,19 +1731,18 @@ class ParentProfileTab extends ConsumerWidget {
                 padding: const EdgeInsets.only(left: 64, right: 16),
                 child: Container(
                   height: 1,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: isDark
-                          ? [
+                  decoration: isDark
+                      ? BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
                               const Color(0xFF00E5FF).withValues(alpha: 0.16),
                               Colors.transparent,
-                            ]
-                          : [
-                              const Color(0xFF7DD3FC).withValues(alpha: 0.55),
-                              Colors.transparent,
                             ],
-                    ),
-                  ),
+                          ),
+                        )
+                      : BoxDecoration(
+                          color: const Color(0xFFBAE6FD).withValues(alpha: 0.70),
+                        ),
                 ),
               ),
               // Row 4: Branch Location (Locked upon registration)
@@ -1552,7 +1750,7 @@ class ParentProfileTab extends ConsumerWidget {
                 icon: LucideIcons.mapPin,
                 gradientColors: isDark
                     ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
-                    : const [Color(0xFF0EA5E9), Color(0xFF0369A1)],
+                    : const [Color(0xFF3B82F6), Color(0xFF1D4ED8)],
                 title: 'parent.branch_and_location'.tr(),
                 subtitle: user?.branchId == 'vienna' ? 'parent.branch_vienna'.tr() : 'parent.branch_kyiv'.tr(),
                 textColor: textColor,
@@ -2048,58 +2246,45 @@ class ParentProfileTab extends ConsumerWidget {
     );
   }
 
-  // 5. Luminous Velvet Ruby Logout Button (Dark) / Noble Ruby-Coral Satin Gradient (Light)
+  // 5. Luminous Velvet Ruby Logout Button (Dark) / Ice-Pearl Glass + Coral-Ruby Accent (Light — Variant 1)
   Widget _buildLogoutFooter(BuildContext context, WidgetRef ref, bool isDark, {bool isCompact = false}) {
+    final radius = isCompact ? 16.0 : 18.0;
     return Container(
       width: double.infinity,
       height: isCompact ? 46 : 52,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: isDark
-              ? const [
+      decoration: isDark
+          ? BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [
                   Color(0xFFFF2A55),
                   Color(0xFFC00030),
-                ]
-              : const [
-                  Color(0xFFF43F5E),
-                  Color(0xFFE11D48),
                 ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(isCompact ? 16 : 18),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.30)
-              : Colors.white.withValues(alpha: 0.55),
-          width: isDark ? 1.2 : 1.4,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: isDark
-                ? const Color(0xFFFF2A55).withValues(alpha: 0.42)
-                : const Color(0xFFE11D48).withValues(alpha: 0.28),
-            blurRadius: isCompact ? 16 : 18,
-            offset: Offset(0, isCompact ? 4 : 6),
-          ),
-          if (isDark)
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.35),
-              blurRadius: isCompact ? 8 : 10,
-              offset: const Offset(0, 3),
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(radius),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.30),
+                width: 1.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFFFF2A55).withValues(alpha: 0.42),
+                  blurRadius: isCompact ? 16 : 18,
+                  offset: Offset(0, isCompact ? 4 : 5),
+                ),
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.35),
+                  blurRadius: isCompact ? 8 : 10,
+                  offset: const Offset(0, 3),
+                ),
+              ],
             )
-          else
-            BoxShadow(
-              color: const Color(0xFF881337).withValues(alpha: 0.10),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-        ],
-      ),
+          : _ProfileStyleConfig.cardDecoration(false, radius: radius),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(isCompact ? 16 : 18),
+          borderRadius: BorderRadius.circular(radius),
           onTap: () {
             HapticFeedback.mediumImpact();
             _confirmLogout(context, ref, isDark);
@@ -2107,26 +2292,60 @@ class ParentProfileTab extends ConsumerWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                LucideIcons.logOut,
-                color: Colors.white,
-                size: isCompact ? 18 : 20,
-              ),
+              if (isDark)
+                Icon(
+                  LucideIcons.logOut,
+                  color: Colors.white,
+                  size: isCompact ? 18 : 20,
+                )
+              else
+                Container(
+                  width: isCompact ? 27 : 29,
+                  height: isCompact ? 27 : 29,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFFFE4E6), Color(0xFFFECDD3)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(
+                      color: const Color(0xFFFDA4AF),
+                      width: 1.0,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFFE11D48).withValues(alpha: 0.14),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Center(
+                    child: Icon(
+                      LucideIcons.logOut,
+                      color: const Color(0xFFE11D48),
+                      size: isCompact ? 14.0 : 15.0,
+                    ),
+                  ),
+                ),
               SizedBox(width: isCompact ? 8 : 10),
               Text(
                 'parent.logout_short'.tr(),
                 style: TextStyle(
-                  color: Colors.white,
+                  color: isDark ? Colors.white : const Color(0xFFE11D48),
                   fontSize: isCompact ? 15.0 : 16.0,
                   fontWeight: FontWeight.w800,
-                  letterSpacing: 0.4,
-                  shadows: const [
-                    Shadow(
-                      color: Colors.black26,
-                      blurRadius: 4,
-                      offset: Offset(0, 1),
-                    ),
-                  ],
+                  letterSpacing: 0.3,
+                  shadows: isDark
+                      ? const [
+                          Shadow(
+                            color: Colors.black26,
+                            blurRadius: 4,
+                            offset: Offset(0, 1),
+                          ),
+                        ]
+                      : null,
                 ),
               ),
             ],
@@ -2210,8 +2429,10 @@ class ParentProfileTab extends ConsumerWidget {
             width: isCompact ? 33 : 36,
             height: isCompact ? 33 : 36,
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF10B981), Color(0xFF059669)],
+              gradient: LinearGradient(
+                colors: isDark
+                    ? const [Color(0xFF10B981), Color(0xFF059669)]
+                    : const [Color(0xFF38BDF8), Color(0xFF0284C7)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -2224,7 +2445,7 @@ class ParentProfileTab extends ConsumerWidget {
                     ),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF10B981).withValues(alpha: isDark ? 0.30 : 0.28),
+                  color: (isDark ? const Color(0xFF10B981) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.30 : 0.26),
                   blurRadius: isCompact ? 6 : 10,
                   offset: const Offset(0, 3),
                 ),

@@ -50,7 +50,7 @@ class _AdminChatScreenState extends ConsumerState<AdminChatScreen> {
   void _sendMessage() {
     final text = _messageController.text.trim();
     if (text.isEmpty) return;
-    if (widget.clientId.isEmpty) return;
+    if (_effectiveDialogId.isEmpty) return;
 
     final tenancy = ref.read(tenancyControllerProvider);
     final branchId = tenancy.isAllLocationsSelected ? null : tenancy.effectiveBranch.id;
@@ -58,7 +58,7 @@ class _AdminChatScreenState extends ConsumerState<AdminChatScreen> {
     final repo = ref.read(chatRepositoryProvider);
     repo.sendMessage(
       dialogId: _effectiveDialogId,
-      clientId: widget.clientId,
+      clientId: widget.clientId.isNotEmpty ? widget.clientId : _effectiveDialogId,
       clientName: widget.clientName,
       clientAvatar: '',
       senderId: 'admin',
@@ -111,7 +111,7 @@ class _AdminChatScreenState extends ConsumerState<AdminChatScreen> {
   }
 
   Future<void> _sendAttachmentMessage(Uint8List bytes, String caption) async {
-    if (widget.clientId.isEmpty) return;
+    if (_effectiveDialogId.isEmpty) return;
 
     setState(() => _isUploadingAttachment = true);
 
@@ -119,7 +119,7 @@ class _AdminChatScreenState extends ConsumerState<AdminChatScreen> {
       String? imageUrl;
       try {
         final fileName = 'admin_chat_${DateTime.now().millisecondsSinceEpoch}.jpg';
-        final storageRef = FirebaseStorage.instance.ref().child('chats/${widget.clientId}/$fileName');
+        final storageRef = FirebaseStorage.instance.ref().child('chats/$_effectiveDialogId/$fileName');
         final metadata = SettableMetadata(contentType: 'image/jpeg');
         final uploadTask = await storageRef.putData(bytes, metadata);
         imageUrl = await uploadTask.ref.getDownloadURL();
@@ -134,7 +134,7 @@ class _AdminChatScreenState extends ConsumerState<AdminChatScreen> {
       final repo = ref.read(chatRepositoryProvider);
       await repo.sendMessage(
         dialogId: _effectiveDialogId,
-        clientId: widget.clientId,
+        clientId: widget.clientId.isNotEmpty ? widget.clientId : _effectiveDialogId,
         clientName: widget.clientName,
         clientAvatar: '',
         senderId: 'admin',
@@ -221,7 +221,7 @@ class _AdminChatScreenState extends ConsumerState<AdminChatScreen> {
             child: Column(
               children: [
                 AdminChatHeader(
-                  clientId: widget.clientId,
+                  clientId: widget.clientId.isNotEmpty ? widget.clientId : _effectiveDialogId,
                   clientName: widget.clientName,
                   coachId: widget.coachId,
                   coachName: widget.coachName,

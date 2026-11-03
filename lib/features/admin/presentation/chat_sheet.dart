@@ -1009,17 +1009,20 @@ class _ChatSheetState extends ConsumerState<ChatSheet> {
                     'isMonitoring': 'true',
                   },
                 );
-                context.go(uri.toString());
+                context.push(uri.toString());
               } else {
+                final effectiveClientId = dialog.clientId.trim().isNotEmpty
+                    ? dialog.clientId.trim()
+                    : dialog.id.trim();
                 final uri = Uri(
                   path: '/admin/chat',
                   queryParameters: {
-                    'dialogId': dialog.id.isNotEmpty ? dialog.id : dialog.clientId,
+                    'dialogId': dialog.id.isNotEmpty ? dialog.id : effectiveClientId,
                     'clientName': dialog.clientName,
-                    'clientId': dialog.clientId,
+                    'clientId': effectiveClientId,
                   },
                 );
-                context.go(uri.toString());
+                context.push(uri.toString());
               }
             },
             borderRadius: BorderRadius.circular(20),

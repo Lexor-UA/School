@@ -507,19 +507,29 @@ class _BranchSelectorPillState extends ConsumerState<BranchSelectorPill> {
     // Для адміністратора та тренера показуємо статичний люксовий бейдж
     if (!canSwitchBranch) {
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFF0F9FF),
-          borderRadius: BorderRadius.circular(16),
+          color: isDark ? Colors.white.withValues(alpha: 0.08) : null,
+          gradient: isDark
+              ? null
+              : const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Color(0xFFFAFDFF),
+                    Color(0xFFEEF7FF),
+                  ],
+                ),
+          borderRadius: BorderRadius.circular(isDark ? 16 : 18),
           border: Border.all(
-            color: isDark ? Colors.white.withValues(alpha: 0.14) : const Color(0xFFBAE6FD),
-            width: 1.2,
+            color: isDark ? Colors.white.withValues(alpha: 0.14) : Colors.white.withValues(alpha: 0.96),
+            width: isDark ? 1.2 : 1.5,
           ),
           boxShadow: [
             BoxShadow(
-              color: isDark ? Colors.black.withValues(alpha: 0.20) : const Color(0xFF0284C7).withValues(alpha: 0.06),
-              blurRadius: 10,
-              offset: const Offset(0, 2),
+              color: isDark ? Colors.black.withValues(alpha: 0.20) : const Color(0xFF0284C7).withValues(alpha: 0.10),
+              blurRadius: isDark ? 10 : 12,
+              offset: Offset(0, isDark ? 2 : 3),
             ),
           ],
         ),
@@ -532,7 +542,7 @@ class _BranchSelectorPillState extends ConsumerState<BranchSelectorPill> {
               label,
               style: TextStyle(
                 color: currentTheme.textPrimary,
-                fontSize: 12,
+                fontSize: 12.5,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.2,
               ),
@@ -562,15 +572,25 @@ class _BranchSelectorPillState extends ConsumerState<BranchSelectorPill> {
                 ? (tenancyState.isAllLocations
                     ? const Color(0xFF6366F1).withValues(alpha: 0.20)
                     : currentTheme.accentPrimary.withValues(alpha: 0.16))
-                : const Color(0xFFF0F9FF),
-            borderRadius: BorderRadius.circular(16),
+                : null,
+            gradient: isDark
+                ? null
+                : const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color(0xFFFAFDFF),
+                      Color(0xFFEEF7FF),
+                    ],
+                  ),
+            borderRadius: BorderRadius.circular(isDark ? 16 : 18),
             border: Border.all(
               color: tenancyState.isAllLocations
                   ? const Color(0xFF8B5CF6).withValues(alpha: isDark ? 0.5 : 0.7)
                   : (isDark
                       ? currentTheme.accentPrimary.withValues(alpha: 0.45)
-                      : const Color(0xFFBAE6FD)),
-              width: 1.2,
+                      : Colors.white.withValues(alpha: 0.96)),
+              width: isDark ? 1.2 : 1.5,
             ),
             boxShadow: [
               BoxShadow(
@@ -580,9 +600,9 @@ class _BranchSelectorPillState extends ConsumerState<BranchSelectorPill> {
                             : currentTheme.accentPrimary)
                         .withValues(alpha: _isHovered ? 0.35 : 0.18)
                     : const Color(0xFF0284C7)
-                        .withValues(alpha: _isHovered ? 0.20 : 0.08),
-                blurRadius: _isHovered ? 14 : 8,
-                offset: const Offset(0, 2),
+                        .withValues(alpha: _isHovered ? 0.18 : 0.10),
+                blurRadius: _isHovered ? 14 : (isDark ? 8 : 12),
+                offset: Offset(0, isDark ? 2 : 3),
               ),
             ],
           ),

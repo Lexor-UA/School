@@ -168,18 +168,9 @@ class _ParentMainState extends ConsumerState<ParentMain> {
                 tabActiveBorder: Border.all(
                   color: themeConfig.isDark
                       ? const Color(0xFF00E5FF).withValues(alpha: 0.50)
-                      : Colors.white.withValues(alpha: 0.55),
+                      : const Color(0xFF0284C7).withValues(alpha: 0.25),
                   width: 1.0,
                 ),
-                tabShadow: themeConfig.isDark
-                    ? null
-                    : [
-                        BoxShadow(
-                          color: const Color(0xFF0284C7).withValues(alpha: 0.28),
-                          blurRadius: 10,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                 duration: const Duration(milliseconds: 300),
                 tabBackgroundGradient: themeConfig.isDark

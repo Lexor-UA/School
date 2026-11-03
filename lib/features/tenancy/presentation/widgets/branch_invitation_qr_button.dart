@@ -26,9 +26,9 @@ class BranchInvitationQrButton extends ConsumerWidget {
           HapticFeedback.lightImpact();
           BranchInvitationQrDialog.show(context, branchId: branchId);
         },
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(isDark ? 14 : 18),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6.5),
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topLeft,
@@ -38,23 +38,23 @@ class BranchInvitationQrButton extends ConsumerWidget {
                       const Color(0xFF00E5FF).withValues(alpha: 0.18),
                       const Color(0xFF0072FF).withValues(alpha: 0.10),
                     ]
-                  : [
-                      Colors.white,
-                      const Color(0xFFE0F2FE),
+                  : const [
+                      Color(0xFFFAFDFF),
+                      Color(0xFFEEF7FF),
                     ],
             ),
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(isDark ? 14 : 18),
             border: Border.all(
               color: isDark
                   ? const Color(0xFF00E5FF).withValues(alpha: 0.40)
-                  : const Color(0xFF7DD3FC),
-              width: 1.1,
+                  : Colors.white.withValues(alpha: 0.96),
+              width: isDark ? 1.1 : 1.5,
             ),
             boxShadow: [
               BoxShadow(
-                color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.20 : 0.14),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
+                color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.20 : 0.10),
+                blurRadius: isDark ? 8 : 12,
+                offset: Offset(0, isDark ? 2 : 3),
               ),
             ],
           ),
@@ -63,9 +63,16 @@ class BranchInvitationQrButton extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                padding: const EdgeInsets.all(4),
+                padding: const EdgeInsets.all(4.5),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                  gradient: isDark
+                      ? null
+                      : const LinearGradient(
+                          colors: [Color(0xFF0EA5E9), Color(0xFF0284C7)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                  color: isDark ? const Color(0xFF00E5FF) : null,
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
@@ -74,12 +81,12 @@ class BranchInvitationQrButton extends ConsumerWidget {
                   color: isDark ? const Color(0xFF0B192C) : Colors.white,
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 7),
               Text(
                 'admin.qr_reception'.tr(),
                 style: TextStyle(
                   color: currentTheme.textPrimary,
-                  fontSize: 12,
+                  fontSize: 12.5,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.2,
                 ),

@@ -264,8 +264,11 @@ class AdminChatHeader extends ConsumerWidget {
   }
 
   void _showContactInfo(BuildContext context, String displayName) async {
-    final doc = await FirebaseFirestore.instance.collection('users').doc(clientId).get();
-    final data = doc.data();
+    final cleanId = clientId.trim();
+    final doc = (cleanId.isNotEmpty && !cleanId.contains('/'))
+        ? await FirebaseFirestore.instance.collection('users').doc(cleanId).get()
+        : null;
+    final data = doc?.data();
     final phone = (data?['phone'] as String?) ?? '';
     final email = (data?['email'] as String?) ?? '';
 
@@ -723,7 +726,13 @@ class AdminChatHeader extends ConsumerWidget {
                       color: isDark ? Colors.white : const Color(0xFF0F172A),
                       size: 20,
                     ),
-                    onPressed: () => context.pop(),
+                    onPressed: () {
+                      if (context.canPop()) {
+                        context.pop();
+                      } else {
+                        context.go('/admin');
+                      }
+                    },
                     constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
                     padding: EdgeInsets.zero,
                   ),
@@ -757,16 +766,19 @@ class AdminChatHeader extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        '${coachName ?? 'common.coach_default'.tr()} ↔ $clientName',
-                        style: TextStyle(
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
-                          fontSize: 15.0,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.2,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          '${coachName ?? 'common.coach_default'.tr()} ↔ $clientName',
+                          style: TextStyle(
+                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            fontSize: 15.0,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.2,
+                          ),
+                          maxLines: 1,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 3),
                       Row(
@@ -805,16 +817,19 @@ class AdminChatHeader extends ConsumerWidget {
                           ),
                           const SizedBox(width: 5),
                           Expanded(
-                            child: Text(
-                              childName != null && childName!.isNotEmpty
-                                  ? 'admin_chat.child_read_only'.tr(namedArgs: {'name': childName!})
-                                  : 'admin_chat.stealth_read_only'.tr(),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: isDark ? const Color(0xFFDDD6FE) : const Color(0xFF6B21A8),
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                childName != null && childName!.isNotEmpty
+                                    ? 'admin_chat.child_read_only'.tr(namedArgs: {'name': childName!})
+                                    : 'admin_chat.stealth_read_only'.tr(),
+                                maxLines: 1,
+                                style: TextStyle(
+                                  color: isDark ? const Color(0xFFDDD6FE) : const Color(0xFF6B21A8),
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ),
@@ -823,6 +838,7 @@ class AdminChatHeader extends ConsumerWidget {
                     ],
                   ),
                 ),
+                const SizedBox(width: 8),
                 Container(
                   decoration: BoxDecoration(
                     color: isDark ? Colors.white.withValues(alpha: 0.10) : Colors.white,
@@ -923,7 +939,13 @@ class AdminChatHeader extends ConsumerWidget {
                     color: isDark ? Colors.white : const Color(0xFF0F172A),
                     size: 20,
                   ),
-                  onPressed: () => context.pop(),
+                  onPressed: () {
+                    if (context.canPop()) {
+                      context.pop();
+                    } else {
+                      context.go('/admin');
+                    }
+                  },
                   constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
                   padding: EdgeInsets.zero,
                 ),
@@ -975,56 +997,86 @@ class AdminChatHeader extends ConsumerWidget {
                       ),
                     ],
                   ),
-                  child: StreamBuilder<DocumentSnapshot>(
-                    stream: FirebaseFirestore.instance
-                        .collection('users')
-                        .doc(clientId)
-                        .snapshots(),
-                    builder: (context, snapshot) {
-                      final data = snapshot.data?.data() as Map<String, dynamic>?;
-                      final avatarUrl = data?['avatarUrl'] as String?;
-                      if (avatarUrl != null &&
-                          avatarUrl.isNotEmpty &&
-                          avatarUrl.startsWith('http') &&
-                          !avatarUrl.contains('ui-avatars.com')) {
-                        return CircleAvatar(
+                  child: (clientId.trim().isEmpty || clientId.contains('/'))
+                      ? CircleAvatar(
                           radius: 20,
-                          backgroundImage: NetworkImage(avatarUrl),
-                          backgroundColor: isDark ? Colors.white12 : Colors.grey.shade200,
-                        );
-                      }
-
-                      return CircleAvatar(
-                        radius: 20,
-                        backgroundColor: Colors.transparent,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: LinearGradient(
-                              colors: isCoach
-                                  ? const [Color(0xFF059669), Color(0xFF0284C7)]
-                                  : (isDark
-                                      ? const [Color(0xFF00D2FF), Color(0xFF0077B6)]
-                                      : const [Color(0xFF0284C7), Color(0xFF0369A1)]),
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
+                          backgroundColor: Colors.transparent,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: LinearGradient(
+                                colors: isCoach
+                                    ? const [Color(0xFF059669), Color(0xFF0284C7)]
+                                    : (isDark
+                                        ? const [Color(0xFF00D2FF), Color(0xFF0077B6)]
+                                        : const [Color(0xFF0284C7), Color(0xFF0369A1)]),
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
                             ),
-                          ),
-                          child: Center(
-                            child: Text(
-                              _getInitials(displayName),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 14,
-                                letterSpacing: 0.5,
+                            child: Center(
+                              child: Text(
+                                _getInitials(displayName),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 14,
+                                  letterSpacing: 0.5,
+                                ),
                               ),
                             ),
                           ),
+                        )
+                      : StreamBuilder<DocumentSnapshot>(
+                          stream: FirebaseFirestore.instance
+                              .collection('users')
+                              .doc(clientId.trim())
+                              .snapshots(),
+                          builder: (context, snapshot) {
+                            final data = snapshot.data?.data() as Map<String, dynamic>?;
+                            final avatarUrl = data?['avatarUrl'] as String?;
+                            if (avatarUrl != null &&
+                                avatarUrl.isNotEmpty &&
+                                avatarUrl.startsWith('http') &&
+                                !avatarUrl.contains('ui-avatars.com')) {
+                              return CircleAvatar(
+                                radius: 20,
+                                backgroundImage: NetworkImage(avatarUrl),
+                                backgroundColor: isDark ? Colors.white12 : Colors.grey.shade200,
+                              );
+                            }
+
+                            return CircleAvatar(
+                              radius: 20,
+                              backgroundColor: Colors.transparent,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: LinearGradient(
+                                    colors: isCoach
+                                        ? const [Color(0xFF059669), Color(0xFF0284C7)]
+                                        : (isDark
+                                            ? const [Color(0xFF00D2FF), Color(0xFF0077B6)]
+                                            : const [Color(0xFF0284C7), Color(0xFF0369A1)]),
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    _getInitials(displayName),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 14,
+                                      letterSpacing: 0.5,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
                         ),
-                      );
-                    },
-                  ),
                 ),
               const SizedBox(width: 12),
               Expanded(

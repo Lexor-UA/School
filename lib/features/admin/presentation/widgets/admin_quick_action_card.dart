@@ -70,8 +70,8 @@ class AdminQuickActionCardState extends ConsumerState<AdminQuickActionCard> {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: [
-                      Colors.white,
-                      Color(0xFFF8FAFC),
+                      Color(0xFFFAFDFF),
+                      Color(0xFFEEF7FF),
                     ],
                   ),
             borderRadius: BorderRadius.circular(18),
@@ -79,11 +79,11 @@ class AdminQuickActionCardState extends ConsumerState<AdminQuickActionCard> {
               color: _isHovered
                   ? (isDark
                       ? widget.accentColor.withValues(alpha: 0.85)
-                      : widget.accentColor.withValues(alpha: 0.65))
+                      : const Color(0xFF7DD3FC))
                   : (isDark
                       ? Colors.white.withValues(alpha: 0.28)
-                      : const Color(0xFFBAE6FD)),
-              width: _isHovered ? 1.2 : 1.15,
+                      : Colors.white.withValues(alpha: 0.96)),
+              width: _isHovered ? (isDark ? 1.2 : 1.5) : (isDark ? 1.15 : 1.5),
             ),
             boxShadow: [
               if (isDark) ...[
@@ -100,17 +100,17 @@ class AdminQuickActionCardState extends ConsumerState<AdminQuickActionCard> {
                   offset: const Offset(0, 2),
                 ),
               ] else ...[
-                // Layer 1: Ambient Jewel Bloom (colored reflection on the water)
+                // Layer 1: Soft Sapphire Ambient Elevation
                 BoxShadow(
-                  color: widget.accentColor.withValues(alpha: _isHovered ? 0.18 : 0.08),
-                  blurRadius: _isHovered ? 16 : 10,
-                  offset: Offset(0, _isHovered ? 4 : 2),
+                  color: const Color(0xFF0284C7).withValues(alpha: _isHovered ? 0.15 : 0.09),
+                  blurRadius: _isHovered ? 18 : 14,
+                  offset: Offset(0, _isHovered ? 5 : 4),
                 ),
-                // Layer 2: Deep grounding shadow
+                // Layer 2: Crisp Specular Top Rim
                 BoxShadow(
-                  color: const Color(0xFF0284C7).withValues(alpha: 0.05),
-                  blurRadius: 12,
-                  offset: const Offset(0, 3),
+                  color: Colors.white.withValues(alpha: 0.85),
+                  blurRadius: 2,
+                  offset: const Offset(0, -1),
                 ),
               ],
             ],
@@ -146,12 +146,12 @@ class AdminQuickActionCardState extends ConsumerState<AdminQuickActionCard> {
                               ),
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                color: Colors.white.withValues(alpha: isDark ? 0.50 : 0.65),
-                                width: 1.2,
+                                color: Colors.white.withValues(alpha: isDark ? 0.50 : 0.85),
+                                width: isDark ? 1.2 : 1.4,
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: effectiveGradient.first.withValues(alpha: _isHovered ? (isDark ? 0.65 : 0.35) : (isDark ? 0.42 : 0.22)),
+                                  color: effectiveGradient.first.withValues(alpha: _isHovered ? (isDark ? 0.65 : 0.35) : (isDark ? 0.42 : 0.25)),
                                   blurRadius: _isHovered ? 16 : (isDark ? 10 : 8),
                                   offset: Offset(0, isDark ? 3 : 2),
                                 ),
@@ -164,7 +164,7 @@ class AdminQuickActionCardState extends ConsumerState<AdminQuickActionCard> {
                               ],
                             ),
                             child: Center(
-                              child: Icon(widget.icon, color: Colors.white, size: isDark ? 20 : 22),
+                              child: Icon(widget.icon, color: Colors.white, size: isDark ? 20 : 21),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -194,7 +194,7 @@ class AdminQuickActionCardState extends ConsumerState<AdminQuickActionCard> {
                                   style: TextStyle(
                                     color: isDark
                                         ? const Color(0xFFB0D4EC)
-                                        : const Color(0xFF64748B),
+                                        : const Color(0xFF526D82),
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -205,7 +205,7 @@ class AdminQuickActionCardState extends ConsumerState<AdminQuickActionCard> {
                             ),
                           ),
                           const SizedBox(width: 4),
-                          // Chevron capsule with accent tint for light theme
+                          // Chevron capsule with unified Ice-Azure tint for light theme
                           Container(
                             width: 24,
                             height: 24,
@@ -213,36 +213,27 @@ class AdminQuickActionCardState extends ConsumerState<AdminQuickActionCard> {
                               color: isDark
                                   ? Colors.white.withValues(alpha: _isHovered ? 0.16 : 0.08)
                                   : (_isHovered
-                                      ? widget.accentColor.withValues(alpha: 0.18)
-                                      : const Color(0xFFF0F9FF)),
+                                      ? const Color(0xFFE0F2FE)
+                                      : const Color(0xFFF0F8FF)),
                               shape: BoxShape.circle,
                               border: Border.all(
                                 color: isDark
                                     ? Colors.white.withValues(alpha: 0.20)
                                     : (_isHovered
-                                        ? widget.accentColor.withValues(alpha: 0.45)
+                                        ? const Color(0xFF7DD3FC)
                                         : const Color(0xFFBAE6FD)),
                                 width: 1.0,
                               ),
-                              boxShadow: isDark
-                                  ? null
-                                  : [
-                                      BoxShadow(
-                                        color: widget.accentColor.withValues(alpha: 0.12),
-                                        blurRadius: 4,
-                                        offset: const Offset(0, 1),
-                                      ),
-                                    ],
                             ),
                             child: Center(
                               child: Icon(
                                 LucideIcons.chevronRight,
                                 size: 12,
-                                color: _isHovered
-                                    ? widget.accentColor
-                                    : (isDark
-                                        ? const Color(0xFF00E5FF).withValues(alpha: 0.75)
-                                        : widget.accentColor),
+                                color: isDark
+                                    ? (_isHovered
+                                        ? widget.accentColor
+                                        : const Color(0xFF00E5FF).withValues(alpha: 0.75))
+                                    : const Color(0xFF0284C7),
                               ),
                             ),
                           ),

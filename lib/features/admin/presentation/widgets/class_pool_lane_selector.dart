@@ -153,7 +153,7 @@ class ClassPoolLaneSelector extends StatelessWidget {
                           const SizedBox(width: 7),
                           Flexible(
                             child: Text(
-                              pool.name,
+                              BranchConfig.localizePoolName(pool.name, context.locale.languageCode),
                               maxLines: 2,
                               softWrap: true,
                               textAlign: TextAlign.center,

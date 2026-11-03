@@ -74,45 +74,50 @@ class AdminChatMonitoringBanner extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Row(
-                      children: [
-                        Text(
-                          'admin_chat.stealth_monitoring'.tr(),
-                          style: TextStyle(
-                            color: isDark ? const Color(0xFFE9D5FF) : const Color(0xFF581C87),
-                            fontWeight: FontWeight.w800,
-                            fontSize: 12.5,
-                            letterSpacing: 0.2,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF10B981).withValues(alpha: 0.20),
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: const Color(0xFF10B981), width: 0.8),
-                          ),
-                          child: const Text(
-                            '100% STEALTH',
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'admin_chat.stealth_monitoring'.tr(),
                             style: TextStyle(
-                              color: Color(0xFF10B981),
-                              fontSize: 8.5,
-                              fontWeight: FontWeight.w900,
+                              color: isDark ? const Color(0xFFE9D5FF) : const Color(0xFF581C87),
+                              fontWeight: FontWeight.w800,
+                              fontSize: 12.5,
+                              letterSpacing: 0.2,
                             ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF10B981).withValues(alpha: 0.20),
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(color: const Color(0xFF10B981), width: 0.8),
+                            ),
+                            child: const Text(
+                              '100% STEALTH',
+                              style: TextStyle(
+                                color: Color(0xFF10B981),
+                                fontSize: 8.5,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 2.5),
                     Text(
                       'admin_chat.read_only_stealth_hint'.tr(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      softWrap: true,
                       style: TextStyle(
                         color: isDark ? const Color(0xFFC084FC).withValues(alpha: 0.90) : const Color(0xFF7E22CE),
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
+                        height: 1.25,
                       ),
                     ),
                   ],

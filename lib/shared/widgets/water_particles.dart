@@ -145,10 +145,10 @@ class _ParticlePainter extends CustomPainter {
       bodyColor = const Color(0xFF0284C7).withValues(alpha: 0.22);
       highlightColor = Colors.white.withValues(alpha: 0.90);
     } else {
-      // Crystal Lagoon (Light): Luminous 3D pearlescent water droplets with soft azure rim
-      rimColor = const Color(0xFF0EA5E9).withValues(alpha: 0.24);
-      bodyColor = Colors.white.withValues(alpha: 0.62);
-      highlightColor = Colors.white.withValues(alpha: 0.98);
+      // Crystal Lagoon (Light): Subtle translucent water rings (never looking like white dust specks)
+      rimColor = const Color(0xFF0EA5E9).withValues(alpha: 0.14);
+      bodyColor = Colors.white.withValues(alpha: 0.22);
+      highlightColor = Colors.white.withValues(alpha: 0.55);
     }
 
     final bodyPaint = Paint()..style = PaintingStyle.fill;

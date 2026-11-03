@@ -99,7 +99,7 @@ class BranchConfig {
         pools: [
           BranchPool(
             id: 'pool_25m',
-            name: 'Головний басейн 25м',
+            name: 'Спортивний басейн 25м',
             lanes: ['Доріжка 1', 'Доріжка 2', 'Доріжка 3', 'Доріжка 4', 'Доріжка 5'],
             lengthMeters: 25.0,
           ),
@@ -191,7 +191,7 @@ class BranchConfig {
           pools: [
             BranchPool(
               id: poolId,
-              name: 'Головний басейн 25м',
+              name: 'Спортивний басейн 25м',
               lanes: const ['Доріжка 1', 'Доріжка 2', 'Доріжка 3', 'Доріжка 4'],
               lengthMeters: 25.0,
             ),
@@ -219,16 +219,16 @@ class BranchConfig {
   static String localizePoolName(String rawName, String langCode) {
     final code = langCode.trim().toLowerCase();
     final trimmed = rawName.trim();
-    if (trimmed == 'Головний басейн 25м') {
+    if (trimmed == 'Головний басейн 25м' || trimmed == 'Спортивний басейн 25м') {
       switch (code) {
         case 'en':
-          return 'Main Pool 25m';
+          return 'Sports Pool 25m';
         case 'de':
-          return 'Hauptbecken 25m';
+          return 'Sportbecken 25m';
         case 'ru':
-          return 'Главный бассейн 25м';
+          return 'Спортивный бассейн 25м';
         default:
-          return 'Головний басейн 25м';
+          return 'Спортивний басейн 25м';
       }
     }
     if (trimmed == 'Дитячий теплий басейн') {

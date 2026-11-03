@@ -1640,125 +1640,136 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Time Badge - Jewel Cyan
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: currentTheme.isDark
-                              ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
-                              : const [Color(0xFF0284C7), Color(0xFF0369A1)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(9),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.40),
-                          width: 0.9,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                                .withValues(alpha: currentTheme.isDark ? 0.35 : 0.20),
-                            blurRadius: 6,
-                            offset: const Offset(0, 1.5),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
+                    Expanded(
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          const Icon(LucideIcons.clock, size: 11.5, color: Colors.white),
-                          const SizedBox(width: 4.5),
-                          Text(
-                            '$timeStr - $endTimeStr',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.2,
+                          // Time Badge - Jewel Cyan
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: currentTheme.isDark
+                                    ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                                    : const [Color(0xFF0284C7), Color(0xFF0369A1)],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                              borderRadius: BorderRadius.circular(9),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.40),
+                                width: 0.9,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                                      .withValues(alpha: currentTheme.isDark ? 0.35 : 0.20),
+                                  blurRadius: 6,
+                                  offset: const Offset(0, 1.5),
+                                ),
+                              ],
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(LucideIcons.clock, size: 11.5, color: Colors.white),
+                                const SizedBox(width: 4.5),
+                                Text(
+                                  '$timeStr - $endTimeStr',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.2,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
+                          if (c.lane.isNotEmpty && c.lane != 'Будь-яка')
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7.5, vertical: 3.5),
+                              decoration: BoxDecoration(
+                                color: conflictingLaneClass != null
+                                    ? const Color(0xFFEF4444).withValues(alpha: currentTheme.isDark ? 0.25 : 0.12)
+                                    : (currentTheme.isDark
+                                        ? const Color(0xFF00E5FF).withValues(alpha: 0.12)
+                                        : const Color(0xFFE0F2FE)),
+                                borderRadius: BorderRadius.circular(7),
+                                border: Border.all(
+                                  color: conflictingLaneClass != null
+                                      ? const Color(0xFFEF4444).withValues(alpha: currentTheme.isDark ? 0.60 : 0.45)
+                                      : (currentTheme.isDark
+                                          ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                                          : const Color(0xFFBAE6FD)),
+                                  width: 1.1,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    conflictingLaneClass != null ? LucideIcons.triangleAlert : LucideIcons.waves,
+                                    color: conflictingLaneClass != null
+                                        ? const Color(0xFFEF4444)
+                                        : (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)),
+                                    size: 11,
+                                  ),
+                                  const SizedBox(width: 4.5),
+                                  Flexible(
+                                    child: Text(
+                                      conflictingLaneClass != null
+                                          ? '${BranchConfig.translatePoolOrLane(c.lane, context.locale.languageCode)} (${'admin.cal_duplicate_badge'.tr()})'
+                                          : BranchConfig.translatePoolOrLane(c.lane, context.locale.languageCode),
+                                      style: TextStyle(
+                                        color: conflictingLaneClass != null
+                                            ? const Color(0xFFEF4444)
+                                            : (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)),
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          if (conflictingCoachClass != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7.5, vertical: 3.5),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF59E0B).withValues(alpha: currentTheme.isDark ? 0.25 : 0.12),
+                                borderRadius: BorderRadius.circular(7),
+                                border: Border.all(
+                                  color: const Color(0xFFF59E0B).withValues(alpha: currentTheme.isDark ? 0.60 : 0.45),
+                                  width: 1,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(LucideIcons.triangleAlert, color: Color(0xFFF59E0B), size: 11),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      'admin.cal_duplicate_coach_badge'.tr(),
+                                      style: const TextStyle(
+                                        color: Color(0xFFF59E0B),
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                         ],
                       ),
                     ),
                     const SizedBox(width: 8),
-                    if (c.lane.isNotEmpty && c.lane != 'Будь-яка')
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7.5, vertical: 3.5),
-                        decoration: BoxDecoration(
-                          color: conflictingLaneClass != null
-                              ? const Color(0xFFEF4444).withValues(alpha: currentTheme.isDark ? 0.25 : 0.12)
-                              : (currentTheme.isDark
-                                  ? const Color(0xFF00E5FF).withValues(alpha: 0.12)
-                                  : const Color(0xFFE0F2FE)),
-                          borderRadius: BorderRadius.circular(7),
-                          border: Border.all(
-                            color: conflictingLaneClass != null
-                                ? const Color(0xFFEF4444).withValues(alpha: currentTheme.isDark ? 0.60 : 0.45)
-                                : (currentTheme.isDark
-                                    ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
-                                    : const Color(0xFFBAE6FD)),
-                            width: 1.1,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              conflictingLaneClass != null ? LucideIcons.triangleAlert : LucideIcons.waves,
-                              color: conflictingLaneClass != null
-                                  ? const Color(0xFFEF4444)
-                                  : (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)),
-                              size: 11,
-                            ),
-                            const SizedBox(width: 4.5),
-                            Text(
-                              conflictingLaneClass != null
-                                  ? '${BranchConfig.translatePoolOrLane(c.lane, context.locale.languageCode)} (${'admin.cal_duplicate_badge'.tr()})'
-                                  : BranchConfig.translatePoolOrLane(c.lane, context.locale.languageCode),
-                              style: TextStyle(
-                                color: conflictingLaneClass != null
-                                    ? const Color(0xFFEF4444)
-                                    : (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    if (conflictingCoachClass != null) ...[
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7.5, vertical: 3.5),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF59E0B).withValues(alpha: currentTheme.isDark ? 0.25 : 0.12),
-                          borderRadius: BorderRadius.circular(7),
-                          border: Border.all(
-                            color: const Color(0xFFF59E0B).withValues(alpha: currentTheme.isDark ? 0.60 : 0.45),
-                            width: 1,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(LucideIcons.triangleAlert, color: Color(0xFFF59E0B), size: 11),
-                            const SizedBox(width: 4),
-                            Text(
-                              'admin.cal_duplicate_coach_badge'.tr(),
-                              style: const TextStyle(
-                                color: Color(0xFFF59E0B),
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                    const Spacer(),
                     PopupMenuButton<String>(
                       icon: Container(
                         padding: const EdgeInsets.all(5),

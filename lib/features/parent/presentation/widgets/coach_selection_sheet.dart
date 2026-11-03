@@ -91,36 +91,41 @@ class _CoachSelectionSheetState extends ConsumerState<CoachSelectionSheet> {
 
     final futureCoachIds = futureCoachesMap.keys.toSet();
 
-    return DraggableScrollableSheet(
-      initialChildSize: 0.65,
-      minChildSize: 0.40,
-      maxChildSize: 0.90,
-      builder: (context, scrollController) {
-        return ClipRRect(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: 550,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.82,
+        ),
+        child: ClipRRect(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
           child: BackdropFilter(
             filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
             child: Container(
+              width: double.infinity,
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: isLight
-                      ? [
-                          Colors.white.withValues(alpha: 0.98),
-                          const Color(0xFFF0F9FF).withValues(alpha: 0.96),
+                      ? const [
+                          Color(0xFFFAFDFF),
+                          Color(0xFFEEF7FF),
+                          Color(0xFFE2F0FE),
                         ]
                       : [
                           const Color(0xFF0F2E52).withValues(alpha: 0.96),
                           const Color(0xFF07192F).withValues(alpha: 0.98),
                         ],
+                  stops: isLight ? const [0.0, 0.55, 1.0] : null,
                 ),
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
                 border: Border.all(
                   color: isLight
                       ? Colors.white
                       : const Color(0xFF00E5FF).withValues(alpha: 0.35),
-                  width: 1.2,
+                  width: isLight ? 1.5 : 1.2,
                 ),
                 boxShadow: [
                   BoxShadow(
@@ -131,178 +136,255 @@ class _CoachSelectionSheetState extends ConsumerState<CoachSelectionSheet> {
                   ),
                 ],
               ),
-              child: Column(
-                children: [
-                  // Drag Handle
-                  Center(
-                    child: Container(
-                      margin: const EdgeInsets.only(top: 10, bottom: 8),
-                      width: 44,
-                      height: 4.5,
-                      decoration: BoxDecoration(
-                        color: isLight
-                            ? const Color(0xFFCBD5E1)
-                            : Colors.white.withValues(alpha: 0.25),
-                        borderRadius: BorderRadius.circular(10),
+              child: SafeArea(
+                top: false,
+                bottom: true,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Drag Handle
+                      Center(
+                        child: Container(
+                          width: 44,
+                          height: 4.5,
+                          decoration: BoxDecoration(
+                            color: isLight
+                                ? const Color(0xFF94A3B8)
+                                : Colors.white.withValues(alpha: 0.25),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
+                      const SizedBox(height: 14),
 
-                  // Header
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 42,
-                          height: 42,
+                      // Header
+                      Row(
+                        children: [
+                          Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: isLight
+                                    ? const [Color(0xFF38BDF8), Color(0xFF0284C7)]
+                                    : const [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                              borderRadius: BorderRadius.circular(14),
+                              border: isLight
+                                  ? Border.all(
+                                      color: Colors.white.withValues(alpha: 0.55),
+                                      width: 1.2,
+                                    )
+                                  : null,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: isLight
+                                      ? const Color(0xFF0284C7).withValues(alpha: 0.28)
+                                      : const Color(0xFF00E5FF).withValues(alpha: 0.35),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                            child: const Center(
+                              child: Icon(LucideIcons.userCheck, color: Colors.white, size: 21),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'parent.coach_selection_title'.tr(),
+                                  style: TextStyle(
+                                    color: themeConfig.textPrimary,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: -0.3,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'parent.coach_selection_subtitle'.tr(),
+                                  style: TextStyle(
+                                    color: isLight ? themeConfig.textSecondary : Colors.white60,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          InkWell(
+                            onTap: () {
+                              HapticFeedback.lightImpact();
+                              Navigator.pop(context);
+                            },
+                            borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: isLight
+                                    ? const Color(0xFFE6F4FE)
+                                    : Colors.white.withValues(alpha: 0.10),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: isLight
+                                      ? const Color(0xFFBAE6FD)
+                                      : Colors.white.withValues(alpha: 0.18),
+                                  width: 1.0,
+                                ),
+                              ),
+                              child: Center(
+                                child: Icon(
+                                  LucideIcons.x,
+                                  color: isLight ? const Color(0xFF0369A1) : Colors.white70,
+                                  size: 18,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 16),
+
+                      // Content: Dialogs or Empty State
+                      Flexible(
+                        child: clientId.isEmpty
+                            ? const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 32),
+                                child: Center(child: CircularProgressIndicator()),
+                              )
+                            : StreamBuilder<List<ChatDialog>>(
+                                stream: ref.watch(chatRepositoryProvider).streamClientDialogs(clientId),
+                                builder: (context, snapshot) {
+                                  final activeDialogs = snapshot.data ?? [];
+
+                                  final validCoachDialogs = activeDialogs.where((d) {
+                                    return d.type == 'coach_client' &&
+                                        d.coachId != null &&
+                                        (futureCoachIds.contains(d.coachId) || d.unreadClientCount > 0);
+                                  }).toList();
+
+                                  final existingDialogCoachIds = validCoachDialogs
+                                      .map((d) => d.coachId!)
+                                      .toSet();
+
+                                  final coachesWithoutDialog = futureCoachesMap.entries
+                                      .where((e) => !existingDialogCoachIds.contains(e.key))
+                                      .toList();
+
+                                  if (futureCoachIds.isEmpty && validCoachDialogs.isEmpty) {
+                                    return _buildNoFutureCoachesState(context, isLight, themeConfig);
+                                  }
+
+                                  return ListView(
+                                    shrinkWrap: true,
+                                    physics: const BouncingScrollPhysics(),
+                                    padding: const EdgeInsets.only(top: 2, bottom: 8),
+                                    children: [
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                                        child: Text(
+                                          'parent.coaches_of_classes'.tr(args: [futureCoachIds.length.toString()]),
+                                          style: TextStyle(
+                                            color: isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8),
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: 0.3,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+
+                                      ...validCoachDialogs.map((dialog) => _buildActiveCoachDialogTile(
+                                            context: context,
+                                            dialog: dialog,
+                                            user: user,
+                                            isLight: isLight,
+                                            themeConfig: themeConfig,
+                                            futureInfo: futureCoachesMap[dialog.coachId],
+                                          )),
+
+                                      ...coachesWithoutDialog.map((entry) => _buildNewCoachContactTile(
+                                            context: context,
+                                            coachId: entry.key,
+                                            coachName: entry.value.$1,
+                                            classTitle: entry.value.$2,
+                                            classTime: entry.value.$3,
+                                            user: user,
+                                            isLight: isLight,
+                                            themeConfig: themeConfig,
+                                          )),
+                                    ],
+                                  );
+                                },
+                              ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Tactile Close Button
+                      InkWell(
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          Navigator.pop(context);
+                        },
+                        borderRadius: BorderRadius.circular(16),
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(vertical: 13.5),
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
                               colors: isLight
-                                  ? const [Color(0xFF0284C7), Color(0xFF0369A1)]
-                                  : const [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                                  ? const [Color(0xFFE6F4FE), Color(0xFFD2ECFD)]
+                                  : const [Color(0xFF0E2E50), Color(0xFF081C32)],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: isLight
+                                  ? const Color(0xFF93C5FD)
+                                  : const Color(0xFF00E5FF).withValues(alpha: 0.65),
+                              width: 1.2,
+                            ),
                             boxShadow: [
                               BoxShadow(
-                                color: isLight
-                                    ? const Color(0xFF0284C7).withValues(alpha: 0.22)
-                                    : const Color(0xFF00E5FF).withValues(alpha: 0.35),
-                                blurRadius: 10,
+                                color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
+                                    .withValues(alpha: isLight ? 0.10 : 0.22),
+                                blurRadius: 12,
                                 offset: const Offset(0, 2),
                               ),
                             ],
                           ),
-                          child: const Center(
-                            child: Icon(LucideIcons.userCheck, color: Colors.white, size: 22),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'parent.coach_selection_title'.tr(),
-                                style: TextStyle(
-                                  color: themeConfig.textPrimary,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: -0.3,
-                                ),
+                          child: Center(
+                            child: Text(
+                              'parent.close'.tr() == 'parent.close' ? 'Закрити' : 'parent.close'.tr(),
+                              style: TextStyle(
+                                color: isLight ? const Color(0xFF0C1E35) : const Color(0xFFE0F7FA),
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15,
+                                letterSpacing: 0.3,
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'parent.coach_selection_subtitle'.tr(),
-                                style: TextStyle(
-                                  color: isLight ? const Color(0xFF64748B) : Colors.white60,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
                         ),
-                        IconButton(
-                          onPressed: () {
-                            HapticFeedback.lightImpact();
-                            Navigator.pop(context);
-                          },
-                          icon: Icon(
-                            LucideIcons.x,
-                            color: isLight ? const Color(0xFF64748B) : Colors.white70,
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-
-                  const SizedBox(height: 6),
-
-                  // Content: Dialogs or Empty State
-                  Expanded(
-                    child: clientId.isEmpty
-                        ? const Center(child: CircularProgressIndicator())
-                        : StreamBuilder<List<ChatDialog>>(
-                            stream: ref.watch(chatRepositoryProvider).streamClientDialogs(clientId),
-                            builder: (context, snapshot) {
-                              final activeDialogs = snapshot.data ?? [];
-
-                              // Rule: If classes with a coach already passed and no future class exists,
-                              // that coach's dialogue disappears unless there are unread messages for the client.
-                              final validCoachDialogs = activeDialogs.where((d) {
-                                return d.type == 'coach_client' &&
-                                    d.coachId != null &&
-                                    (futureCoachIds.contains(d.coachId) || d.unreadClientCount > 0);
-                              }).toList();
-
-                              final existingDialogCoachIds = validCoachDialogs
-                                  .map((d) => d.coachId!)
-                                  .toSet();
-
-                              // Coaches with future classes who don't have an active dialog yet
-                              final coachesWithoutDialog = futureCoachesMap.entries
-                                  .where((e) => !existingDialogCoachIds.contains(e.key))
-                                  .toList();
-
-                              // Empty state: no future booked classes with assigned coaches and no unread coach dialogs
-                              if (futureCoachIds.isEmpty && validCoachDialogs.isEmpty) {
-                                return _buildNoFutureCoachesState(context, isLight, themeConfig);
-                              }
-
-                              return ListView(
-                                controller: scrollController,
-                                physics: const BouncingScrollPhysics(),
-                                padding: const EdgeInsets.fromLTRB(18, 4, 18, 30),
-                                children: [
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-                                    child: Text(
-                                      'parent.coaches_of_classes'.tr(args: [futureCoachIds.length.toString()]),
-                                      style: TextStyle(
-                                        color: isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8),
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: 0.3,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-
-                                  // Existing active dialogs with future coaches
-                                  ...validCoachDialogs.map((dialog) => _buildActiveCoachDialogTile(
-                                        context: context,
-                                        dialog: dialog,
-                                        user: user,
-                                        isLight: isLight,
-                                        themeConfig: themeConfig,
-                                        futureInfo: futureCoachesMap[dialog.coachId],
-                                      )),
-
-                                  // Coaches with future classes who haven't started a chat yet
-                                  ...coachesWithoutDialog.map((entry) => _buildNewCoachContactTile(
-                                        context: context,
-                                        coachId: entry.key,
-                                        coachName: entry.value.$1,
-                                        classTitle: entry.value.$2,
-                                        classTime: entry.value.$3,
-                                        user: user,
-                                        isLight: isLight,
-                                        themeConfig: themeConfig,
-                                      )),
-                                ],
-                              );
-                            },
-                          ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 
@@ -339,8 +421,8 @@ class _CoachSelectionSheetState extends ConsumerState<CoachSelectionSheet> {
           decoration: BoxDecoration(
             gradient: LinearGradient(
               colors: isLight
-                  ? [Colors.white, const Color(0xFFF8FAFC)]
-                  : [const Color(0xFF0F2E52), const Color(0xFF07192F)],
+                  ? const [Color(0xFFFFFFFF), Color(0xFFF0F8FF)]
+                  : const [Color(0xFF0F2E52), Color(0xFF07192F)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -348,8 +430,8 @@ class _CoachSelectionSheetState extends ConsumerState<CoachSelectionSheet> {
             border: Border.all(
               color: hasUnread
                   ? (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
-                  : (isLight ? const Color(0xFFBAE6FD) : const Color(0xFF00E5FF).withValues(alpha: 0.22)),
-              width: hasUnread ? 1.5 : 1.0,
+                  : (isLight ? Colors.white : const Color(0xFF00E5FF).withValues(alpha: 0.22)),
+              width: hasUnread ? 1.5 : (isLight ? 1.4 : 1.0),
             ),
           ),
           child: Material(
@@ -387,16 +469,22 @@ class _CoachSelectionSheetState extends ConsumerState<CoachSelectionSheet> {
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           colors: isLight
-                              ? const [Color(0xFF0284C7), Color(0xFF0369A1)]
+                              ? const [Color(0xFF38BDF8), Color(0xFF0284C7)]
                               : const [Color(0xFF00E5FF), Color(0xFF0284C7)],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
                         shape: BoxShape.circle,
+                        border: isLight
+                            ? Border.all(
+                                color: Colors.white.withValues(alpha: 0.65),
+                                width: 1.4,
+                              )
+                            : null,
                         boxShadow: [
                           BoxShadow(
                             color: isLight
-                                ? const Color(0xFF0284C7).withValues(alpha: 0.20)
+                                ? const Color(0xFF0284C7).withValues(alpha: 0.26)
                                 : const Color(0xFF00E5FF).withValues(alpha: 0.30),
                             blurRadius: 8,
                             offset: const Offset(0, 2),

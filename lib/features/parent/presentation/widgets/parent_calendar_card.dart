@@ -240,6 +240,7 @@ class ParentCalendarCard extends ConsumerWidget {
 
                 // Days Grid
                 GridView.builder(
+                  padding: EdgeInsets.zero,
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   itemCount: totalCells,
@@ -320,8 +321,10 @@ class ParentCalendarCard extends ConsumerWidget {
                                 : (isToday
                                     ? (isDark
                                         ? const Color(0xFF00E5FF).withValues(alpha: 0.18)
-                                        : const Color(0xFFE0F2FE).withValues(alpha: 0.75))
-                                    : Colors.transparent),
+                                        : const Color(0xFFDCEFFE))
+                                    : (isDark
+                                        ? Colors.transparent
+                                        : const Color(0xFFF2F8FF).withValues(alpha: 0.85))),
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
                               color: isSelected
@@ -332,8 +335,10 @@ class ParentCalendarCard extends ConsumerWidget {
                                       ? (isDark
                                           ? const Color(0xFF00E5FF).withValues(alpha: 0.75)
                                           : const Color(0xFF7DD3FC))
-                                      : Colors.transparent),
-                              width: isSelected ? 1.4 : (isToday ? 1.2 : 0),
+                                      : (isDark
+                                          ? Colors.transparent
+                                          : const Color(0xFFE0F2FE))),
+                              width: isSelected ? 1.4 : (isToday ? 1.2 : (isDark ? 0 : 0.9)),
                             ),
                             boxShadow: isSelected
                                 ? [

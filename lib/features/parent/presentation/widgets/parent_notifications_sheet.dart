@@ -685,9 +685,17 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
                               ),
                             );
                           } else if (notif.actionType == 'chat') {
+                            final explicitDialogId =
+                                (notif.dialogId != null && notif.dialogId!.trim().isNotEmpty)
+                                    ? notif.dialogId!.trim()
+                                    : null;
                             Navigator.push(
                               context,
-                              MaterialPageRoute(builder: (_) => const ParentChatScreen()),
+                              MaterialPageRoute(
+                                builder: (_) => ParentChatScreen(
+                                  dialogId: explicitDialogId,
+                                ),
+                              ),
                             );
                           } else if (notif.actionType == 'calendar') {
                             ref.read(parentTabProvider.notifier).setTab(1);

@@ -36,14 +36,64 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
   bool _isLoading = false;
   bool _showQrCode = false;
   String? _errorMessage;
+  Family? _resolvedFamily;
+  bool _isInitializingCode = true;
+  String? _codeLoadError;
 
   @override
   void initState() {
     super.initState();
-    // Ensure family is initialized
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(familyControllerProvider).getOrCreateFamily();
+      _ensureFamilyInitialized();
     });
+  }
+
+  Future<void> _ensureFamilyInitialized({bool forceRefresh = false}) async {
+    if (!mounted) return;
+    if (!forceRefresh) {
+      final streamFamily = ref.read(familyStreamProvider).value;
+      if (streamFamily != null && streamFamily.inviteCode.trim().isNotEmpty) {
+        setState(() {
+          _resolvedFamily = streamFamily;
+          _isInitializingCode = false;
+          _codeLoadError = null;
+        });
+        return;
+      }
+    }
+    setState(() {
+      _isInitializingCode = true;
+      _codeLoadError = null;
+    });
+    try {
+      final family = await ref.read(familyControllerProvider).getOrCreateFamily();
+      if (!mounted) return;
+      setState(() {
+        _resolvedFamily = family;
+        _isInitializingCode = false;
+        _codeLoadError = null;
+      });
+    } catch (e) {
+      debugPrint('Failed to initialize family code: $e');
+      if (!mounted) return;
+      setState(() {
+        _isInitializingCode = false;
+        _codeLoadError = 'family.load_code_error'.tr();
+      });
+    }
+  }
+
+  String _effectiveParentIdFor(Family? family, String fallbackId) {
+    final user = ref.read(authControllerProvider);
+    if (user == null) return fallbackId;
+    final candidates =
+        ref.read(familyControllerProvider).resolveCandidateParentIds(user);
+    if (family != null) {
+      for (final c in candidates) {
+        if (family.parentIds.contains(c)) return c;
+      }
+    }
+    return candidates.isNotEmpty ? candidates.first : fallbackId;
   }
 
   @override
@@ -93,6 +143,20 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
     } else {
       HapticFeedback.heavyImpact();
       _codeController.clear();
+      final latestCached = ref.read(familyControllerProvider).cachedFamily;
+      if (latestCached != null) {
+        setState(() {
+          _resolvedFamily = latestCached;
+          _codeLoadError = null;
+          _isInitializingCode = false;
+        });
+      }
+      ref.invalidate(familyStreamProvider);
+      ref.invalidate(childrenControllerProvider);
+      if (latestCached == null || !latestCached.isPaired) {
+        await _ensureFamilyInitialized(forceRefresh: true);
+      }
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Row(
@@ -120,7 +184,8 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
   Future<void> _confirmUnlink(Family family) async {
     final isDark = ref.read(appThemeControllerProvider).isDark;
     final user = ref.read(authControllerProvider);
-    final partnerName = family.getOtherParentName(user?.id ?? '') ?? 'parent.partner'.tr();
+    final myEffectiveId = _effectiveParentIdFor(family, user?.id ?? '');
+    final partnerName = family.getOtherParentName(myEffectiveId) ?? 'parent.partner'.tr();
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -160,7 +225,14 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
       setState(() => _isLoading = true);
       await ref.read(familyControllerProvider).leaveOrUnlinkFamily();
       if (mounted) {
-        setState(() => _isLoading = false);
+        setState(() {
+          _isLoading = false;
+          _resolvedFamily = null;
+          _showQrCode = false;
+        });
+        ref.invalidate(familyStreamProvider);
+        ref.invalidate(childrenControllerProvider);
+        _ensureFamilyInitialized(forceRefresh: true);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('family.unlinked_msg'.tr()),
@@ -181,8 +253,20 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
     final childrenAsync = ref.watch(childrenControllerProvider);
     final children = childrenAsync.value ?? [];
 
-    final family = familyAsync.value;
+    final streamFamily = familyAsync.value;
+    final cachedFamily = ref.read(familyControllerProvider).cachedFamily;
+    final Family? family = (_resolvedFamily != null &&
+            _resolvedFamily!.isPaired &&
+            !(streamFamily?.isPaired ?? false))
+        ? _resolvedFamily
+        : ((streamFamily != null && streamFamily.inviteCode.trim().isNotEmpty)
+            ? streamFamily
+            : (_resolvedFamily ?? cachedFamily ?? streamFamily));
     final isPaired = family?.isPaired ?? false;
+    final resolvedInviteCode =
+        (family != null && family.inviteCode.trim().isNotEmpty)
+            ? family.inviteCode.trim()
+            : null;
 
     return Container(
       constraints: BoxConstraints(
@@ -245,52 +329,56 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: isDark
-                                ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
-                                : const [Color(0xFF0284C7), Color(0xFF0369A1)],
-                          ),
-                          borderRadius: BorderRadius.circular(12),
-                          boxShadow: [
-                            BoxShadow(
-                              color: isDark
-                                  ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
-                                  : const Color(0xFF0284C7).withValues(alpha: 0.22),
-                              blurRadius: 10,
-                              offset: const Offset(0, 2),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: isDark
+                                  ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                                  : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                             ),
-                          ],
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: [
+                              BoxShadow(
+                                color: isDark
+                                    ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                                    : const Color(0xFF0284C7).withValues(alpha: 0.22),
+                                blurRadius: 10,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: const Icon(LucideIcons.users, color: Colors.white, size: 20),
                         ),
-                        child: const Icon(LucideIcons.users, color: Colors.white, size: 20),
-                      ),
-                      const SizedBox(width: 12),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'parent.family_account'.tr(),
-                            style: TextStyle(
-                              color: isDark ? Colors.white : Colors.black,
-                              fontSize: 19,
-                              fontWeight: FontWeight.bold,
-                            ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'parent.family_account'.tr(),
+                                style: TextStyle(
+                                  color: isDark ? Colors.white : Colors.black,
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              Text(
+                                isPaired ? 'parent.family_joint_management'.tr() : 'parent.family_connect_partner'.tr(),
+                                style: TextStyle(
+                                  color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
                           ),
-                          Text(
-                            isPaired ? 'parent.family_joint_management'.tr() : 'parent.family_connect_partner'.tr(),
-                            style: TextStyle(
-                              color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                        ),
+                      ],
+                    ),
                   ),
                   IconButton(
                     icon: Icon(
@@ -362,19 +450,14 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
                       ),
                       const SizedBox(height: 18),
 
-                      if (familyAsync.isLoading && family == null) ...[
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 48),
-                          child: Center(
-                            child: CircularProgressIndicator(
-                              color: Color(0xFF00E5FF),
-                              strokeWidth: 2.5,
-                            ),
-                          ),
-                        ),
-                      ] else if (isPaired && family != null) ...[
+                      if (isPaired && family != null) ...[
                         // Paired Family Card
-                        _buildPairedCard(context, family, user?.id ?? '', isDark),
+                        _buildPairedCard(
+                          context,
+                          family,
+                          _effectiveParentIdFor(family, user?.id ?? ''),
+                          isDark,
+                        ),
                         const SizedBox(height: 18),
 
                         // Shared Children List
@@ -401,7 +484,12 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
                         ),
                       ] else ...[
                         // Unpaired View: 1) My Invite Code
-                        _buildInviteCodeCard(family?.inviteCode ?? 'common.loading'.tr(), isDark),
+                        _buildInviteCodeCard(
+                          inviteCode: resolvedInviteCode,
+                          isInitializing: _isInitializingCode,
+                          loadError: _codeLoadError,
+                          isDark: isDark,
+                        ),
                         const SizedBox(height: 18),
 
                         // Divider with OR
@@ -476,12 +564,14 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
             children: [
               const Icon(LucideIcons.heartHandshake, color: Color(0xFF10B981), size: 18),
               const SizedBox(width: 8),
-              Text(
-                'family.family_parents_title'.tr(),
-                style: TextStyle(
-                  color: isDark ? Colors.white : Colors.black87,
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.bold,
+              Expanded(
+                child: Text(
+                  'family.family_parents_title'.tr(),
+                  style: TextStyle(
+                    color: isDark ? Colors.white : Colors.black87,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ],
@@ -613,12 +703,14 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
           children: [
             Icon(LucideIcons.baby, color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7), size: 18),
             const SizedBox(width: 8),
-            Text(
-              'family.shared_children_count'.tr(args: [children.length.toString()]),
-              style: TextStyle(
-                color: isDark ? Colors.white : Colors.black87,
-                fontSize: 14.5,
-                fontWeight: FontWeight.bold,
+            Expanded(
+              child: Text(
+                'family.shared_children_count'.tr(args: [children.length.toString()]),
+                style: TextStyle(
+                  color: isDark ? Colors.white : Colors.black87,
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ],
@@ -692,7 +784,14 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
     );
   }
 
-  Widget _buildInviteCodeCard(String code, bool isDark) {
+  Widget _buildInviteCodeCard({
+    required String? inviteCode,
+    required bool isInitializing,
+    required String? loadError,
+    required bool isDark,
+  }) {
+    final hasValidCode = inviteCode != null && inviteCode.isNotEmpty;
+
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -709,35 +808,41 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'parent.family_your_code'.tr(),
-                style: TextStyle(
-                  color: isDark ? Colors.white : Colors.black87,
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.bold,
+              Expanded(
+                child: Text(
+                  'parent.family_your_code'.tr(),
+                  style: TextStyle(
+                    color: isDark ? Colors.white : Colors.black87,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
-              GestureDetector(
-                onTap: () => setState(() => _showQrCode = !_showQrCode),
-                child: Row(
-                  children: [
-                    Icon(
-                      _showQrCode ? LucideIcons.eyeOff : LucideIcons.qrCode,
-                      size: 14,
-                      color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      _showQrCode ? 'parent.family_hide_qr'.tr() : 'parent.family_show_qr'.tr(),
-                      style: TextStyle(
+              if (hasValidCode) ...[
+                const SizedBox(width: 8),
+                GestureDetector(
+                  onTap: () => setState(() => _showQrCode = !_showQrCode),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        _showQrCode ? LucideIcons.eyeOff : LucideIcons.qrCode,
+                        size: 14,
                         color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 4),
+                      Text(
+                        _showQrCode ? 'parent.family_hide_qr'.tr() : 'parent.family_show_qr'.tr(),
+                        style: TextStyle(
+                          color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
           const SizedBox(height: 6),
@@ -752,99 +857,186 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
           const SizedBox(height: 14),
 
           // Code Display Box
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: isDark
-                    ? [
-                        const Color(0xFF00E5FF).withValues(alpha: 0.16),
-                        const Color(0xFF0284C7).withValues(alpha: 0.10),
-                      ]
-                    : [
-                        const Color(0xFFE0F2FE),
-                        const Color(0xFFBAE6FD),
-                      ],
-              ),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.5) : const Color(0xFF38BDF8),
-                width: 1.2,
-              ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      code,
-                      style: TextStyle(
-                        color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0369A1),
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 2,
-                        fontFamily: 'monospace',
-                      ),
-                    ),
-                  ),
+          if (!hasValidCode && loadError != null && !isInitializing)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: Colors.redAccent.withValues(alpha: isDark ? 0.12 : 0.08),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: Colors.redAccent.withValues(alpha: 0.45),
+                  width: 1.2,
                 ),
-                const SizedBox(width: 8),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: isDark
-                            ? const [Color(0xFF0E3D64), Color(0xFF082038)]
-                            : const [Color(0xFF0284C7), Color(0xFF0369A1)],
-                      ),
-                      border: Border.all(
-                        color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.65) : Colors.white.withValues(alpha: 0.4),
-                        width: 1.2,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.20),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(LucideIcons.alertCircle, color: Colors.redAccent, size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          loadError,
+                          style: TextStyle(
+                            color: isDark ? Colors.white : Colors.black87,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                            height: 1.3,
+                          ),
                         ),
-                      ],
-                    ),
-                    child: ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.transparent,
-                        shadowColor: Colors.transparent,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        elevation: 0,
                       ),
-                      onPressed: () => _copyToClipboard(code),
-                      icon: Icon(LucideIcons.copy, size: 15, color: isDark ? const Color(0xFF00E5FF) : Colors.white),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                        side: BorderSide(
+                          color: isDark
+                              ? const Color(0xFF00E5FF).withValues(alpha: 0.55)
+                              : const Color(0xFF0284C7).withValues(alpha: 0.55),
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      onPressed: () => _ensureFamilyInitialized(forceRefresh: true),
+                      icon: const Icon(LucideIcons.refreshCw, size: 14),
                       label: Text(
-                        'parent.copy'.tr(),
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 12.5,
-                          letterSpacing: 0.3,
+                        'family.retry_btn'.tr(),
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: isDark
+                      ? [
+                          const Color(0xFF00E5FF).withValues(alpha: 0.16),
+                          const Color(0xFF0284C7).withValues(alpha: 0.10),
+                        ]
+                      : [
+                          const Color(0xFFE0F2FE),
+                          const Color(0xFFBAE6FD),
+                        ],
+                ),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.5) : const Color(0xFF38BDF8),
+                  width: 1.2,
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: hasValidCode
+                        ? FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              inviteCode,
+                              style: TextStyle(
+                                color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0369A1),
+                                fontSize: 22,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 2,
+                                fontFamily: 'monospace',
+                              ),
+                            ),
+                          )
+                        : Row(
+                            children: [
+                              SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.2,
+                                  color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0369A1),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Flexible(
+                                child: Text(
+                                  'common.loading'.tr(),
+                                  style: TextStyle(
+                                    color: isDark ? Colors.white70 : const Color(0xFF0369A1),
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                  ),
+                  const SizedBox(width: 8),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Opacity(
+                      opacity: hasValidCode ? 1.0 : 0.45,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: isDark
+                                ? const [Color(0xFF0E3D64), Color(0xFF082038)]
+                                : const [Color(0xFF0284C7), Color(0xFF0369A1)],
+                          ),
+                          border: Border.all(
+                            color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.65) : Colors.white.withValues(alpha: 0.4),
+                            width: 1.2,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.20),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.transparent,
+                            disabledBackgroundColor: Colors.transparent,
+                            shadowColor: Colors.transparent,
+                            foregroundColor: Colors.white,
+                            disabledForegroundColor: Colors.white70,
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            elevation: 0,
+                          ),
+                          onPressed: hasValidCode ? () => _copyToClipboard(inviteCode) : null,
+                          icon: Icon(LucideIcons.copy, size: 15, color: isDark ? const Color(0xFF00E5FF) : Colors.white),
+                          label: Text(
+                            'parent.copy'.tr(),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 12.5,
+                              letterSpacing: 0.3,
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
 
           // Optional QR Code Box
-          if (_showQrCode) ...[
+          if (hasValidCode && _showQrCode) ...[
             const SizedBox(height: 16),
             Center(
               child: Container(
@@ -861,7 +1053,7 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
                   ],
                 ),
                 child: QrImageView(
-                  data: code,
+                  data: inviteCode,
                   version: QrVersions.auto,
                   size: 150,
                   backgroundColor: Colors.white,
@@ -891,14 +1083,17 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'parent.family_join_title'.tr(),
-                style: TextStyle(
-                  color: isDark ? Colors.white : Colors.black87,
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.bold,
+              Expanded(
+                child: Text(
+                  'parent.family_join_title'.tr(),
+                  style: TextStyle(
+                    color: isDark ? Colors.white : Colors.black87,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               InkWell(
                 borderRadius: BorderRadius.circular(8),
                 onTap: () {
@@ -908,6 +1103,7 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                   child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
                         LucideIcons.scanLine,

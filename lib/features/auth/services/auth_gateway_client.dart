@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:http/http.dart' as http;
 import 'package:swimming_school_app/core/config/app_environment.dart';
 import 'package:swimming_school_app/features/auth/utils/auth_error_localizer.dart';
@@ -189,6 +190,9 @@ class AuthGatewayClient {
     String? swimmingLevel,
     bool? isAdultOnly,
     bool? onboardingCompleted,
+    List<Map<String, dynamic>>? children,
+    String? childName,
+    dynamic childAge,
   }) async {
     final res = await _post({
       'action': 'syncAuthenticatedSession',
@@ -205,10 +209,20 @@ class AuthGatewayClient {
         'swimmingLevel': swimmingLevel.trim(),
       'isAdultOnly': ?isAdultOnly,
       'onboardingCompleted': ?onboardingCompleted,
+      if (children != null && children.isNotEmpty) 'children': children,
+      if (childName != null && childName.trim().isNotEmpty)
+        'childName': childName.trim(),
+      'childAge': ?childAge,
     }, requireAuth: true);
 
-    await FirebaseAuth.instance.currentUser?.getIdToken(true);
-    return Map<String, dynamic>.from(res['user'] as Map? ?? const {});
+    if (Firebase.apps.isNotEmpty) {
+      await FirebaseAuth.instance.currentUser?.getIdToken(true);
+    }
+    final userMap = Map<String, dynamic>.from(res['user'] as Map? ?? const {});
+    if (res['childrenSaved'] == true) {
+      userMap['__childrenSaved'] = true;
+    }
+    return userMap;
   }
 
   /// Atomically allocates the next sequential `clientN` loginId via `/system_counters/client_login_seq`
@@ -391,5 +405,235 @@ class AuthGatewayClient {
       throw Exception(AuthErrorLocalizer.trKey('auth.err_server_unavailable'));
     }
     return targetUserId;
+  }
+
+  static Future<Map<String, dynamic>> _postRawAuthenticated(
+    Map<String, dynamic> payload,
+  ) async {
+    if (debugTransportOverride != null) {
+      try {
+        final res = await debugTransportOverride!(payload, requireAuth: true);
+        return {'statusCode': 200, ...res};
+      } catch (e) {
+        return {'statusCode': 500, 'ok': false, 'error': e.toString()};
+      }
+    }
+
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser == null) {
+      return {
+        'statusCode': 401,
+        'ok': false,
+        'errorCode': 'unauthenticated',
+        'error': AuthErrorLocalizer.trKey('auth.err_session_expired'),
+      };
+    }
+    String? idToken = await currentUser.getIdToken();
+    if (idToken == null || idToken.isEmpty) {
+      return {
+        'statusCode': 401,
+        'ok': false,
+        'errorCode': 'unauthenticated',
+        'error': AuthErrorLocalizer.trKey('auth.err_session_expired'),
+      };
+    }
+
+    Future<http.Response> sendWithToken(String token) {
+      return http
+          .post(
+            gatewayUri,
+            headers: {
+              'Content-Type': 'application/json; charset=utf-8',
+              'Authorization': 'Bearer $token',
+            },
+            body: jsonEncode(payload),
+          )
+          .timeout(const Duration(seconds: 15));
+    }
+
+    http.Response response = await sendWithToken(idToken);
+    if (response.statusCode == 401) {
+      try {
+        final refreshed = await currentUser.getIdToken(true);
+        if (refreshed != null && refreshed.isNotEmpty) {
+          response = await sendWithToken(refreshed);
+        }
+      } catch (_) {}
+    }
+
+    final raw = jsonDecode(utf8.decode(response.bodyBytes));
+    final decoded = raw is Map<String, dynamic>
+        ? raw
+        : Map<String, dynamic>.from(raw as Map);
+    return {'statusCode': response.statusCode, ...decoded};
+  }
+
+  static bool _isUnknownGatewayAction(Map<String, dynamic> rawResponse) {
+    final err = (rawResponse['error'] as String?) ?? '';
+    return err.contains('Unknown action');
+  }
+
+  /// Gets or creates the caller's solitary/paired `/families` record via `authGateway`.
+  /// Returns `null` if the deployed `authGateway` does not yet support `getOrCreateFamily`.
+  static Future<Map<String, dynamic>?> getOrCreateFamily({
+    required String userName,
+    String? userPhone,
+    required String organizationId,
+    required String branchId,
+  }) async {
+    final res = await _postRawAuthenticated({
+      'action': 'getOrCreateFamily',
+      'userName': userName.trim(),
+      if (userPhone != null && userPhone.trim().isNotEmpty)
+        'userPhone': userPhone.trim(),
+      'organizationId': organizationId.trim(),
+      'branchId': branchId.trim(),
+    });
+    if (_isUnknownGatewayAction(res)) {
+      return null;
+    }
+    if (res['ok'] == true && res['family'] is Map) {
+      return Map<String, dynamic>.from(res['family'] as Map);
+    }
+    final err = (res['error'] as String?)?.trim();
+    throw Exception(
+      (err != null && err.isNotEmpty)
+          ? AuthErrorLocalizer.localize(err)
+          : AuthErrorLocalizer.trKey('auth.err_server_unavailable'),
+    );
+  }
+
+  /// Atomically joins an existing family by `FAM-XXXXXX` invite code on the server.
+  static Future<({
+    bool unknownAction,
+    String? errorCode,
+    String? errorMessage,
+    Map<String, dynamic>? family,
+  })> joinFamilyByCode({
+    required String inviteCode,
+    required String userName,
+    String? userPhone,
+  }) async {
+    final res = await _postRawAuthenticated({
+      'action': 'joinFamilyByCode',
+      'inviteCode': inviteCode.trim(),
+      'userName': userName.trim(),
+      if (userPhone != null && userPhone.trim().isNotEmpty)
+        'userPhone': userPhone.trim(),
+    });
+    if (_isUnknownGatewayAction(res)) {
+      return (
+        unknownAction: true,
+        errorCode: null,
+        errorMessage: null,
+        family: null,
+      );
+    }
+    if (res['ok'] == true) {
+      return (
+        unknownAction: false,
+        errorCode: null,
+        errorMessage: null,
+        family: res['family'] is Map
+            ? Map<String, dynamic>.from(res['family'] as Map)
+            : null,
+      );
+    }
+    return (
+      unknownAction: false,
+      errorCode: (res['errorCode'] as String?)?.trim(),
+      errorMessage: (res['error'] as String?)?.trim(),
+      family: null,
+    );
+  }
+
+  /// Atomically unlinks a parent from the caller's family on the server.
+  /// Returns `false` if the deployed `authGateway` does not yet support `leaveFamily`.
+  static Future<bool> leaveFamily({String? targetParentId}) async {
+    final res = await _postRawAuthenticated({
+      'action': 'leaveFamily',
+      if (targetParentId != null && targetParentId.trim().isNotEmpty)
+        'targetParentId': targetParentId.trim(),
+    });
+    if (_isUnknownGatewayAction(res)) {
+      return false;
+    }
+    if (res['ok'] == true) {
+      return true;
+    }
+    final err = (res['error'] as String?)?.trim();
+    throw Exception(
+      (err != null && err.isNotEmpty)
+          ? AuthErrorLocalizer.localize(err)
+          : AuthErrorLocalizer.trKey('auth.err_server_unavailable'),
+    );
+  }
+
+  /// Creates or updates a `/children` document via `authGateway` (Admin SDK) with canonical
+  /// parent/family ownership resolution. Returns `null` if the deployed `authGateway` does
+  /// not yet support `saveChild` so callers can seamlessly fall back to direct Firestore.
+  static Future<Map<String, dynamic>?> saveChild({
+    String? childId,
+    bool isUpdate = false,
+    required String name,
+    int? age,
+    DateTime? birthDate,
+    String? colorHex,
+    String? notes,
+    String? goal,
+    String? branchId,
+    String? organizationId,
+  }) async {
+    final res = await _postRawAuthenticated({
+      'action': 'saveChild',
+      if (childId != null && childId.trim().isNotEmpty)
+        'childId': childId.trim(),
+      'isUpdate': isUpdate,
+      'name': name.trim(),
+      'age': ?age,
+      if (birthDate != null) 'birthDate': birthDate.toIso8601String(),
+      if (colorHex != null && colorHex.trim().isNotEmpty)
+        'colorHex': colorHex.trim(),
+      if (notes != null) 'notes': notes.trim(),
+      if (goal != null && goal.trim().isNotEmpty) 'goal': goal.trim(),
+      if (branchId != null && branchId.trim().isNotEmpty)
+        'branchId': branchId.trim(),
+      if (organizationId != null && organizationId.trim().isNotEmpty)
+        'organizationId': organizationId.trim(),
+    });
+    if (_isUnknownGatewayAction(res)) {
+      return null;
+    }
+    if (res['ok'] == true && res['child'] is Map) {
+      return Map<String, dynamic>.from(res['child'] as Map);
+    }
+    final err = (res['error'] as String?)?.trim();
+    throw Exception(
+      (err != null && err.isNotEmpty)
+          ? AuthErrorLocalizer.localize(err)
+          : AuthErrorLocalizer.trKey('auth.err_server_unavailable'),
+    );
+  }
+
+  /// Atomically deletes a `/children` document via `authGateway`, safely unenrolling from
+  /// future unattended classes and refunding passes back onto `/subscriptions`.
+  /// Returns `false` if the deployed `authGateway` does not yet support `deleteChild`.
+  static Future<bool> deleteChild({required String childId}) async {
+    final res = await _postRawAuthenticated({
+      'action': 'deleteChild',
+      'childId': childId.trim(),
+    });
+    if (_isUnknownGatewayAction(res)) {
+      return false;
+    }
+    if (res['ok'] == true) {
+      return true;
+    }
+    final err = (res['error'] as String?)?.trim();
+    throw Exception(
+      (err != null && err.isNotEmpty)
+          ? AuthErrorLocalizer.localize(err)
+          : AuthErrorLocalizer.trKey('auth.err_server_unavailable'),
+    );
   }
 }

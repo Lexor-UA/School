@@ -1,7 +1,11 @@
+import 'dart:async';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:swimming_school_app/features/auth/models/app_user.dart';
 import 'package:swimming_school_app/features/parent/models/child.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
 import 'package:swimming_school_app/features/auth/services/auth_gateway_client.dart';
@@ -12,31 +16,149 @@ part 'children_controller.g.dart';
 
 @riverpod
 class ChildrenController extends _$ChildrenController {
+  @visibleForTesting
+  static FirebaseFirestore? debugFirestoreOverride;
+
+  bool get _hasFirestoreBackend =>
+      debugFirestoreOverride != null || Firebase.apps.isNotEmpty;
+
+  FirebaseFirestore get _db =>
+      debugFirestoreOverride ?? FirebaseFirestore.instance;
+
+  bool get _canUseAuthGateway {
+    if (AuthGatewayClient.debugTransportOverride != null) return true;
+    if (Firebase.apps.isEmpty) return false;
+    final current = FirebaseAuth.instance.currentUser;
+    return current != null && !current.isAnonymous;
+  }
+
+  Future<void> _refreshTokenAndSyncUserBestEffort(
+    AppUser user,
+    String canonicalParentId,
+  ) async {
+    if (Firebase.apps.isNotEmpty) {
+      try {
+        final fbUser = FirebaseAuth.instance.currentUser;
+        if (fbUser != null && !fbUser.isAnonymous) {
+          await fbUser.getIdToken(true).timeout(const Duration(seconds: 4));
+          if (fbUser.uid == canonicalParentId && user.role == UserRole.parent) {
+            final branch = user.branchId.isNotEmpty ? user.branchId : 'kyiv';
+            final branchList = user.branchIds.isNotEmpty
+                ? user.branchIds
+                : [branch];
+            await _db
+                .collection('users')
+                .doc(canonicalParentId)
+                .set({
+                  'id': canonicalParentId,
+                  'name': user.name,
+                  'branchId': branch,
+                  'branchIds': branchList,
+                  if (user.phone != null && user.phone!.isNotEmpty)
+                    'phone': user.phone,
+                  'updatedAt': FieldValue.serverTimestamp(),
+                }, SetOptions(merge: true))
+                .catchError((_) {});
+          }
+        }
+      } catch (_) {}
+    }
+  }
+
+  Future<T> _runWithPermissionRetry<T>(
+    AppUser user,
+    String canonicalParentId,
+    Future<T> Function() operation,
+  ) async {
+    try {
+      return await operation();
+    } on FirebaseException catch (err) {
+      if (err.code == 'permission-denied' || err.code == 'unauthenticated') {
+        await _refreshTokenAndSyncUserBestEffort(user, canonicalParentId);
+        return await operation();
+      }
+      rethrow;
+    }
+  }
+
   @override
   Stream<List<Child>> build() {
     final user = ref.watch(authControllerProvider);
-    if (user == null) return Stream.value([]);
+    if (user == null || !_hasFirestoreBackend) return Stream.value([]);
 
+    final familyController = ref.read(familyControllerProvider);
     final familyAsync = ref.watch(familyStreamProvider);
-    final family = familyAsync.value;
+    final family = familyAsync.value ?? familyController.cachedFamily;
+    final candidateSelfIds = familyController.resolveCandidateParentIds(user);
     final parentIds = <String>{
-      user.id,
+      ...candidateSelfIds,
       if (family != null) ...family.parentIds,
-    }.toList();
+    }.where((id) => id.trim().isNotEmpty).toList();
 
-    final query = parentIds.length == 1
-        ? FirebaseFirestore.instance
-            .collection('children')
-            .where('parentId', isEqualTo: parentIds.first)
-        : FirebaseFirestore.instance
-            .collection('children')
-            .where('parentId', whereIn: parentIds);
+    if (parentIds.isEmpty) return Stream.value([]);
 
-    return query.snapshots().map((snapshot) {
+    List<Child> mapSnap(QuerySnapshot<Map<String, dynamic>> snapshot) {
       return snapshot.docs
           .map((doc) => Child.fromJson({'id': doc.id, ...doc.data()}))
           .toList();
-    });
+    }
+
+    final db = _db;
+    final primaryQuery = parentIds.length == 1
+        ? db.collection('children').where('parentId', isEqualTo: parentIds.first)
+        : db.collection('children').where('parentId', whereIn: parentIds);
+
+    if (parentIds.length == 1) {
+      return primaryQuery.snapshots().map(mapSnap);
+    }
+
+    final selfId = candidateSelfIds.isNotEmpty ? candidateSelfIds.first : user.id;
+    late final StreamController<List<Child>> controller;
+    StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? sub;
+    bool fellBackToSelf = false;
+
+    void attachSelfFallback() {
+      sub?.cancel();
+      sub = db
+          .collection('children')
+          .where('parentId', isEqualTo: selfId)
+          .snapshots()
+          .listen(
+            (snap) {
+              if (!controller.isClosed) controller.add(mapSnap(snap));
+            },
+            onError: (Object err, StackTrace st) {
+              if (!controller.isClosed) controller.addError(err, st);
+            },
+          );
+    }
+
+    controller = StreamController<List<Child>>(
+      onListen: () {
+        sub = primaryQuery.snapshots().listen(
+          (snap) {
+            if (!controller.isClosed) controller.add(mapSnap(snap));
+          },
+          onError: (Object err, StackTrace st) {
+            final isPerm =
+                err is FirebaseException &&
+                (err.code == 'permission-denied' ||
+                    err.code == 'unauthenticated');
+            if (isPerm && !fellBackToSelf && !controller.isClosed) {
+              fellBackToSelf = true;
+              attachSelfFallback();
+              return;
+            }
+            if (!controller.isClosed) controller.addError(err, st);
+          },
+        );
+      },
+      onCancel: () async {
+        await sub?.cancel();
+      },
+    );
+
+    return controller.stream;
   }
 
   Future<void> addChild(
@@ -52,7 +174,8 @@ class ChildrenController extends _$ChildrenController {
     if (birthDate != null) {
       final now = DateTime.now();
       int years = now.year - birthDate.year;
-      if (now.month < birthDate.month || (now.month == birthDate.month && now.day < birthDate.day)) {
+      if (now.month < birthDate.month ||
+          (now.month == birthDate.month && now.day < birthDate.day)) {
         years--;
       }
       calculatedAge = years >= 0 ? years : 0;
@@ -62,15 +185,36 @@ class ChildrenController extends _$ChildrenController {
       throw ArgumentError('parent.child_age_over_15_err'.tr());
     }
 
-    final family = await ref.read(familyControllerProvider).getCurrentFamily();
-    final parentIds = (family != null && family.parentIds.isNotEmpty)
-        ? family.parentIds
-        : [user.id];
+    final familyController = ref.read(familyControllerProvider);
+    final canonicalParentId = familyController.resolveCanonicalParentId(user);
+    final effectiveParentId = canonicalParentId.isNotEmpty
+        ? canonicalParentId
+        : user.id;
 
-    final docRef = FirebaseFirestore.instance.collection('children').doc();
+    if (_canUseAuthGateway) {
+      final saved = await AuthGatewayClient.saveChild(
+        isUpdate: false,
+        name: name,
+        age: calculatedAge,
+        birthDate: birthDate,
+        colorHex: colorHex ?? '0xFF40C4FF',
+        branchId: user.branchId,
+        organizationId: user.organizationId,
+      );
+      if (saved != null) {
+        return;
+      }
+    }
+
+    final family = await familyController.getCurrentFamily();
+    final parentIds = (family != null && family.parentIds.isNotEmpty)
+        ? <String>{...family.parentIds, effectiveParentId}.take(2).toList()
+        : [effectiveParentId];
+
+    final docRef = _db.collection('children').doc();
     final newChild = Child(
       id: docRef.id,
-      parentId: user.id,
+      parentId: effectiveParentId,
       name: name,
       age: calculatedAge,
       birthDate: birthDate,
@@ -85,15 +229,33 @@ class ChildrenController extends _$ChildrenController {
       childData['familyId'] = family.id;
     }
 
-    await docRef.set(childData);
+    await _runWithPermissionRetry(
+      user,
+      effectiveParentId,
+      () => docRef.set(childData),
+    );
   }
 
   Future<void> deleteChild(String childId) async {
     final user = ref.read(authControllerProvider);
     if (user == null) return;
 
-    final db = FirebaseFirestore.instance;
-    final batch = db.batch();
+    if (_canUseAuthGateway) {
+      final handledOnServer = await AuthGatewayClient.deleteChild(
+        childId: childId,
+      );
+      if (handledOnServer) {
+        return;
+      }
+    }
+
+    final familyController = ref.read(familyControllerProvider);
+    final canonicalParentId = familyController.resolveCanonicalParentId(user);
+    final effectiveParentId = canonicalParentId.isNotEmpty
+        ? canonicalParentId
+        : user.id;
+
+    final db = _db;
 
     try {
       // 1. Clean up child ONLY from future un-attended classes (preserving past/attended history for coach payroll)
@@ -129,7 +291,8 @@ class ChildrenController extends _$ChildrenController {
             enrolledChildIds: List<String>.from(data['enrolledChildIds'] ?? []),
             attendedChildIds: List<String>.from(data['attendedChildIds'] ?? []),
             bookedSubscriptions: bookedSubs,
-            isCustomBooking: data['isCustomBooking'] == true ||
+            isCustomBooking:
+                data['isCustomBooking'] == true ||
                 data['createdByRole'] == 'parent',
           ),
         );
@@ -142,21 +305,26 @@ class ChildrenController extends _$ChildrenController {
         now: now,
       );
 
-      for (final mutation in cleanupPlan.classMutations) {
-        final ref = classRefsById[mutation.classId];
-        if (ref == null) continue;
-        if (mutation.deleteClass) {
-          batch.delete(ref);
-        } else {
-          batch.update(ref, {
-            'enrolledChildIds': mutation.updatedEnrolledChildIds,
-            'attendedChildIds': mutation.updatedAttendedChildIds,
-            'bookedSubscriptions': mutation.updatedBookedSubscriptions,
-          });
+      await _runWithPermissionRetry(user, effectiveParentId, () async {
+        final batch = db.batch();
+        for (final mutation in cleanupPlan.classMutations) {
+          final classRef = classRefsById[mutation.classId];
+          if (classRef == null) continue;
+          if (mutation.deleteClass) {
+            batch.delete(classRef);
+          } else {
+            // Only update fields allowed for non-staff clients by Zero-Trust `/classes` rules
+            batch.update(classRef, {
+              'enrolledChildIds': mutation.updatedEnrolledChildIds,
+              'bookedSubscriptions': mutation.updatedBookedSubscriptions,
+            });
+          }
         }
-      }
+        batch.delete(db.collection('children').doc(childId));
+        await batch.commit();
+      });
 
-      // Apply accumulated lesson refunds once per subscription
+      // Best-effort client-side refund fallback when `authGateway.deleteChild` is not deployed yet
       for (final entry in cleanupPlan.refundsBySubId.entries) {
         try {
           final subRef = db.collection('subscriptions').doc(entry.key);
@@ -178,7 +346,7 @@ class ChildrenController extends _$ChildrenController {
             }
             final notExpired = subExpiry == null || subExpiry.isAfter(now);
 
-            batch.update(subRef, {
+            await subRef.update({
               'remainingClasses': newRemaining,
               if (notExpired && newRemaining > 0) 'isActive': true,
             });
@@ -187,11 +355,6 @@ class ChildrenController extends _$ChildrenController {
           debugPrint('Notice: refunding subscription on child delete: $subErr');
         }
       }
-
-      // 2. Delete child document
-      batch.delete(db.collection('children').doc(childId));
-      
-      await batch.commit();
     } catch (e) {
       debugPrint('Error deleting child $childId: $e');
       rethrow;
@@ -212,7 +375,8 @@ class ChildrenController extends _$ChildrenController {
     if (birthDate != null) {
       final now = DateTime.now();
       int years = now.year - birthDate.year;
-      if (now.month < birthDate.month || (now.month == birthDate.month && now.day < birthDate.day)) {
+      if (now.month < birthDate.month ||
+          (now.month == birthDate.month && now.day < birthDate.day)) {
         years--;
       }
       calculatedAge = years >= 0 ? years : 0;
@@ -221,6 +385,28 @@ class ChildrenController extends _$ChildrenController {
     if (calculatedAge != null && calculatedAge > 15) {
       throw ArgumentError('parent.child_age_over_15_err'.tr());
     }
+
+    if (_canUseAuthGateway) {
+      final saved = await AuthGatewayClient.saveChild(
+        childId: childId,
+        isUpdate: true,
+        name: name,
+        age: calculatedAge,
+        birthDate: birthDate,
+        colorHex: colorHex,
+        branchId: user.branchId,
+        organizationId: user.organizationId,
+      );
+      if (saved != null) {
+        return;
+      }
+    }
+
+    final familyController = ref.read(familyControllerProvider);
+    final canonicalParentId = familyController.resolveCanonicalParentId(user);
+    final effectiveParentId = canonicalParentId.isNotEmpty
+        ? canonicalParentId
+        : user.id;
 
     final updates = <String, dynamic>{
       'name': name,
@@ -231,7 +417,11 @@ class ChildrenController extends _$ChildrenController {
       updates['colorHex'] = colorHex;
     }
 
-    await FirebaseFirestore.instance.collection('children').doc(childId).update(updates);
+    await _runWithPermissionRetry(
+      user,
+      effectiveParentId,
+      () => _db.collection('children').doc(childId).update(updates),
+    );
   }
 
   String _normalizePhone(String phone, {String? branchId}) {
@@ -265,7 +455,7 @@ class ChildrenController extends _$ChildrenController {
     String? password,
     bool transferRemainingSubscriptions = true,
   }) async {
-    final db = FirebaseFirestore.instance;
+    final db = _db;
     // 1. Отримання даних дитини
     final childDoc = await db.collection('children').doc(childId).get();
     if (!childDoc.exists || childDoc.data() == null) {

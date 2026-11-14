@@ -63,15 +63,32 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   bool _isUploadingAttachment = false;
+  bool _isSendingText = false;
 
-  void _sendMessage() {
+  String _resolveEffectiveDialogId(AppUser? user, {bool watch = false}) {
+    final explicitId = widget.dialogId?.trim() ?? '';
+    if (explicitId.isNotEmpty) return explicitId;
+    if (user == null) return '';
+    if (user.role == UserRole.parent &&
+        widget.type != 'coach_client' &&
+        !widget.isMonitoring) {
+      return watch
+          ? ref.watch(resolvedClientSupportDialogIdProvider(user.id))
+          : ref.read(resolvedClientSupportDialogIdProvider(user.id));
+    }
+    return user.id;
+  }
+
+  Future<void> _sendMessage() async {
     final text = _messageController.text.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty || _isSendingText) return;
 
     final user = ref.read(authControllerProvider);
     if (user == null) return;
 
-    final effectiveDialogId = widget.dialogId ?? user.id;
+    final effectiveDialogId = _resolveEffectiveDialogId(user);
+    if (effectiveDialogId.isEmpty) return;
+
     final isCoachClient = widget.type == 'coach_client';
 
     final effectiveCoachId = widget.coachId ?? (user.role == UserRole.coach ? user.id : null);
@@ -79,28 +96,9 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
     final effectiveClientId = widget.clientId ?? (user.role != UserRole.coach ? user.id : (widget.recipientId ?? ''));
     final effectiveClientName = widget.clientName ?? (user.role != UserRole.coach ? user.name : (widget.recipientName ?? 'auth.client_fallback'.tr()));
 
-    final repo = ref.read(chatRepositoryProvider);
-    repo.sendMessage(
-      dialogId: effectiveDialogId,
-      senderId: user.id,
-      senderName: user.name,
-      senderRole: user.role == UserRole.coach ? 'coach' : 'parent',
-      clientId: effectiveClientId,
-      clientName: effectiveClientName,
-      clientAvatar: widget.clientAvatar ?? (user.role != UserRole.coach ? user.avatarUrl : ''),
-      coachId: effectiveCoachId,
-      coachName: effectiveCoachName,
-      coachAvatar: widget.coachAvatar ?? (user.role == UserRole.coach ? user.avatarUrl : ''),
-      childName: widget.childName,
-      type: isCoachClient ? 'coach_client' : 'support',
-      clientRole: user.role == UserRole.coach ? 'coach' : 'parent',
-      text: text,
-      branchId: user.branchId,
-      organizationId: user.organizationId,
-    );
-
+    _isSendingText = true;
     _messageController.clear();
-    
+
     Future.delayed(const Duration(milliseconds: 100), () {
       if (_scrollController.hasClients) {
         _scrollController.animateTo(
@@ -110,6 +108,47 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
         );
       }
     });
+
+    try {
+      final repo = ref.read(chatRepositoryProvider);
+      await repo.sendMessage(
+        dialogId: effectiveDialogId,
+        senderId: user.id,
+        senderName: user.name,
+        senderRole: user.role == UserRole.coach ? 'coach' : 'parent',
+        clientId: effectiveClientId,
+        clientName: effectiveClientName,
+        clientAvatar: widget.clientAvatar ?? (user.role != UserRole.coach ? user.avatarUrl : ''),
+        coachId: effectiveCoachId,
+        coachName: effectiveCoachName,
+        coachAvatar: widget.coachAvatar ?? (user.role == UserRole.coach ? user.avatarUrl : ''),
+        childName: widget.childName,
+        type: isCoachClient ? 'coach_client' : 'support',
+        clientRole: user.role == UserRole.coach ? 'coach' : 'parent',
+        text: text,
+        branchId: user.branchId,
+        organizationId: user.organizationId,
+      );
+    } catch (e) {
+      debugPrint('Error sending chat message: $e');
+      if (mounted) {
+        if (_messageController.text.trim().isEmpty) {
+          _messageController.text = text;
+          _messageController.selection = TextSelection.fromPosition(
+            TextPosition(offset: _messageController.text.length),
+          );
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('chat.send_error'.tr()),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } finally {
+      _isSendingText = false;
+    }
   }
 
   Future<void> _pickImage(ImageSource source, AppThemeConfig theme, {bool isMedicalDoc = false}) async {
@@ -398,7 +437,7 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
         imageUrl = await ChatImageHelper.toSafeDataUri(bytes);
       }
 
-      final effectiveDialogId = widget.dialogId ?? user.id;
+      final effectiveDialogId = _resolveEffectiveDialogId(user);
       final isCoachClient = widget.type == 'coach_client';
 
       final effectiveCoachId = widget.coachId ?? (user.role == UserRole.coach ? user.id : null);
@@ -513,9 +552,10 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       final user = ref.read(authControllerProvider);
       if (user != null && !widget.isMonitoring) {
-        final effectiveDialogId = widget.dialogId ?? user.id;
+        final effectiveDialogId = _resolveEffectiveDialogId(user);
         final isCoach = user.role == UserRole.coach;
         final isClient = user.role != UserRole.coach;
         ref.read(chatRepositoryProvider).markMessagesAsRead(
@@ -528,10 +568,17 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
   }
 
   @override
+  void dispose() {
+    _messageController.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final user = ref.watch(authControllerProvider);
     final theme = ref.watch(appThemeControllerProvider);
-    final effectiveDialogId = widget.dialogId ?? user?.id ?? '';
+    final effectiveDialogId = _resolveEffectiveDialogId(user, watch: true);
     final messagesAsync = ref.watch(chatMessagesStreamProvider(effectiveDialogId));
 
     return Scaffold(
@@ -594,7 +641,60 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
                       );
                     },
                     loading: () => const Center(child: CircularProgressIndicator(color: Colors.cyanAccent)),
-                    error: (err, stack) => Center(child: Text('chat.load_error'.tr(args: [err.toString()]), style: TextStyle(color: theme.textPrimary))),
+                    error: (err, stack) => Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 28.0),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              LucideIcons.circleAlert,
+                              color: theme.isDark ? const Color(0xFF00E5FF) : theme.accentPrimary,
+                              size: 36,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              'chat.load_error'.tr(args: [err.toString()]),
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: theme.textPrimary,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            OutlinedButton.icon(
+                              onPressed: () {
+                                ref.invalidate(chatMessagesStreamProvider(effectiveDialogId));
+                              },
+                              icon: Icon(
+                                LucideIcons.refreshCw,
+                                size: 16,
+                                color: theme.isDark ? const Color(0xFF00E5FF) : theme.accentPrimary,
+                              ),
+                              label: Text(
+                                'chat.retry_btn'.tr(),
+                                style: TextStyle(
+                                  color: theme.textPrimary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                side: BorderSide(
+                                  color: theme.isDark
+                                      ? const Color(0xFF00E5FF).withValues(alpha: 0.45)
+                                      : const Color(0xFF0284C7),
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
                 if (_isUploadingAttachment) _buildUploadingBanner(theme),

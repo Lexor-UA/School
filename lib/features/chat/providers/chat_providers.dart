@@ -23,23 +23,55 @@ final adminChatDialogsStreamProvider = StreamProvider<List<ChatDialog>>((ref) {
 });
 
 final clientChatDialogStreamProvider = StreamProvider.family<ChatDialog?, String>((ref, clientId) {
+  final authUserId = ref.watch(authControllerProvider.select((u) => u?.id));
+  final cleanId = clientId.trim();
+  if (authUserId == null || cleanId.isEmpty) {
+    return Stream.value(null);
+  }
   final repo = ref.watch(chatRepositoryProvider);
-  return repo.streamClientDialog(clientId);
+  return repo.streamClientDialog(cleanId);
 });
 
 final clientAllDialogsStreamProvider = StreamProvider.family<List<ChatDialog>, String>((ref, clientId) {
+  final authUserId = ref.watch(authControllerProvider.select((u) => u?.id));
+  final cleanId = clientId.trim();
+  if (authUserId == null || cleanId.isEmpty) {
+    return Stream.value(const <ChatDialog>[]);
+  }
   final repo = ref.watch(chatRepositoryProvider);
-  return repo.streamClientDialogs(clientId);
+  return repo.streamClientDialogs(cleanId);
 });
 
 final coachAllDialogsStreamProvider = StreamProvider.family<List<ChatDialog>, String>((ref, coachId) {
+  final authUserId = ref.watch(authControllerProvider.select((u) => u?.id));
+  final cleanId = coachId.trim();
+  if (authUserId == null || cleanId.isEmpty) {
+    return Stream.value(const <ChatDialog>[]);
+  }
   final repo = ref.watch(chatRepositoryProvider);
-  return repo.streamCoachDialogs(coachId);
+  return repo.streamCoachDialogs(cleanId);
 });
 
 final chatMessagesStreamProvider = StreamProvider.family<List<ChatMessage>, String>((ref, dialogId) {
+  final cleanId = dialogId.trim();
+  if (cleanId.isEmpty) {
+    return Stream.value(const <ChatMessage>[]);
+  }
+  final authUserId = ref.watch(authControllerProvider.select((u) => u?.id));
+  if (authUserId == null && !cleanId.startsWith('recovery_')) {
+    return Stream.value(const <ChatMessage>[]);
+  }
   final repo = ref.watch(chatRepositoryProvider);
-  return repo.streamMessages(dialogId);
+  return repo.streamMessages(cleanId);
+});
+
+/// Resolves the active support dialog ID for a client (`user.id` by default,
+/// or an already-populated legacy `support_admin_{user.id}` dialog if present).
+final resolvedClientSupportDialogIdProvider = Provider.family<String, String>((ref, userId) {
+  final cleanUserId = userId.trim();
+  if (cleanUserId.isEmpty) return '';
+  final dialogs = ref.watch(clientAllDialogsStreamProvider(cleanUserId)).value ?? const <ChatDialog>[];
+  return ChatRepository.resolveSupportDialogId(cleanUserId, existingDialogs: dialogs);
 });
 
 // A provider that maps userId and name to user role ('coach', 'parent', 'admin'),

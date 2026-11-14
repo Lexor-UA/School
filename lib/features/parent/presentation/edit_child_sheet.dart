@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
+import 'package:swimming_school_app/features/auth/utils/auth_error_localizer.dart';
 import 'package:swimming_school_app/features/parent/controllers/children_controller.dart';
 import 'package:swimming_school_app/features/parent/models/child.dart';
 import 'package:swimming_school_app/features/parent/presentation/graduate_child_sheet.dart';
@@ -266,7 +267,14 @@ class _AddChildSheetState extends ConsumerState<AddChildSheet> {
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
-        AppSnackBar.showError(context, 'common.save_error'.tr(args: [e.toString()]));
+        final localizedErr = AuthErrorLocalizer.localize(
+          e,
+          languageCode: context.locale.languageCode,
+        );
+        AppSnackBar.showError(
+          context,
+          'common.save_error'.tr(args: [localizedErr]),
+        );
       }
     }
   }
@@ -785,22 +793,30 @@ class _AddChildSheetState extends ConsumerState<AddChildSheet> {
                           height: 24,
                           child: CircularProgressIndicator(color: Color(0xFF10B981), strokeWidth: 2.2),
                         )
-                      : Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(LucideIcons.check, size: 19, color: Color(0xFF10B981)),
-                            const SizedBox(width: 8),
-                            Text(
-                              _childCount > 1 ? 'parent.save_children_count'.tr(args: ['$_childCount']) : 'parent.save_child_profile'.tr(),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.5,
-                                height: 1.25,
+                      : Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(LucideIcons.check, size: 19, color: Color(0xFF10B981)),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    _childCount > 1 ? 'parent.save_children_count'.tr(args: ['$_childCount']) : 'parent.save_child_profile'.tr(),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 0.5,
+                                      height: 1.25,
+                                    ),
+                                  ),
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                 ),
               ),
@@ -938,7 +954,14 @@ class _EditChildSheetState extends ConsumerState<EditChildSheet> {
     } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
-        AppSnackBar.showError(context, 'common.save_error'.tr(args: [e.toString()]));
+        final localizedErr = AuthErrorLocalizer.localize(
+          e,
+          languageCode: context.locale.languageCode,
+        );
+        AppSnackBar.showError(
+          context,
+          'common.save_error'.tr(args: [localizedErr]),
+        );
       }
     }
   }
@@ -1011,7 +1034,14 @@ class _EditChildSheetState extends ConsumerState<EditChildSheet> {
       } catch (e) {
         if (mounted) {
           setState(() => _isLoading = false);
-          AppSnackBar.showError(context, 'common.error_msg'.tr(args: [e.toString()]));
+          final localizedErr = AuthErrorLocalizer.localize(
+            e,
+            languageCode: context.locale.languageCode,
+          );
+          AppSnackBar.showError(
+            context,
+            'common.error_msg'.tr(args: [localizedErr]),
+          );
         }
       }
     }
@@ -1603,20 +1633,28 @@ class _EditChildSheetState extends ConsumerState<EditChildSheet> {
                                 height: 22,
                                 child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
                               )
-                            : Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Icon(LucideIcons.check, size: 19, color: Colors.white),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    'parent.save_changes'.tr(),
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                      height: 1.25,
+                            : Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const Icon(LucideIcons.check, size: 19, color: Colors.white),
+                                    const SizedBox(width: 8),
+                                    Flexible(
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          'parent.save_changes'.tr(),
+                                          style: const TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.bold,
+                                            height: 1.25,
+                                          ),
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                       ),
                     ),

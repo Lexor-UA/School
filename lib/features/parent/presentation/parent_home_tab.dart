@@ -22,6 +22,7 @@ import 'package:swimming_school_app/features/parent/controllers/family_controlle
 import 'package:swimming_school_app/features/parent/models/family.dart';
 import 'package:swimming_school_app/features/parent/presentation/widgets/coach_selection_sheet.dart';
 import 'package:swimming_school_app/features/parent/presentation/parent_chat_screen.dart';
+import 'package:swimming_school_app/features/chat/providers/chat_providers.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:collection/collection.dart';
 import 'package:swimming_school_app/features/subscription/models/subscription_package.dart';
@@ -637,16 +638,19 @@ class _ParentHomeTabState extends ConsumerState<ParentHomeTab> {
                         child: GestureDetector(
                           onTap: () {
                             if (user != null) {
+                              final supportDialogId = ref.read(
+                                resolvedClientSupportDialogIdProvider(user.id),
+                              );
                               Navigator.push(
                                 context,
                                 MaterialPageRoute(
                                   builder: (_) => ParentChatScreen(
-                                    dialogId: 'support_admin_${user.id}',
-                                    recipientId: 'admin_support',
+                                    dialogId: supportDialogId,
+                                    recipientId: 'admin',
                                     recipientName: 'chat.cityswim_support'.tr(),
                                     clientId: user.id,
                                     clientName: user.name,
-                                    type: 'client_admin',
+                                    type: 'support',
                                     title: 'chat.cityswim_support'.tr(),
                                     subtitle: 'parent.school_admin'.tr(),
                                   ),

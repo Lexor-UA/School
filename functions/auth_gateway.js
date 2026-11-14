@@ -194,15 +194,360 @@ function sanitizeUserPayload(docId, rawData) {
   const copy = { ...(rawData || {}) };
   delete copy.password;
   delete copy.totpSecret;
-  copy.id =
-    typeof copy.id === "string" && copy.id.trim().length > 0
-      ? copy.id.trim()
-      : docId;
+  copy.id = String(docId || copy.id || "").trim();
   return copy;
+}
+
+function generateFamilyInviteCode() {
+  const num = 100000 + crypto.randomInt(900000);
+  return `FAM-${num}`;
+}
+
+function normalizeFamilyInviteCode(rawCode) {
+  let clean = String(rawCode || "")
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, "");
+  if (!clean) return "";
+  if (!clean.startsWith("FAM-")) {
+    if (clean.startsWith("FAM")) {
+      clean = `FAM-${clean.slice(3).replace(/-/g, "")}`;
+    } else {
+      clean = `FAM-${clean}`;
+    }
+  }
+  return clean;
+}
+
+function serializeFamilyPayload(docId, data) {
+  const raw = data || {};
+  let createdAtIso = new Date().toISOString();
+  if (raw.createdAt && typeof raw.createdAt.toDate === "function") {
+    createdAtIso = raw.createdAt.toDate().toISOString();
+  } else if (typeof raw.createdAt === "string" && raw.createdAt.trim()) {
+    createdAtIso = raw.createdAt.trim();
+  }
+  return {
+    id: docId,
+    primaryParentId: String(raw.primaryParentId || ""),
+    parentIds: Array.isArray(raw.parentIds)
+      ? raw.parentIds.map((x) => String(x))
+      : [],
+    parentNames:
+      raw.parentNames && typeof raw.parentNames === "object"
+        ? raw.parentNames
+        : {},
+    parentPhones:
+      raw.parentPhones && typeof raw.parentPhones === "object"
+        ? raw.parentPhones
+        : {},
+    inviteCode: String(raw.inviteCode || ""),
+    createdAt: createdAtIso,
+    organizationId: String(raw.organizationId || "cityswim"),
+    branchId: String(raw.branchId || "kyiv"),
+  };
 }
 
 function normalizePhoneDigits(raw) {
   return String(raw || "").replace(/\D/g, "");
+}
+
+function isSyntheticLegacyShadowUser(data) {
+  if (!data || typeof data !== "object") return false;
+  const aliasOf = String(data.aliasOf || "").trim();
+  if (aliasOf.length > 0) return true;
+  const email = String(data.email || "")
+    .trim()
+    .toLowerCase();
+  return email.endsWith("@cityswim.app");
+}
+
+function pickBestClientDoc(docs) {
+  if (!Array.isArray(docs) || docs.length === 0) return null;
+  const active = docs.filter((d) => {
+    const data = typeof d?.data === "function" ? d.data() : d?.data;
+    return (data || {}).mergedInto == null;
+  });
+  if (active.length === 0) return null;
+  const canonical = active.find((d) => {
+    const data = typeof d?.data === "function" ? d.data() : d?.data;
+    return !isSyntheticLegacyShadowUser(data);
+  });
+  return canonical || active[0];
+}
+
+function buildExactPhoneLookupVariants(rawLogin) {
+  const trimmed = String(rawLogin || "").trim();
+  const digits = normalizePhoneDigits(trimmed);
+  if (digits.length < 3) return [];
+  const set = new Set();
+  if (trimmed) set.add(trimmed);
+  set.add(digits);
+  set.add(`+${digits}`);
+  if (digits.startsWith("0") && digits.length >= 9) {
+    set.add(`+38${digits}`);
+    set.add(`+43${digits.slice(1)}`);
+  }
+  return Array.from(set).slice(0, 10);
+}
+
+function calculateChildAgeFromBirthDate(birthDateIso, nowDate = new Date()) {
+  if (!birthDateIso) return null;
+  const parsed = new Date(birthDateIso);
+  if (Number.isNaN(parsed.getTime())) return null;
+  let years = nowDate.getUTCFullYear() - parsed.getUTCFullYear();
+  const nowMonth = nowDate.getUTCMonth();
+  const birthMonth = parsed.getUTCMonth();
+  if (
+    nowMonth < birthMonth ||
+    (nowMonth === birthMonth && nowDate.getUTCDate() < parsed.getUTCDate())
+  ) {
+    years -= 1;
+  }
+  return years >= 0 ? years : 0;
+}
+
+function evaluateChildDeletionCleanup(childId, classes, nowDate = new Date()) {
+  const nowMs = nowDate.getTime();
+  const classMutations = [];
+  const preservedHistoricalClassIds = [];
+  const refundsBySubId = {};
+
+  for (const cls of classes || []) {
+    const enrolled = Array.isArray(cls.enrolledChildIds)
+      ? cls.enrolledChildIds.map((x) => String(x))
+      : [];
+    const attended = Array.isArray(cls.attendedChildIds)
+      ? cls.attendedChildIds.map((x) => String(x))
+      : [];
+    const isEnrolled = enrolled.includes(childId);
+    const isAttended = attended.includes(childId);
+    if (!isEnrolled && !isAttended) continue;
+
+    let startMs = null;
+    if (cls.startTime && typeof cls.startTime.toDate === "function") {
+      startMs = cls.startTime.toDate().getTime();
+    } else if (cls.startTime instanceof Date) {
+      startMs = cls.startTime.getTime();
+    } else if (typeof cls.startTime === "string" && cls.startTime.trim()) {
+      const parsed = Date.parse(cls.startTime);
+      if (!Number.isNaN(parsed)) startMs = parsed;
+    }
+    const isFutureClass = startMs == null || startMs > nowMs;
+
+    if (!isFutureClass || isAttended) {
+      preservedHistoricalClassIds.push(String(cls.classId || ""));
+      continue;
+    }
+
+    const updatedEnrolled = enrolled.filter((id) => id !== childId);
+    const updatedAttended = [...attended];
+    const updatedBooked = {};
+    if (cls.bookedSubscriptions && typeof cls.bookedSubscriptions === "object") {
+      for (const [k, v] of Object.entries(cls.bookedSubscriptions)) {
+        updatedBooked[String(k)] = String(v);
+      }
+    }
+    const bookedSubId = String(updatedBooked[childId] || "").trim();
+    delete updatedBooked[childId];
+
+    if (bookedSubId) {
+      const titleLower = String(cls.title || "").toLowerCase();
+      const isSplitClass =
+        titleLower.includes("спліт") || titleLower.includes("split");
+      if (isSplitClass) {
+        const partnerStillBooked = updatedEnrolled.some(
+          (otherId) => String(updatedBooked[otherId] || "").trim() === bookedSubId
+        );
+        if (!partnerStillBooked) {
+          refundsBySubId[bookedSubId] = (refundsBySubId[bookedSubId] || 0) + 1;
+        }
+      } else {
+        refundsBySubId[bookedSubId] = (refundsBySubId[bookedSubId] || 0) + 1;
+      }
+    }
+
+    const isCustomBooking =
+      cls.isCustomBooking === true || cls.createdByRole === "parent";
+
+    classMutations.push({
+      classId: String(cls.classId || ""),
+      deleteClass: updatedEnrolled.length === 0 && isCustomBooking,
+      updatedEnrolledChildIds: updatedEnrolled,
+      updatedAttendedChildIds: updatedAttended,
+      updatedBookedSubscriptions: updatedBooked,
+    });
+  }
+
+  return {
+    classMutations,
+    preservedHistoricalClassIds,
+    refundsBySubId,
+  };
+}
+
+function resolveOnboardingProfileFields({
+  mergedData,
+  body,
+  fallbackName,
+  fallbackAvatarUrl,
+  assignedBranchId,
+  organizationId,
+  hasAnySubs,
+  foundOldUserId,
+}) {
+  const safeMerged = mergedData && typeof mergedData === "object" ? mergedData : {};
+  const safeBody = body && typeof body === "object" ? body : {};
+  const isExplicitOnboardingSubmit = safeBody.onboardingCompleted === true;
+  const genericPlaceholders = [
+    "New User",
+    "Користувач",
+    "Невідомо",
+    "Клієнт",
+    "Client",
+    "User",
+    "Apple User",
+    "Користувач Apple",
+  ];
+
+  const existingName = String(safeMerged.name || "").trim();
+  const submittedName = String(safeBody.name || "").trim();
+  const effectiveName =
+    isExplicitOnboardingSubmit &&
+    submittedName &&
+    !genericPlaceholders.includes(submittedName)
+      ? submittedName
+      : existingName && !genericPlaceholders.includes(existingName)
+      ? existingName
+      : String(fallbackName || "Клієнт").trim();
+
+  const existingAvatar = String(safeMerged.avatarUrl || "").trim();
+  const effectiveAvatar =
+    existingAvatar && !existingAvatar.includes("ui-avatars.com")
+      ? existingAvatar
+      : String(fallbackAvatarUrl || "").trim();
+
+  const submittedPhone = String(safeBody.phone || "").trim();
+  const effectivePhone = submittedPhone || String(safeMerged.phone || "").trim();
+
+  const explicitBranchId = String(safeBody.branchId || "").trim();
+  const existingBranchId = String(safeMerged.branchId || "").trim();
+  const canOverrideDraftBranch =
+    isExplicitOnboardingSubmit &&
+    explicitBranchId.length > 0 &&
+    !hasAnySubs &&
+    !foundOldUserId &&
+    safeMerged.onboardingCompleted !== true;
+
+  const effectiveBranchId = canOverrideDraftBranch
+    ? explicitBranchId
+    : existingBranchId || assignedBranchId || "kyiv";
+
+  let effectiveBranchIds;
+  if (canOverrideDraftBranch) {
+    effectiveBranchIds = [effectiveBranchId];
+  } else if (Array.isArray(safeMerged.branchIds) && safeMerged.branchIds.length > 0) {
+    const cleanIds = safeMerged.branchIds
+      .map((x) => String(x || "").trim())
+      .filter((x) => x.length > 0);
+    if (!cleanIds.includes(effectiveBranchId)) {
+      cleanIds.push(effectiveBranchId);
+    }
+    effectiveBranchIds = cleanIds;
+  } else {
+    effectiveBranchIds = [effectiveBranchId];
+  }
+
+  const explicitOrgId = String(safeBody.organizationId || "").trim();
+  const existingOrgId = String(safeMerged.organizationId || "").trim();
+  const effectiveOrganizationId = canOverrideDraftBranch && explicitOrgId
+    ? explicitOrgId
+    : existingOrgId || organizationId || "cityswim";
+
+  const onboardingCompleted =
+    isExplicitOnboardingSubmit ||
+    Boolean(hasAnySubs) ||
+    safeMerged.onboardingCompleted === true ||
+    effectivePhone.length > 0;
+
+  return {
+    effectiveName,
+    effectiveAvatar,
+    effectivePhone,
+    effectiveBranchId,
+    effectiveBranchIds,
+    effectiveOrganizationId,
+    onboardingCompleted,
+  };
+}
+
+function normalizeOnboardingChildrenInput(body) {
+  const safeBody = body && typeof body === "object" ? body : {};
+  if (safeBody.isAdultOnly === true) {
+    return [];
+  }
+
+  const rawList = [];
+  if (Array.isArray(safeBody.children) && safeBody.children.length > 0) {
+    for (const entry of safeBody.children) {
+      if (entry && typeof entry === "object") {
+        rawList.push(entry);
+      }
+    }
+  } else if (
+    typeof safeBody.childName === "string" &&
+    safeBody.childName.trim().length > 0
+  ) {
+    rawList.push({
+      name: safeBody.childName.trim(),
+      age: safeBody.childAge,
+    });
+  }
+
+  const normalized = [];
+  const seenNames = new Set();
+  for (const raw of rawList) {
+    const cName = String(raw.name || "").trim();
+    if (!cName) continue;
+    const lowerName = cName.toLowerCase();
+    if (seenNames.has(lowerName)) continue;
+    seenNames.add(lowerName);
+
+    let parsedAge = null;
+    if (raw.age != null && String(raw.age).trim() !== "") {
+      const n = Number(raw.age);
+      if (Number.isFinite(n)) {
+        parsedAge = Math.max(0, Math.min(15, Math.floor(n)));
+      }
+    }
+
+    const cGoal = typeof raw.goal === "string" ? raw.goal.trim() : "";
+    let notes = typeof raw.notes === "string" ? raw.notes.trim() : "";
+    if (!notes) {
+      if (parsedAge != null && cGoal) {
+        notes = `Вік: ${parsedAge} • Ціль: ${cGoal}`;
+      } else if (cGoal) {
+        notes = `Ціль: ${cGoal}`;
+      } else if (parsedAge != null) {
+        notes = `Вік: ${parsedAge}`;
+      }
+    }
+
+    const colorHex =
+      typeof raw.colorHex === "string" && raw.colorHex.trim()
+        ? raw.colorHex.trim()
+        : "0xFF40C4FF";
+
+    normalized.push({
+      name: cName,
+      age: parsedAge,
+      goal: cGoal,
+      notes,
+      colorHex,
+    });
+  }
+
+  return normalized;
 }
 
 function canAutoMergeByUnverifiedPhone(candidateData, currentUserEmail) {
@@ -991,40 +1336,57 @@ const authGateway = onRequest(
         let matchedDoc = null;
 
         // 1. Exact loginId or email match
-        const byLogin = await usersCol.where("loginId", "==", login).limit(3).get();
-        matchedDoc =
-          byLogin.docs.find((d) => d.data()?.mergedInto == null) || null;
+        const byLogin = await usersCol.where("loginId", "==", login).limit(5).get();
+        matchedDoc = pickBestClientDoc(byLogin.docs);
 
-        if (!matchedDoc && login.includes("@")) {
-          const byEmail = await usersCol.where("email", "==", login).limit(3).get();
-          matchedDoc =
-            byEmail.docs.find((d) => d.data()?.mergedInto == null) || null;
+        if (!matchedDoc && login.includes("@") && !login.endsWith("@cityswim.app")) {
+          const byEmail = await usersCol.where("email", "==", login).limit(5).get();
+          matchedDoc = pickBestClientDoc(byEmail.docs);
         }
 
-        // 2. Exact phone or unique last-9 digits match
+        // 2. Exact phone match (supports short/custom test contacts like "0505") or unique last-9 digits match
         const digits = normalizePhoneDigits(rawLogin);
-        if (!matchedDoc && digits.length >= 9) {
-          const normalizedPlus = rawLogin.startsWith("+") ? rawLogin : `+${digits}`;
-          const byPhone = await usersCol
-            .where("phone", "==", normalizedPlus)
-            .limit(3)
-            .get();
-          matchedDoc =
-            byPhone.docs.find((d) => d.data()?.mergedInto == null) || null;
-
-          if (!matchedDoc) {
-            const last9 = digits.slice(-9);
-            const parentsSnap = await usersCol
-              .where("role", "==", "parent")
+        if (!matchedDoc && digits.length >= 3) {
+          const exactPhoneVariants = buildExactPhoneLookupVariants(rawLogin);
+          if (exactPhoneVariants.length > 0) {
+            const byExactPhone = await usersCol
+              .where("phone", "in", exactPhoneVariants)
+              .limit(5)
               .get();
-            const candidates = parentsSnap.docs.filter((d) => {
-              const data = d.data() || {};
-              if (data.mergedInto != null) return false;
-              const pDigits = normalizePhoneDigits(data.phone);
-              return pDigits.length >= 9 && pDigits.endsWith(last9);
-            });
-            if (candidates.length === 1) {
-              matchedDoc = candidates[0];
+            matchedDoc = pickBestClientDoc(byExactPhone.docs);
+          }
+        }
+
+        if (!matchedDoc && digits.length >= 9) {
+          const last9 = digits.slice(-9);
+          const parentsSnap = await usersCol
+            .where("role", "==", "parent")
+            .get();
+          const allCandidates = parentsSnap.docs.filter((d) => {
+            const data = d.data() || {};
+            if (data.mergedInto != null) return false;
+            const pDigits = normalizePhoneDigits(data.phone);
+            return pDigits.length >= 9 && pDigits.endsWith(last9);
+          });
+          const nonShadowCandidates = allCandidates.filter(
+            (d) => !isSyntheticLegacyShadowUser(d.data() || {})
+          );
+          if (nonShadowCandidates.length === 1) {
+            matchedDoc = nonShadowCandidates[0];
+          } else if (nonShadowCandidates.length === 0 && allCandidates.length === 1) {
+            matchedDoc = allCandidates[0];
+          }
+        }
+
+        // Resolve legacy v124 shadow user documents (`aliasOf`) to their canonical client document
+        let shadowFallbackDoc = null;
+        if (matchedDoc) {
+          const aliasTargetId = String(matchedDoc.data()?.aliasOf || "").trim();
+          if (aliasTargetId && aliasTargetId !== matchedDoc.id) {
+            const canonicalSnap = await usersCol.doc(aliasTargetId).get();
+            if (canonicalSnap.exists && canonicalSnap.data()?.mergedInto == null) {
+              shadowFallbackDoc = matchedDoc;
+              matchedDoc = canonicalSnap;
             }
           }
         }
@@ -1050,7 +1412,21 @@ const authGateway = onRequest(
           return;
         }
 
-        const secretState = await loadAndMigrateSecret(db, docId, userData, null);
+        let secretState = await loadAndMigrateSecret(db, docId, userData, null);
+        if (!secretState.passwordHash && shadowFallbackDoc) {
+          const shadowSecret = await loadAndMigrateSecret(
+            db,
+            shadowFallbackDoc.id,
+            shadowFallbackDoc.data() || {},
+            null
+          );
+          if (shadowSecret.passwordHash) {
+            secretState = {
+              ...shadowSecret,
+              secretRef: db.collection("user_secrets").doc(docId),
+            };
+          }
+        }
         if (
           !secretState.passwordHash ||
           !verifyPassword(password, secretState.passwordHash)
@@ -1061,7 +1437,7 @@ const authGateway = onRequest(
         }
 
         await clearAuthFailures(rateRef);
-        if (needsPasswordRehash(secretState.passwordHash)) {
+        if (needsPasswordRehash(secretState.passwordHash) || shadowFallbackDoc) {
           await secretState.secretRef.set(
             {
               userId: docId,
@@ -1185,28 +1561,24 @@ const authGateway = onRequest(
           .get();
         const hasAnySubs = !postSubsSnap.empty;
 
-        const existingName = String(mergedData.name || "").trim();
-        const effectiveName =
-          existingName &&
-          !["New User", "Користувач", "Невідомо"].includes(existingName)
-            ? existingName
-            : name;
-        const existingAvatar = String(mergedData.avatarUrl || "").trim();
-        const effectiveAvatar =
-          existingAvatar && !existingAvatar.includes("ui-avatars.com")
-            ? existingAvatar
-            : avatarUrl;
-        const effectivePhone = phone || String(mergedData.phone || "").trim();
-        const effectiveBranchId =
-          String(mergedData.branchId || "").trim() || assignedBranchId;
-        const effectiveBranchIds = Array.isArray(mergedData.branchIds)
-          ? mergedData.branchIds
-          : [effectiveBranchId];
-        const onboardingCompleted =
-          body.onboardingCompleted === true ||
-          hasAnySubs ||
-          mergedData.onboardingCompleted === true ||
-          effectivePhone.length > 0;
+        const {
+          effectiveName,
+          effectiveAvatar,
+          effectivePhone,
+          effectiveBranchId,
+          effectiveBranchIds,
+          effectiveOrganizationId,
+          onboardingCompleted,
+        } = resolveOnboardingProfileFields({
+          mergedData,
+          body,
+          fallbackName: name,
+          fallbackAvatarUrl: avatarUrl,
+          assignedBranchId,
+          organizationId,
+          hasAnySubs,
+          foundOldUserId,
+        });
 
         let effectiveLoginId = String(mergedData.loginId || "").trim();
         if (!effectiveLoginId && onboardingCompleted) {
@@ -1234,8 +1606,7 @@ const authGateway = onRequest(
             : {}),
           branchId: effectiveBranchId,
           branchIds: effectiveBranchIds,
-          organizationId:
-            String(mergedData.organizationId || "").trim() || organizationId,
+          organizationId: effectiveOrganizationId,
           onboardingCompleted,
           ...(foundOldUserId ? { mergedFrom: foundOldUserId } : {}),
           updatedAt: FieldValue.serverTimestamp(),
@@ -1252,6 +1623,72 @@ const authGateway = onRequest(
           { merge: true }
         );
 
+        const onboardingChildren = normalizeOnboardingChildrenInput(body);
+        if (onboardingChildren.length > 0) {
+          const existingChildrenSnap = await db
+            .collection("children")
+            .where("parentId", "==", uid)
+            .get();
+          const existingNames = new Set();
+          for (const cDoc of existingChildrenSnap.docs) {
+            const existingChildName = String(cDoc.data()?.name || "")
+              .trim()
+              .toLowerCase();
+            if (existingChildName) {
+              existingNames.add(existingChildName);
+            }
+          }
+
+          const resolvedFamilyId = String(safeUserData.familyId || "").trim();
+          let resolvedParentIds = [uid];
+          if (resolvedFamilyId) {
+            const famSnap = await db
+              .collection("families")
+              .doc(resolvedFamilyId)
+              .get();
+            if (famSnap.exists) {
+              const famParentIds = Array.isArray(famSnap.data()?.parentIds)
+                ? famSnap
+                    .data()
+                    .parentIds.map((x) => String(x || "").trim())
+                    .filter((x) => x.length > 0)
+                : [];
+              if (famParentIds.length > 0) {
+                resolvedParentIds = Array.from(new Set([uid, ...famParentIds]));
+              }
+            }
+          }
+
+          const childrenBatch = db.batch();
+          let hasBatchWrites = false;
+          for (const childItem of onboardingChildren) {
+            if (existingNames.has(childItem.name.toLowerCase())) {
+              continue;
+            }
+            const childRef = db.collection("children").doc();
+            const childPayload = {
+              id: childRef.id,
+              parentId: uid,
+              parentIds: resolvedParentIds,
+              ...(resolvedFamilyId ? { familyId: resolvedFamilyId } : {}),
+              name: childItem.name,
+              colorHex: childItem.colorHex,
+              notes: childItem.notes,
+              branchId: effectiveBranchId,
+              organizationId: effectiveOrganizationId,
+              ...(childItem.age != null ? { age: childItem.age } : {}),
+              ...(childItem.goal ? { goal: childItem.goal } : {}),
+              updatedAt: FieldValue.serverTimestamp(),
+            };
+            childrenBatch.set(childRef, childPayload);
+            existingNames.add(childItem.name.toLowerCase());
+            hasBatchWrites = true;
+          }
+          if (hasBatchWrites) {
+            await childrenBatch.commit();
+          }
+        }
+
         const claims = buildRoleClaims(uid, safeUserData, "parent");
         await adminAuth.setCustomUserClaims(uid, claims);
 
@@ -1259,6 +1696,7 @@ const authGateway = onRequest(
           ok: true,
           claims,
           mergedFrom: foundOldUserId,
+          childrenSaved: true,
           user: sanitizeUserPayload(uid, safeUserData),
         });
         return;
@@ -1655,6 +2093,383 @@ const authGateway = onRequest(
         return;
       }
 
+      if (action === "getOrCreateFamily") {
+        const caller = await verifyBearerCaller(req, db, adminAuth);
+        const canonicalId =
+          String(caller.decoded.appUserId || caller.uid || "").trim() ||
+          caller.uid;
+        const aliasId =
+          typeof caller.userData?.aliasOf === "string"
+            ? caller.userData.aliasOf.trim()
+            : "";
+        const lookupIds = Array.from(
+          new Set([canonicalId, caller.uid, aliasId].filter(Boolean))
+        );
+
+        const existingSnap = await db
+          .collection("families")
+          .where("parentIds", "array-contains-any", lookupIds.slice(0, 10))
+          .limit(3)
+          .get();
+
+        const fallbackName =
+          String(
+            caller.userData?.name || body.userName || caller.decoded.name || "Client"
+          ).trim() || "Client";
+        const fallbackPhone = String(
+          caller.userData?.phone || body.userPhone || ""
+        ).trim();
+        const orgId =
+          String(
+            caller.userData?.organizationId || body.organizationId || "cityswim"
+          ).trim() || "cityswim";
+        const branchId =
+          String(
+            caller.branchId || caller.userData?.branchId || body.branchId || "kyiv"
+          ).trim() || "kyiv";
+
+        if (!existingSnap.empty) {
+          // Prefer a paired family if multiple solitary drafts existed
+          const chosenDoc =
+            existingSnap.docs.find((d) => {
+              const p = d.data()?.parentIds;
+              return Array.isArray(p) && p.length > 1;
+            }) || existingSnap.docs[0];
+          const famData = { ...(chosenDoc.data() || {}) };
+          const parentIds = Array.isArray(famData.parentIds)
+            ? [...famData.parentIds.map((x) => String(x))]
+            : [];
+          let needsPatch = false;
+          if (!parentIds.includes(canonicalId)) {
+            parentIds.push(canonicalId);
+            needsPatch = true;
+          }
+          const parentNames = { ...(famData.parentNames || {}) };
+          const parentPhones = { ...(famData.parentPhones || {}) };
+          if (!parentNames[canonicalId] && fallbackName) {
+            parentNames[canonicalId] = fallbackName;
+            needsPatch = true;
+          }
+          if (!parentPhones[canonicalId] && fallbackPhone) {
+            parentPhones[canonicalId] = fallbackPhone;
+            needsPatch = true;
+          }
+          let inviteCode = String(famData.inviteCode || "").trim();
+          if (!inviteCode) {
+            inviteCode = generateFamilyInviteCode();
+            needsPatch = true;
+          }
+
+          for (const pId of parentIds) {
+            if (!parentNames[pId]) {
+              const pSnap = await db.collection("users").doc(pId).get();
+              if (pSnap.exists) {
+                const pData = pSnap.data() || {};
+                if (pData.name) {
+                  parentNames[pId] = String(pData.name).trim();
+                  needsPatch = true;
+                }
+                if (pData.phone && !parentPhones[pId]) {
+                  parentPhones[pId] = String(pData.phone).trim();
+                  needsPatch = true;
+                }
+              }
+            }
+          }
+
+          const updatedPayload = {
+            ...famData,
+            id: chosenDoc.id,
+            primaryParentId: String(famData.primaryParentId || canonicalId),
+            parentIds: parentIds.slice(0, 2),
+            parentNames,
+            parentPhones,
+            inviteCode,
+            organizationId: String(famData.organizationId || orgId),
+            branchId: String(famData.branchId || branchId),
+          };
+
+          if (needsPatch) {
+            await chosenDoc.ref.set(updatedPayload, { merge: true });
+          }
+          await db
+            .collection("users")
+            .doc(canonicalId)
+            .set({ familyId: chosenDoc.id }, { merge: true });
+
+          res.status(200).json({
+            ok: true,
+            family: serializeFamilyPayload(chosenDoc.id, updatedPayload),
+          });
+          return;
+        }
+
+        const deterministicId = `fam_${canonicalId}`;
+        const docRef = db.collection("families").doc(deterministicId);
+        const inviteCode = generateFamilyInviteCode();
+        const nowTs = FieldValue.serverTimestamp();
+        const parentNames = { [canonicalId]: fallbackName };
+        const parentPhones = fallbackPhone ? { [canonicalId]: fallbackPhone } : {};
+
+        const newFamilyDoc = {
+          id: deterministicId,
+          primaryParentId: canonicalId,
+          parentIds: [canonicalId],
+          parentNames,
+          parentPhones,
+          inviteCode,
+          createdAt: nowTs,
+          organizationId: orgId,
+          branchId,
+        };
+
+        const batch = db.batch();
+        batch.set(docRef, newFamilyDoc, { merge: true });
+        batch.set(
+          db.collection("users").doc(canonicalId),
+          { familyId: deterministicId },
+          { merge: true }
+        );
+        await batch.commit();
+
+        res.status(200).json({
+          ok: true,
+          family: serializeFamilyPayload(deterministicId, {
+            ...newFamilyDoc,
+            createdAt: new Date().toISOString(),
+          }),
+        });
+        return;
+      }
+
+      if (action === "joinFamilyByCode") {
+        const caller = await verifyBearerCaller(req, db, adminAuth);
+        const canonicalId =
+          String(caller.decoded.appUserId || caller.uid || "").trim() ||
+          caller.uid;
+        const cleanCode = normalizeFamilyInviteCode(body.inviteCode);
+        if (!cleanCode) {
+          res.status(400).json({
+            ok: false,
+            errorCode: "empty_code",
+            error: "Введіть сімейний код",
+          });
+          return;
+        }
+
+        const famSnap = await db
+          .collection("families")
+          .where("inviteCode", "==", cleanCode)
+          .limit(1)
+          .get();
+        if (famSnap.empty) {
+          res.status(404).json({
+            ok: false,
+            errorCode: "code_not_found",
+            error: "Код не знайдено",
+          });
+          return;
+        }
+
+        const targetDoc = famSnap.docs[0];
+        const famData = targetDoc.data() || {};
+        const existingParentIds = Array.isArray(famData.parentIds)
+          ? famData.parentIds.map((x) => String(x))
+          : [];
+
+        if (
+          existingParentIds.includes(canonicalId) ||
+          existingParentIds.includes(caller.uid)
+        ) {
+          res.status(409).json({
+            ok: false,
+            errorCode: "already_in_this_family",
+            error: "Ви вже приєднані до цієї сім'ї",
+          });
+          return;
+        }
+        if (existingParentIds.length >= 2) {
+          res.status(409).json({
+            ok: false,
+            errorCode: "already_2_parents",
+            error: "У цій сім'ї вже об'єднано два акаунти батьків",
+          });
+          return;
+        }
+
+        const myExistingSnap = await db
+          .collection("families")
+          .where("parentIds", "array-contains", canonicalId)
+          .get();
+
+        const batch = db.batch();
+        for (const myDoc of myExistingSnap.docs) {
+          if (myDoc.id === targetDoc.id) continue;
+          const myPIds = Array.isArray(myDoc.data()?.parentIds)
+            ? myDoc.data().parentIds
+            : [];
+          if (myPIds.length > 1) {
+            res.status(409).json({
+              ok: false,
+              errorCode: "already_in_another_family",
+              error: "Ваш акаунт вже об'єднаний з іншою сім'єю",
+            });
+            return;
+          }
+          batch.delete(myDoc.ref);
+        }
+
+        const updatedParentIds = Array.from(
+          new Set([...existingParentIds, canonicalId])
+        );
+        const updatedNames = { ...(famData.parentNames || {}) };
+        const updatedPhones = { ...(famData.parentPhones || {}) };
+
+        const myName =
+          String(
+            caller.userData?.name || body.userName || caller.decoded.name || "Partner"
+          ).trim() || "Partner";
+        const myPhone = String(
+          caller.userData?.phone || body.userPhone || ""
+        ).trim();
+        updatedNames[canonicalId] = myName;
+        if (myPhone) updatedPhones[canonicalId] = myPhone;
+
+        for (const pId of updatedParentIds) {
+          const uSnap = await db.collection("users").doc(pId).get();
+          if (uSnap.exists) {
+            const uData = uSnap.data() || {};
+            if (!updatedNames[pId] && uData.name) {
+              updatedNames[pId] = String(uData.name).trim();
+            }
+            if (!updatedPhones[pId] && uData.phone) {
+              updatedPhones[pId] = String(uData.phone).trim();
+            }
+          }
+          batch.set(
+            db.collection("users").doc(pId),
+            { familyId: targetDoc.id },
+            { merge: true }
+          );
+        }
+
+        batch.update(targetDoc.ref, {
+          parentIds: updatedParentIds,
+          parentNames: updatedNames,
+          parentPhones: updatedPhones,
+        });
+
+        const childrenSnap = await db
+          .collection("children")
+          .where("parentId", "in", updatedParentIds.slice(0, 10))
+          .get();
+        for (const childDoc of childrenSnap.docs) {
+          batch.update(childDoc.ref, {
+            parentIds: updatedParentIds,
+            familyId: targetDoc.id,
+          });
+        }
+
+        await batch.commit();
+
+        res.status(200).json({
+          ok: true,
+          family: serializeFamilyPayload(targetDoc.id, {
+            ...famData,
+            parentIds: updatedParentIds,
+            parentNames: updatedNames,
+            parentPhones: updatedPhones,
+          }),
+        });
+        return;
+      }
+
+      if (action === "leaveFamily") {
+        const caller = await verifyBearerCaller(req, db, adminAuth);
+        const canonicalId =
+          String(caller.decoded.appUserId || caller.uid || "").trim() ||
+          caller.uid;
+        const requestedTarget = String(body.targetParentId || "").trim();
+        const idToRemove = requestedTarget || canonicalId;
+
+        const famSnap = await db
+          .collection("families")
+          .where("parentIds", "array-contains-any", [canonicalId, caller.uid])
+          .limit(1)
+          .get();
+        if (famSnap.empty) {
+          res.status(200).json({ ok: true });
+          return;
+        }
+
+        const famDoc = famSnap.docs[0];
+        const famData = famDoc.data() || {};
+        const oldParentIds = Array.isArray(famData.parentIds)
+          ? famData.parentIds.map((x) => String(x))
+          : [];
+        if (!oldParentIds.includes(idToRemove)) {
+          res.status(403).json({
+            ok: false,
+            error: "Користувач не входить до цієї сім'ї",
+          });
+          return;
+        }
+
+        const updatedParentIds = oldParentIds.filter((id) => id !== idToRemove);
+        const updatedNames = { ...(famData.parentNames || {}) };
+        const updatedPhones = { ...(famData.parentPhones || {}) };
+        delete updatedNames[idToRemove];
+        delete updatedPhones[idToRemove];
+
+        const batch = db.batch();
+        if (updatedParentIds.length === 0) {
+          batch.delete(famDoc.ref);
+        } else {
+          batch.update(famDoc.ref, {
+            primaryParentId: updatedParentIds[0],
+            parentIds: updatedParentIds,
+            parentNames: updatedNames,
+            parentPhones: updatedPhones,
+          });
+        }
+
+        batch.set(
+          db.collection("users").doc(idToRemove),
+          { familyId: FieldValue.delete() },
+          { merge: true }
+        );
+
+        const childrenByFamily = await db
+          .collection("children")
+          .where("familyId", "==", famDoc.id)
+          .get();
+        for (const childDoc of childrenByFamily.docs) {
+          const cData = childDoc.data() || {};
+          const isOwnedByRemoved = cData.parentId === idToRemove;
+          const nextChildParents = isOwnedByRemoved
+            ? [idToRemove]
+            : (Array.isArray(cData.parentIds) ? cData.parentIds : []).filter(
+                (id) => id !== idToRemove
+              );
+          const childUpdates = {
+            parentIds:
+              nextChildParents.length > 0
+                ? nextChildParents
+                : cData.parentId
+                  ? [cData.parentId]
+                  : [],
+          };
+          if (updatedParentIds.length === 0 || isOwnedByRemoved) {
+            childUpdates.familyId = FieldValue.delete();
+          }
+          batch.update(childDoc.ref, childUpdates);
+        }
+
+        await batch.commit();
+        res.status(200).json({ ok: true });
+        return;
+      }
+
       if (action === "graduateChildToAdult") {
         const caller = await verifyBearerCaller(req, db, adminAuth);
         const childId = String(body.childId || "").trim();
@@ -1937,6 +2752,377 @@ const authGateway = onRequest(
         return;
       }
 
+      if (action === "saveChild") {
+        const caller = await verifyBearerCaller(req, db, adminAuth);
+        const canonicalId =
+          String(caller.decoded.appUserId || caller.uid || "").trim() ||
+          caller.uid;
+        const aliasId = String(caller.userData?.aliasOf || "").trim();
+        const callerIds = Array.from(
+          new Set([caller.uid, canonicalId, aliasId].filter(Boolean))
+        );
+
+        const childName = String(body.name || "").trim();
+        if (!childName || childName.length > 120) {
+          res.status(400).json({
+            ok: false,
+            error: "Введіть коректне ім'я дитини",
+          });
+          return;
+        }
+
+        const birthDateRaw =
+          body.birthDate != null ? String(body.birthDate).trim() : "";
+        const birthDateIso =
+          birthDateRaw && !Number.isNaN(Date.parse(birthDateRaw))
+            ? birthDateRaw
+            : null;
+        const calculatedAge = birthDateIso
+          ? calculateChildAgeFromBirthDate(birthDateIso)
+          : body.age != null
+            ? Number(body.age)
+            : null;
+
+        if (
+          calculatedAge != null &&
+          (!Number.isFinite(calculatedAge) ||
+            calculatedAge < 0 ||
+            calculatedAge > 15)
+        ) {
+          res.status(400).json({
+            ok: false,
+            error: "Вік дитини має бути до 15 років включно",
+          });
+          return;
+        }
+
+        const colorHex = String(body.colorHex || "").trim() || null;
+        const notes =
+          typeof body.notes === "string" ? body.notes.trim() : null;
+        const goal =
+          typeof body.goal === "string" ? body.goal.trim() : null;
+        const isUpdate = body.isUpdate === true;
+        const requestedChildId = String(body.childId || "").trim();
+
+        let famDoc = null;
+        if (callerIds.length > 0) {
+          const famSnap = await db
+            .collection("families")
+            .where("parentIds", "array-contains-any", callerIds.slice(0, 10))
+            .limit(3)
+            .get();
+          if (!famSnap.empty) {
+            famDoc =
+              famSnap.docs.find(
+                (d) =>
+                  Array.isArray(d.data()?.parentIds) &&
+                  d.data().parentIds.length > 1
+              ) || famSnap.docs[0];
+          }
+        }
+        const famData = famDoc ? famDoc.data() || {} : null;
+        const famParentIds =
+          famData && Array.isArray(famData.parentIds)
+            ? famData.parentIds.map((x) => String(x)).filter(Boolean)
+            : [];
+
+        if (isUpdate || requestedChildId) {
+          const existingRef = db.collection("children").doc(requestedChildId);
+          const existingSnap = requestedChildId
+            ? await existingRef.get()
+            : { exists: false };
+
+          if (isUpdate && !existingSnap.exists) {
+            res.status(404).json({
+              ok: false,
+              error: "Профіль дитини не знайдено",
+            });
+            return;
+          }
+
+          if (existingSnap.exists) {
+            const existingData = existingSnap.data() || {};
+            const existingParentIds = Array.isArray(existingData.parentIds)
+              ? existingData.parentIds.map((x) => String(x))
+              : [];
+            const isStaffAllowed =
+              caller.role === "owner" ||
+              caller.role === "superAdmin" ||
+              (caller.role === "admin" &&
+                callerManagesBranch(
+                  caller,
+                  String(existingData.branchId || "")
+                ));
+            const isParentOwner =
+              callerIds.includes(String(existingData.parentId || "")) ||
+              existingParentIds.some((id) => callerIds.includes(id)) ||
+              (Boolean(existingData.familyId) &&
+                Boolean(famDoc) &&
+                existingData.familyId === famDoc.id);
+
+            if (!isStaffAllowed && !isParentOwner) {
+              res.status(403).json({
+                ok: false,
+                error: "Недостатньо прав для редагування профілю дитини",
+              });
+              return;
+            }
+
+            const nextParentIds = isStaffAllowed
+              ? existingParentIds
+              : Array.from(
+                  new Set(
+                    [
+                      ...existingParentIds,
+                      ...famParentIds,
+                      String(existingData.parentId || ""),
+                      canonicalId,
+                    ].filter(Boolean)
+                  )
+                ).slice(0, 2);
+
+            const updates = {
+              name: childName,
+              age: calculatedAge,
+              birthDate: birthDateIso,
+              ...(colorHex ? { colorHex } : {}),
+              ...(nextParentIds.length > 0 ? { parentIds: nextParentIds } : {}),
+              ...(famDoc && !existingData.familyId
+                ? { familyId: famDoc.id }
+                : {}),
+            };
+
+            await existingRef.update(updates);
+            res.status(200).json({
+              ok: true,
+              child: {
+                ...existingData,
+                id: existingRef.id,
+                ...updates,
+              },
+            });
+            return;
+          }
+        }
+
+        let canonicalUserData = caller.userData || {};
+        if (canonicalId !== caller.uid) {
+          const cSnap = await db.collection("users").doc(canonicalId).get();
+          if (cSnap.exists) {
+            canonicalUserData = cSnap.data() || canonicalUserData;
+          }
+        }
+
+        const effectiveBranchId =
+          String(
+            canonicalUserData.branchId ||
+              body.branchId ||
+              caller.branchId ||
+              "kyiv"
+          ).trim() || "kyiv";
+        const effectiveOrgId =
+          String(
+            canonicalUserData.organizationId ||
+              body.organizationId ||
+              "cityswim"
+          ).trim() || "cityswim";
+
+        const childRef = requestedChildId
+          ? db.collection("children").doc(requestedChildId)
+          : db.collection("children").doc();
+        const mergedParents = Array.from(
+          new Set([...famParentIds, canonicalId, caller.uid].filter(Boolean))
+        ).slice(0, 2);
+        if (!mergedParents.includes(canonicalId)) {
+          mergedParents[0] = canonicalId;
+        }
+
+        const newChildPayload = {
+          id: childRef.id,
+          parentId: canonicalId,
+          parentIds: mergedParents,
+          ...(famDoc ? { familyId: famDoc.id } : {}),
+          name: childName,
+          age: calculatedAge,
+          birthDate: birthDateIso,
+          colorHex: colorHex || "0xFF40C4FF",
+          ...(notes != null ? { notes } : {}),
+          ...(goal ? { goal } : {}),
+          organizationId: effectiveOrgId,
+          branchId: effectiveBranchId,
+        };
+
+        await childRef.set(newChildPayload);
+        res.status(200).json({ ok: true, child: newChildPayload });
+        return;
+      }
+
+      if (action === "deleteChild") {
+        const caller = await verifyBearerCaller(req, db, adminAuth);
+        const canonicalId =
+          String(caller.decoded.appUserId || caller.uid || "").trim() ||
+          caller.uid;
+        const aliasId = String(caller.userData?.aliasOf || "").trim();
+        const callerIds = Array.from(
+          new Set([caller.uid, canonicalId, aliasId].filter(Boolean))
+        );
+        const childId = String(body.childId || "").trim();
+        if (!childId) {
+          res.status(400).json({
+            ok: false,
+            error: "Не вказано ідентифікатор дитини",
+          });
+          return;
+        }
+
+        const childRef = db.collection("children").doc(childId);
+        const childSnap = await childRef.get();
+        if (!childSnap.exists) {
+          res.status(200).json({ ok: true, alreadyDeleted: true });
+          return;
+        }
+
+        const childData = childSnap.data() || {};
+        const childParentIds = Array.isArray(childData.parentIds)
+          ? childData.parentIds.map((x) => String(x))
+          : [];
+
+        let famDoc = null;
+        if (callerIds.length > 0) {
+          const famSnap = await db
+            .collection("families")
+            .where("parentIds", "array-contains-any", callerIds.slice(0, 10))
+            .limit(3)
+            .get();
+          if (!famSnap.empty) {
+            famDoc =
+              famSnap.docs.find(
+                (d) =>
+                  Array.isArray(d.data()?.parentIds) &&
+                  d.data().parentIds.length > 1
+              ) || famSnap.docs[0];
+          }
+        }
+
+        const isStaffAllowed =
+          caller.role === "owner" ||
+          caller.role === "superAdmin" ||
+          (caller.role === "admin" &&
+            callerManagesBranch(caller, String(childData.branchId || "")));
+        const isParentOwner =
+          callerIds.includes(String(childData.parentId || "")) ||
+          childParentIds.some((id) => callerIds.includes(id)) ||
+          (Boolean(childData.familyId) &&
+            Boolean(famDoc) &&
+            childData.familyId === famDoc.id);
+
+        if (!isStaffAllowed && !isParentOwner) {
+          res.status(403).json({
+            ok: false,
+            error: "Недостатньо прав для видалення профілю дитини",
+          });
+          return;
+        }
+
+        const classesSnap = await db
+          .collection("classes")
+          .where("enrolledChildIds", "array-contains", childId)
+          .get();
+
+        const classRefsById = {};
+        const cleanupInputs = [];
+        for (const clsDoc of classesSnap.docs) {
+          const clsData = clsDoc.data() || {};
+          classRefsById[clsDoc.id] = clsDoc.ref;
+          cleanupInputs.push({
+            classId: clsDoc.id,
+            title: String(clsData.title || ""),
+            startTime: clsData.startTime || null,
+            enrolledChildIds: Array.isArray(clsData.enrolledChildIds)
+              ? clsData.enrolledChildIds
+              : [],
+            attendedChildIds: Array.isArray(clsData.attendedChildIds)
+              ? clsData.attendedChildIds
+              : [],
+            bookedSubscriptions:
+              clsData.bookedSubscriptions &&
+              typeof clsData.bookedSubscriptions === "object"
+                ? clsData.bookedSubscriptions
+                : {},
+            isCustomBooking: clsData.isCustomBooking === true,
+            createdByRole: clsData.createdByRole || null,
+          });
+        }
+
+        const nowDate = new Date();
+        const cleanupPlan = evaluateChildDeletionCleanup(
+          childId,
+          cleanupInputs,
+          nowDate
+        );
+
+        const batch = db.batch();
+        for (const mutation of cleanupPlan.classMutations) {
+          const clsRef = classRefsById[mutation.classId];
+          if (!clsRef) continue;
+          if (mutation.deleteClass) {
+            batch.delete(clsRef);
+          } else {
+            batch.update(clsRef, {
+              enrolledChildIds: mutation.updatedEnrolledChildIds,
+              attendedChildIds: mutation.updatedAttendedChildIds,
+              bookedSubscriptions: mutation.updatedBookedSubscriptions,
+            });
+          }
+        }
+
+        let refundedPasses = 0;
+        for (const [subId, refundCount] of Object.entries(
+          cleanupPlan.refundsBySubId
+        )) {
+          const subRef = db.collection("subscriptions").doc(subId);
+          const subSnap = await subRef.get();
+          if (subSnap.exists && subSnap.data()) {
+            const subData = subSnap.data() || {};
+            const cur = Number(subData.remainingClasses || 0);
+            const total = Number(subData.totalClasses || 0);
+            const nextRemaining =
+              total > 0
+                ? Math.min(total, Math.max(0, cur + Number(refundCount)))
+                : cur + Number(refundCount);
+
+            let expiryMs = null;
+            if (
+              subData.expiryDate &&
+              typeof subData.expiryDate.toDate === "function"
+            ) {
+              expiryMs = subData.expiryDate.toDate().getTime();
+            } else if (
+              typeof subData.expiryDate === "string" &&
+              subData.expiryDate.trim()
+            ) {
+              const parsed = Date.parse(subData.expiryDate);
+              if (!Number.isNaN(parsed)) expiryMs = parsed;
+            }
+            const notExpired = expiryMs == null || expiryMs > nowDate.getTime();
+            batch.update(subRef, {
+              remainingClasses: nextRemaining,
+              ...(notExpired && nextRemaining > 0 ? { isActive: true } : {}),
+            });
+            refundedPasses += Math.max(0, nextRemaining - cur);
+          }
+        }
+
+        batch.delete(childRef);
+        await batch.commit();
+
+        res.status(200).json({
+          ok: true,
+          refundedPasses,
+        });
+        return;
+      }
+
       if (action === "allocateClientLoginId") {
         const caller = await verifyBearerCaller(req, db, adminAuth);
         if (!["owner", "superAdmin", "admin"].includes(caller.role)) {
@@ -1977,5 +3163,15 @@ module.exports = {
     buildRoleClaims,
     extractMaxClientLoginNumber,
     allocateNextClientLoginId,
+    sanitizeUserPayload,
+    generateFamilyInviteCode,
+    normalizeFamilyInviteCode,
+    isSyntheticLegacyShadowUser,
+    pickBestClientDoc,
+    buildExactPhoneLookupVariants,
+    calculateChildAgeFromBirthDate,
+    evaluateChildDeletionCleanup,
+    resolveOnboardingProfileFields,
+    normalizeOnboardingChildrenInput,
   },
 };

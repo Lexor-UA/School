@@ -149,6 +149,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 ? childrenData
                 : null,
           );
+      final updatedBranchId =
+          ref.read(authControllerProvider)?.branchId ?? _selectedBranchId;
+      if (updatedBranchId.trim().isNotEmpty) {
+        await ref
+            .read(tenancyControllerProvider.notifier)
+            .selectBranch(updatedBranchId.trim());
+      }
       if (mounted) {
         context.go('/parent');
       }
@@ -786,14 +793,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                               strokeWidth: 2,
                                             ),
                                           )
-                                        : Text(
-                                            'onboarding.complete_registration'
-                                                .tr(),
-                                            style: const TextStyle(
-                                              fontSize: 15.5,
-                                              fontWeight: FontWeight.bold,
-                                              letterSpacing: 1,
-                                              color: Colors.white,
+                                        : FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            child: Text(
+                                              'onboarding.complete_registration'
+                                                  .tr(),
+                                              maxLines: 1,
+                                              style: const TextStyle(
+                                                fontSize: 15.5,
+                                                fontWeight: FontWeight.bold,
+                                                letterSpacing: 1,
+                                                color: Colors.white,
+                                              ),
                                             ),
                                           ),
                                   ),

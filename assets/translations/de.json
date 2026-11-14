@@ -1629,7 +1629,9 @@
     "push_from_admin": "Nachricht von der Verwaltung",
     "push_support_new": "Neue Support-Anfrage",
     "push_support_from_client": "Neue Nachricht: {name}",
-    "sender_admin": "Administrator"
+    "sender_admin": "Administrator",
+    "send_error": "Nachricht konnte nicht gesendet werden. Bitte prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+    "retry_btn": "Erneut versuchen"
   },
   "payment": {
     "bank_transfer_badge": "BANKÜBERWEISUNG (IBAN)",
@@ -1736,7 +1738,9 @@
     "link_error": "Verbindungsfehler: {}",
     "family_code_label": "Familiencode:",
     "partner_default": "Partner",
-    "unlink_title": "Familienkonto trennen?"
+    "unlink_title": "Familienkonto trennen?",
+    "load_code_error": "Der Familiencode konnte nicht geladen werden. Bitte prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
+    "retry_btn": "Erneut versuchen"
   },
   "graduate": {
     "invalid_phone_err": "Geben Sie eine gültige Telefonnummer des Jugendlichen ein (mind. 10 Ziffern)",

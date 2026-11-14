@@ -46,28 +46,19 @@ class _AdminChatScreenState extends ConsumerState<AdminChatScreen> {
   final TextEditingController _messageController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   bool _isUploadingAttachment = false;
+  bool _isSendingText = false;
 
-  void _sendMessage() {
+  Future<void> _sendMessage() async {
     final text = _messageController.text.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty || _isSendingText) return;
     if (_effectiveDialogId.isEmpty) return;
 
     final tenancy = ref.read(tenancyControllerProvider);
     final branchId = tenancy.isAllLocationsSelected ? null : tenancy.effectiveBranch.id;
 
-    final repo = ref.read(chatRepositoryProvider);
-    repo.sendMessage(
-      dialogId: _effectiveDialogId,
-      clientId: widget.clientId.isNotEmpty ? widget.clientId : _effectiveDialogId,
-      clientName: widget.clientName,
-      clientAvatar: '',
-      senderId: 'admin',
-      text: text,
-      branchId: branchId,
-    );
-    
+    _isSendingText = true;
     _messageController.clear();
-    
+
     Future.delayed(const Duration(milliseconds: 100), () {
       if (_scrollController.hasClients) {
         _scrollController.animateTo(
@@ -77,6 +68,38 @@ class _AdminChatScreenState extends ConsumerState<AdminChatScreen> {
         );
       }
     });
+
+    try {
+      final repo = ref.read(chatRepositoryProvider);
+      await repo.sendMessage(
+        dialogId: _effectiveDialogId,
+        clientId: widget.clientId.isNotEmpty ? widget.clientId : _effectiveDialogId,
+        clientName: widget.clientName,
+        clientAvatar: '',
+        senderId: 'admin',
+        text: text,
+        branchId: branchId,
+      );
+    } catch (e) {
+      debugPrint('Error sending admin chat message: $e');
+      if (mounted) {
+        if (_messageController.text.trim().isEmpty) {
+          _messageController.text = text;
+          _messageController.selection = TextSelection.fromPosition(
+            TextPosition(offset: _messageController.text.length),
+          );
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('chat.send_error'.tr()),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } finally {
+      _isSendingText = false;
+    }
   }
 
   Future<void> _pickImage(ImageSource source, AppThemeConfig theme) async {

@@ -203,14 +203,18 @@ class AuthErrorLocalizer {
         lower.contains('необхідна активна авторизована сесія') ||
         lower.contains('необхідна авторизація') ||
         lower.contains('порожній токен авторизації') ||
-        lower.contains('не вдалося отримати токен авторизації')) {
+        lower.contains('не вдалося отримати токен авторизації') ||
+        lower.contains('[cloud_firestore/unauthenticated]') ||
+        lower.contains('unauthenticated')) {
       return _trKey('auth.err_session_expired', languageCode: languageCode);
     }
 
-    // 17. Permissions
+    // 17. Permissions (including raw Firestore permission-denied exceptions)
     if (lower.contains('недостатньо прав') ||
         lower.contains('доступна лише адміністратору') ||
-        lower.contains('доступна лише адміністрації')) {
+        lower.contains('доступна лише адміністрації') ||
+        lower.contains('permission-denied') ||
+        lower.contains('missing or insufficient permissions')) {
       return _trKey(
         'auth.err_insufficient_permissions',
         languageCode: languageCode,

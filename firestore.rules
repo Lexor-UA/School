@@ -324,8 +324,13 @@ service cloud.firestore {
         isNonAnonymous() &&
         'parentIds' in request.resource.data &&
         request.resource.data.parentIds is list &&
+        request.resource.data.parentIds.size() >= 1 &&
         request.resource.data.parentIds.size() <= 2 &&
-        request.resource.data.parentIds.hasAny([request.auth.uid, effectiveAuthUserId()])
+        (
+          request.resource.data.parentIds.hasAny([request.auth.uid, effectiveAuthUserId()]) ||
+          (request.resource.data.parentIds.size() == 1 && isResourceOwnerOrFamily(request.resource.data.parentIds[0])) ||
+          ('primaryParentId' in request.resource.data && isResourceOwnerOrFamily(request.resource.data.primaryParentId))
+        )
       );
 
       allow update: if isStaff() || (
@@ -335,20 +340,29 @@ service cloud.firestore {
             resource.data.parentIds is list &&
             resource.data.parentIds.hasAny([request.auth.uid, effectiveAuthUserId()])
           ) || (
+            'primaryParentId' in resource.data &&
+            isResourceOwnerOrFamily(resource.data.primaryParentId)
+          ) || (
+            (!('parentIds' in resource.data) || (resource.data.parentIds is list && resource.data.parentIds.size() < 2)) &&
             'parentIds' in request.resource.data &&
             request.resource.data.parentIds is list &&
-            request.resource.data.parentIds.hasAny([request.auth.uid, effectiveAuthUserId()]) &&
-            (!('parentIds' in resource.data) || resource.data.parentIds.size() < 2) &&
-            request.resource.data.parentIds.size() <= 2
+            request.resource.data.parentIds.size() <= 2 &&
+            request.resource.data.parentIds.hasAny([request.auth.uid, effectiveAuthUserId()])
           )
         )
       );
 
       allow delete: if isStaff() || (
-        isNonAnonymous() &&
-        'parentIds' in resource.data &&
-        resource.data.parentIds is list &&
-        resource.data.parentIds.hasAny([request.auth.uid, effectiveAuthUserId()])
+        isNonAnonymous() && (
+          (
+            'parentIds' in resource.data &&
+            resource.data.parentIds is list &&
+            resource.data.parentIds.hasAny([request.auth.uid, effectiveAuthUserId()])
+          ) || (
+            'primaryParentId' in resource.data &&
+            isResourceOwnerOrFamily(resource.data.primaryParentId)
+          )
+        )
       );
     }
 
@@ -362,22 +376,64 @@ service cloud.firestore {
     // ==========================================
     match /children/{childId} {
       allow read: if isStaff() ||
+        (isNonAnonymous() && resource.data.parentId == request.auth.uid) ||
+        (isNonAnonymous() && resource.data.parentId == effectiveAuthUserId()) ||
         ('parentId' in resource.data && isResourceOwnerOrFamily(resource.data.parentId)) ||
-        (isNonAnonymous() && 'parentIds' in resource.data && resource.data.parentIds is list && resource.data.parentIds.hasAny([request.auth.uid, effectiveAuthUserId()]));
+        (isNonAnonymous() && 'parentIds' in resource.data && resource.data.parentIds is list && resource.data.parentIds.hasAny([request.auth.uid, effectiveAuthUserId()])) ||
+        (
+          isNonAnonymous() &&
+          'familyId' in resource.data &&
+          resource.data.familyId is string &&
+          resource.data.familyId != '' &&
+          hasUserData() &&
+          'familyId' in getUserData() &&
+          getUserData().familyId == resource.data.familyId
+        );
 
       allow create: if isStaff() || (
         isNonAnonymous() &&
         'parentId' in request.resource.data &&
-        isResourceOwnerOrFamily(request.resource.data.parentId)
+        request.resource.data.parentId is string &&
+        request.resource.data.parentId != '' && (
+          isResourceOwnerOrFamily(request.resource.data.parentId) ||
+          (
+            'parentIds' in request.resource.data &&
+            request.resource.data.parentIds is list &&
+            request.resource.data.parentIds.size() <= 2 &&
+            request.resource.data.parentIds.hasAny([request.auth.uid, effectiveAuthUserId()]) &&
+            request.resource.data.parentId in request.resource.data.parentIds
+          ) ||
+          (
+            'familyId' in request.resource.data &&
+            request.resource.data.familyId is string &&
+            request.resource.data.familyId != '' &&
+            hasUserData() &&
+            'familyId' in getUserData() &&
+            getUserData().familyId == request.resource.data.familyId
+          )
+        )
       );
 
       allow update, delete: if isStaff() ||
         ('parentId' in resource.data && isResourceOwnerOrFamily(resource.data.parentId)) ||
-        (isNonAnonymous() && 'parentIds' in resource.data && resource.data.parentIds is list && resource.data.parentIds.hasAny([request.auth.uid, effectiveAuthUserId()]));
+        (isNonAnonymous() && 'parentIds' in resource.data && resource.data.parentIds is list && resource.data.parentIds.hasAny([request.auth.uid, effectiveAuthUserId()])) ||
+        (
+          isNonAnonymous() &&
+          'familyId' in resource.data &&
+          resource.data.familyId is string &&
+          resource.data.familyId != '' &&
+          hasUserData() &&
+          'familyId' in getUserData() &&
+          getUserData().familyId == resource.data.familyId
+        );
     }
 
     match /graduated_children/{childId} {
       allow read: if isStaff() ||
+        (isNonAnonymous() && resource.data.parentId == request.auth.uid) ||
+        (isNonAnonymous() && resource.data.parentId == effectiveAuthUserId()) ||
+        (isNonAnonymous() && resource.data.adultUserId == request.auth.uid) ||
+        (isNonAnonymous() && resource.data.adultUserId == effectiveAuthUserId()) ||
         ('parentId' in resource.data && isResourceOwnerOrFamily(resource.data.parentId)) ||
         ('adultUserId' in resource.data && isResourceOwnerOrFamily(resource.data.adultUserId));
       allow write: if isSuperAdmin() || isOwner() || isAdmin();
@@ -388,6 +444,10 @@ service cloud.firestore {
     // ==========================================
     match /subscriptions/{subscriptionId} {
       allow read: if isStaff() ||
+        (isNonAnonymous() && resource.data.userId == request.auth.uid) ||
+        (isNonAnonymous() && resource.data.userId == effectiveAuthUserId()) ||
+        (isNonAnonymous() && resource.data.user_id == request.auth.uid) ||
+        (isNonAnonymous() && resource.data.user_id == effectiveAuthUserId()) ||
         ('userId' in resource.data && isResourceOwnerOrFamily(resource.data.userId)) ||
         ('user_id' in resource.data && isResourceOwnerOrFamily(resource.data.user_id));
 
@@ -577,6 +637,10 @@ service cloud.firestore {
     // ==========================================
     match /payments/{paymentId} {
       allow read: if isStaff() ||
+        (isNonAnonymous() && resource.data.clientId == request.auth.uid) ||
+        (isNonAnonymous() && resource.data.clientId == effectiveAuthUserId()) ||
+        (isNonAnonymous() && resource.data.client_id == request.auth.uid) ||
+        (isNonAnonymous() && resource.data.client_id == effectiveAuthUserId()) ||
         ('clientId' in resource.data && isResourceOwnerOrFamily(resource.data.clientId)) ||
         ('client_id' in resource.data && isResourceOwnerOrFamily(resource.data.client_id));
 
@@ -621,6 +685,8 @@ service cloud.firestore {
           isNonAnonymous() && (
             chatId == request.auth.uid ||
             chatId == effectiveAuthUserId() ||
+            chatId == 'support_admin_' + request.auth.uid ||
+            chatId == 'support_admin_' + effectiveAuthUserId() ||
             ('clientId' in resource.data && isResourceOwnerOrFamily(resource.data.clientId)) ||
             ('participantIds' in resource.data && resource.data.participantIds is list && resource.data.participantIds.hasAny([request.auth.uid, effectiveAuthUserId()]))
           )
@@ -632,6 +698,8 @@ service cloud.firestore {
           isNonAnonymous() && (
             chatId == request.auth.uid ||
             chatId == effectiveAuthUserId() ||
+            chatId == 'support_admin_' + request.auth.uid ||
+            chatId == 'support_admin_' + effectiveAuthUserId() ||
             ('clientId' in request.resource.data && isResourceOwnerOrFamily(request.resource.data.clientId)) ||
             ('participantIds' in request.resource.data && request.resource.data.participantIds is list && request.resource.data.participantIds.hasAny([request.auth.uid, effectiveAuthUserId()]))
           )
@@ -643,6 +711,8 @@ service cloud.firestore {
           isNonAnonymous() && (
             chatId == request.auth.uid ||
             chatId == effectiveAuthUserId() ||
+            chatId == 'support_admin_' + request.auth.uid ||
+            chatId == 'support_admin_' + effectiveAuthUserId() ||
             ('clientId' in resource.data && isResourceOwnerOrFamily(resource.data.clientId)) ||
             ('participantIds' in resource.data && resource.data.participantIds is list && resource.data.participantIds.hasAny([request.auth.uid, effectiveAuthUserId()]))
           )
@@ -651,18 +721,45 @@ service cloud.firestore {
       allow delete: if isSuperAdmin() || isOwner() || isAdmin();
 
       match /messages/{messageId} {
-        allow read, create, update: if isStaff() ||
+        allow read: if isStaff() ||
           (isAuthenticated() && chatId == 'recovery_' + request.auth.uid) ||
           (
             isNonAnonymous() && (
               chatId == request.auth.uid ||
               chatId == effectiveAuthUserId() ||
+              chatId == 'support_admin_' + request.auth.uid ||
+              chatId == 'support_admin_' + effectiveAuthUserId() ||
               chatId.matches('^coach_.*_' + request.auth.uid + '$') ||
               chatId.matches('^coach_.*_' + effectiveAuthUserId() + '$') ||
               (
                 exists(/databases/$(database)/documents/chats/$(chatId)) && (
                   ('clientId' in get(/databases/$(database)/documents/chats/$(chatId)).data && isResourceOwnerOrFamily(get(/databases/$(database)/documents/chats/$(chatId)).data.clientId)) ||
                   ('participantIds' in get(/databases/$(database)/documents/chats/$(chatId)).data && get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds is list && get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds.hasAny([request.auth.uid, effectiveAuthUserId()]))
+                )
+              )
+            )
+          );
+
+        allow create, update: if isStaff() ||
+          (isAuthenticated() && chatId == 'recovery_' + request.auth.uid) ||
+          (
+            isNonAnonymous() && (
+              chatId == request.auth.uid ||
+              chatId == effectiveAuthUserId() ||
+              chatId == 'support_admin_' + request.auth.uid ||
+              chatId == 'support_admin_' + effectiveAuthUserId() ||
+              chatId.matches('^coach_.*_' + request.auth.uid + '$') ||
+              chatId.matches('^coach_.*_' + effectiveAuthUserId() + '$') ||
+              (
+                exists(/databases/$(database)/documents/chats/$(chatId)) && (
+                  ('clientId' in get(/databases/$(database)/documents/chats/$(chatId)).data && isResourceOwnerOrFamily(get(/databases/$(database)/documents/chats/$(chatId)).data.clientId)) ||
+                  ('participantIds' in get(/databases/$(database)/documents/chats/$(chatId)).data && get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds is list && get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds.hasAny([request.auth.uid, effectiveAuthUserId()]))
+                )
+              ) ||
+              (
+                existsAfter(/databases/$(database)/documents/chats/$(chatId)) && (
+                  ('clientId' in getAfter(/databases/$(database)/documents/chats/$(chatId)).data && isResourceOwnerOrFamily(getAfter(/databases/$(database)/documents/chats/$(chatId)).data.clientId)) ||
+                  ('participantIds' in getAfter(/databases/$(database)/documents/chats/$(chatId)).data && getAfter(/databases/$(database)/documents/chats/$(chatId)).data.participantIds is list && getAfter(/databases/$(database)/documents/chats/$(chatId)).data.participantIds.hasAny([request.auth.uid, effectiveAuthUserId()]))
                 )
               )
             )
@@ -677,6 +774,8 @@ service cloud.firestore {
     // ==========================================
     match /notifications/{notificationId} {
       allow read: if isStaff() ||
+        (isNonAnonymous() && resource.data.userId == request.auth.uid) ||
+        (isNonAnonymous() && resource.data.userId == effectiveAuthUserId()) ||
         ('userId' in resource.data && isResourceOwnerOrFamily(resource.data.userId));
 
       allow create: if isStaff() || (
@@ -728,7 +827,10 @@ service cloud.firestore {
     }
 
     match /liqpay_orders/{orderId} {
-      allow read: if isNonAnonymous() && (isStaff() || isResourceOwnerOrFamily(resource.data.clientId));
+      allow read: if isStaff() ||
+        (isNonAnonymous() && resource.data.clientId == request.auth.uid) ||
+        (isNonAnonymous() && resource.data.clientId == effectiveAuthUserId()) ||
+        (isNonAnonymous() && 'clientId' in resource.data && isResourceOwnerOrFamily(resource.data.clientId));
       allow create: if isNonAnonymous() &&
         isResourceOwnerOrFamily(request.resource.data.clientId) &&
         request.resource.data.branchId == 'kyiv' &&

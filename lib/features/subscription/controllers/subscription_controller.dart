@@ -64,9 +64,10 @@ class SubscriptionController extends _$SubscriptionController {
     }
 
     Query<Map<String, dynamic>> query = FirebaseFirestore.instance.collection('subscriptions');
+    List<String> relevantUserIds = const <String>[];
 
     if (isParent) {
-      final relevantUserIds = <String>{
+      relevantUserIds = <String>{
         user.id,
         if (family != null) ...family.parentIds,
       }.where((id) => id.trim().isNotEmpty).take(10).toList();
@@ -84,28 +85,47 @@ class SubscriptionController extends _$SubscriptionController {
       }
     }
 
-    _subSubscription = query.snapshots().listen((snapshot) {
+    void handleSnapshot(QuerySnapshot<Map<String, dynamic>> snapshot) {
       final List<Subscription> subs = [];
       for (final doc in snapshot.docs) {
         try {
           final data = Map<String, dynamic>.from(doc.data());
           data['id'] = doc.id;
           if (data['expiryDate'] is Timestamp) {
-            data['expiryDate'] = (data['expiryDate'] as Timestamp).toDate().toIso8601String();
+            data['expiryDate'] =
+                (data['expiryDate'] as Timestamp).toDate().toIso8601String();
           }
           subs.add(Subscription.fromJson(data));
         } catch (e) {
           debugPrint('Warning: Failed to parse subscription ${doc.id}: $e');
         }
       }
-      
+
       Future.microtask(() {
         _checkExpirations(subs);
         state = subs;
       });
-    }, onError: (e) {
-      debugPrint('Error listening to subscriptions: $e');
-    });
+    }
+
+    _subSubscription = query.snapshots().listen(
+      handleSnapshot,
+      onError: (Object e) {
+        final isPerm = e is FirebaseException &&
+            (e.code == 'permission-denied' || e.code == 'unauthenticated');
+        if (isParent && isPerm && relevantUserIds.length > 1 && user.id.trim().isNotEmpty) {
+          _subSubscription?.cancel();
+          _subSubscription = FirebaseFirestore.instance
+              .collection('subscriptions')
+              .where('userId', isEqualTo: user.id)
+              .snapshots()
+              .listen(handleSnapshot, onError: (Object fallbackErr) {
+            debugPrint('Error listening to self subscriptions: $fallbackErr');
+          });
+          return;
+        }
+        debugPrint('Error listening to subscriptions: $e');
+      },
+    );
   }
 
   void _checkExpirations(List<Subscription> subs) {

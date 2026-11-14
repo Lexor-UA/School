@@ -79,7 +79,13 @@ class AuthController extends _$AuthController {
     AppUser? initialUser;
     try {
       final currentFbUser = FirebaseAuth.instance.currentUser;
-      if (currentFbUser != null && !currentFbUser.isAnonymous) {
+      final isRetiredSyntheticSession = (currentFbUser?.email ?? '')
+          .trim()
+          .toLowerCase()
+          .endsWith('@cityswim.app');
+      if (currentFbUser != null &&
+          !currentFbUser.isAnonymous &&
+          !isRetiredSyntheticSession) {
         final prefs = ref.read(sharedPrefsProvider);
         final unfinishedOnboarding = prefs.getBool('needsOnboarding') == true;
         final cachedJsonStr = prefs.getString('cachedUserJson');
@@ -118,6 +124,13 @@ class AuthController extends _$AuthController {
       } catch (_) {}
 
       final claimAppUserId = (claims['appUserId'] as String?)?.trim();
+      final userEmailLower = (user.email ?? '').trim().toLowerCase();
+      if (userEmailLower.endsWith('@cityswim.app') &&
+          (claimAppUserId == null || claimAppUserId.isEmpty)) {
+        // Retire pre-Zero-Trust synthetic iOS Keychain sessions so the user re-authenticates cleanly
+        await _rollbackFailedFirebaseSignIn();
+        return;
+      }
       final effectiveId =
           (claimAppUserId != null && claimAppUserId.isNotEmpty)
               ? claimAppUserId
@@ -287,9 +300,9 @@ class AuthController extends _$AuthController {
         final rawData = Map<String, dynamic>.from(doc.data()!);
         rawData.remove('password');
         rawData.remove('totpSecret');
-        rawData['id'] = (rawData['id'] as String?)?.trim().isNotEmpty == true
-            ? (rawData['id'] as String).trim()
-            : uid;
+        // Always enforce canonical Firestore doc.id (`uid` / `effectiveAuthUserId`)
+        // so `AppUser.id` never drifts from `request.auth.uid` / `appUserId` due to stale inner fields.
+        rawData['id'] = doc.id;
 
         final fetchedUser = AppUser.fromJson(rawData);
         if (fetchedUser.role == UserRole.parent) {
@@ -313,13 +326,17 @@ class AuthController extends _$AuthController {
               }
             } catch (_) {}
           }
-          if (!isCompleted && !_isLoggingIn) {
+          final prefs = await SharedPreferences.getInstance();
+          final isActiveOnboardingSession =
+              state != null &&
+              state!.id == uid &&
+              prefs.getBool('needsOnboarding') == true;
+          if (!isCompleted && !_isLoggingIn && !isActiveOnboardingSession) {
             // Unfinished registration draft on cold start — sign out cleanly so Login screen opens.
             await _rollbackFailedFirebaseSignIn();
             return;
           }
           state = fetchedUser;
-          final prefs = await SharedPreferences.getInstance();
           await prefs.setBool('needsOnboarding', !isCompleted);
         } else {
           state = fetchedUser;
@@ -328,7 +345,14 @@ class AuthController extends _$AuthController {
         }
         await _syncRoleToPrefs(state);
       } else {
-        if (claimRole == UserRole.parent && !_isLoggingIn) {
+        final prefsForDraft = await SharedPreferences.getInstance();
+        final isActiveOnboardingDraft =
+            state != null &&
+            state!.id == uid &&
+            prefsForDraft.getBool('needsOnboarding') == true;
+        if (claimRole == UserRole.parent &&
+            !_isLoggingIn &&
+            !isActiveOnboardingDraft) {
           // No completed profile in `/users` on passive startup — sign out cleanly.
           await _rollbackFailedFirebaseSignIn();
           return;
@@ -571,11 +595,21 @@ class AuthController extends _$AuthController {
   bool isStaffLoginIdentifier(String rawLogin) =>
       AuthStaffLookupService.isStaffLoginIdentifier(rawLogin);
 
+  static String _resolveCanonicalGatewayUserId(AuthGatewaySignInResult res, {String fallback = ''}) {
+    final claimId = (res.claims['appUserId'] as String?)?.trim();
+    if (claimId != null && claimId.isNotEmpty) return claimId;
+    if (Firebase.apps.isNotEmpty) {
+      final authUid = FirebaseAuth.instance.currentUser?.uid.trim();
+      if (authUid != null && authUid.isNotEmpty) return authUid;
+    }
+    final payloadId = (res.user['id'] as String?)?.trim();
+    if (payloadId != null && payloadId.isNotEmpty) return payloadId;
+    return fallback;
+  }
+
   Future<void> _applyVerifiedStaffSignIn(AuthGatewaySignInResult res) async {
     final userMap = Map<String, dynamic>.from(res.user);
-    final docId = (userMap['id'] as String?)?.trim().isNotEmpty == true
-        ? (userMap['id'] as String).trim()
-        : (res.claims['appUserId'] as String? ?? 'staff');
+    final docId = _resolveCanonicalGatewayUserId(res, fallback: 'staff');
     userMap['id'] = docId;
 
     final role = _parseVerifiedRole(
@@ -687,6 +721,10 @@ class AuthController extends _$AuthController {
           password: password,
         );
         final userMap = Map<String, dynamic>.from(result.user);
+        final canonicalId = _resolveCanonicalGatewayUserId(result);
+        if (canonicalId.isNotEmpty) {
+          userMap['id'] = canonicalId;
+        }
         state = AppUser.fromJson(userMap);
         await _syncRoleToPrefs(state);
         final prefs = await SharedPreferences.getInstance();
@@ -747,7 +785,12 @@ class AuthController extends _$AuthController {
           login: cleanInput,
           password: password,
         );
-        state = AppUser.fromJson(fallbackResult.user);
+        final fallbackMap = Map<String, dynamic>.from(fallbackResult.user);
+        final canonicalId = _resolveCanonicalGatewayUserId(fallbackResult);
+        if (canonicalId.isNotEmpty) {
+          fallbackMap['id'] = canonicalId;
+        }
+        state = AppUser.fromJson(fallbackMap);
         await _syncRoleToPrefs(state);
         return;
       } catch (_) {}
@@ -812,9 +855,19 @@ class AuthController extends _$AuthController {
         createdFirebaseUser = authCredential.user != null;
       } on FirebaseAuthException catch (authEx) {
         if (authEx.code == 'email-already-in-use') {
-          throw Exception(
-            AuthErrorLocalizer.trKey('auth.err_email_already_in_use'),
-          );
+          // If the user started registration previously, got interrupted before finishing
+          // onboarding, and re-submits the exact same Email + Password, seamlessly resume!
+          try {
+            authCredential =
+                await FirebaseAuth.instance.signInWithEmailAndPassword(
+              email: userEmail,
+              password: password.trim(),
+            );
+          } catch (_) {
+            throw Exception(
+              AuthErrorLocalizer.trKey('auth.err_email_already_in_use'),
+            );
+          }
         } else if (authEx.code == 'weak-password') {
           throw Exception(AuthErrorLocalizer.trKey('auth.password_min_length'));
         } else if (authEx.code == 'invalid-email') {
@@ -834,7 +887,9 @@ class AuthController extends _$AuthController {
 
       try {
         await fbUser.updateDisplayName(name.trim());
-        await fbUser.sendEmailVerification();
+        if (createdFirebaseUser) {
+          await fbUser.sendEmailVerification();
+        }
       } catch (_) {}
 
       final parts = name.trim().split(' ').where((s) => s.isNotEmpty).toList();
@@ -848,7 +903,7 @@ class AuthController extends _$AuthController {
       final effectiveBranchId = branchId ?? effectiveBranch.id;
 
       // Sync profile & mint verified `parent` Custom Claims on server (no unverified email merge!)
-      final syncedData = await AuthGatewayClient.syncAuthenticatedSession(
+      final rawSyncedData = await AuthGatewayClient.syncAuthenticatedSession(
         email: userEmail,
         name: name.trim(),
         avatarUrl: avatarUrl,
@@ -856,9 +911,10 @@ class AuthController extends _$AuthController {
         organizationId: effectiveBranch.organizationId,
         onboardingCompleted: false,
       );
+      final syncedData = Map<String, dynamic>.from(rawSyncedData)
+        ..remove('__childrenSaved');
 
       final newUser = AppUser.fromJson({
-        'id': fbUser.uid,
         'name': name.trim(),
         'role': 'parent',
         'loginId': userEmail,
@@ -868,12 +924,16 @@ class AuthController extends _$AuthController {
         'branchIds': [effectiveBranchId],
         'organizationId': effectiveBranch.organizationId,
         ...syncedData,
+        'id': fbUser.uid,
       });
+
+      final isAlreadyCompleted = syncedData['onboardingCompleted'] == true ||
+          ((syncedData['phone'] as String?)?.trim().isNotEmpty == true);
 
       state = newUser;
       await _syncRoleToPrefs(state);
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('needsOnboarding', true);
+      await prefs.setBool('needsOnboarding', !isAlreadyCompleted);
 
       return newUser;
     } catch (e) {
@@ -1043,16 +1103,19 @@ class AuthController extends _$AuthController {
     String? childName,
     dynamic childAge,
   }) async {
+    _isLoggingIn = true;
     try {
-      final currentAuthUser = FirebaseAuth.instance.currentUser;
+      final currentAuthUser =
+          Firebase.apps.isNotEmpty ? FirebaseAuth.instance.currentUser : null;
       final prefs = await SharedPreferences.getInstance();
       final effectiveBranch = _getEffectiveBranchSync();
 
       final targetId =
-          state?.id ?? currentAuthUser?.uid ?? prefs.getString('clientId');
-      if (targetId == null) {
-        debugPrint('Cannot complete onboarding: no user ID found');
-        return;
+          currentAuthUser?.uid ?? state?.id ?? prefs.getString('clientId');
+      if (targetId == null || targetId.trim().isEmpty) {
+        throw Exception(
+          AuthErrorLocalizer.trKey('auth.err_profile_not_resolved'),
+        );
       }
 
       final assignedBranchId = branchId ??
@@ -1064,8 +1127,8 @@ class AuthController extends _$AuthController {
           currentAuthUser?.photoURL ??
           'https://ui-avatars.com/api/?name=${Uri.encodeComponent(name)}&background=0284c7&color=ffffff';
 
-      // Server-side phone linking, unique clientN loginId assignment & Custom Claims update
-      final syncedUserData = await AuthGatewayClient.syncAuthenticatedSession(
+      // Server-side phone linking, unique clientN loginId assignment, atomic child creation & Custom Claims update
+      final rawSyncedUserData = await AuthGatewayClient.syncAuthenticatedSession(
         email: currentAuthUser?.email,
         phone: phone,
         name: name,
@@ -1077,10 +1140,16 @@ class AuthController extends _$AuthController {
         swimmingLevel: level,
         isAdultOnly: isAdultOnly,
         onboardingCompleted: true,
+        children: isAdultOnly ? null : children,
+        childName: isAdultOnly ? null : childName,
+        childAge: isAdultOnly ? null : childAge,
       );
+      final childrenSavedOnServer =
+          rawSyncedUserData['__childrenSaved'] == true;
+      final syncedUserData = Map<String, dynamic>.from(rawSyncedUserData)
+        ..remove('__childrenSaved');
 
       final updatedUser = AppUser.fromJson({
-        'id': targetId,
         'name': name,
         'role': 'parent',
         'phone': phone,
@@ -1089,26 +1158,36 @@ class AuthController extends _$AuthController {
         'branchIds': [assignedBranchId],
         'organizationId': organizationId,
         ...syncedUserData,
+        'id': currentAuthUser?.uid ?? targetId,
       });
 
-      await AuthAccountLinkingService.saveOnboardingChildren(
-        parentId: updatedUser.id,
-        branchId: assignedBranchId,
-        organizationId: organizationId,
-        children: children,
-        childName: childName,
-        childAge: childAge,
-      );
+      final resolvedBranchId = updatedUser.branchId.isNotEmpty
+          ? updatedUser.branchId
+          : assignedBranchId;
+
+      if (!isAdultOnly && !childrenSavedOnServer) {
+        await AuthAccountLinkingService.saveOnboardingChildren(
+          parentId: updatedUser.id,
+          branchId: resolvedBranchId,
+          organizationId: updatedUser.organizationId,
+          isAdultOnly: isAdultOnly,
+          children: children,
+          childName: childName,
+          childAge: childAge,
+        );
+      }
 
       await prefs.setBool('needsOnboarding', false);
-      await prefs.setString('selected_branch_id', assignedBranchId);
-      await prefs.setString('userBranchId', assignedBranchId);
+      await prefs.setString('selected_branch_id', resolvedBranchId);
+      await prefs.setString('userBranchId', resolvedBranchId);
 
       state = updatedUser;
       await _syncRoleToPrefs(state);
     } catch (e) {
       debugPrint('Error completing onboarding: $e');
       rethrow;
+    } finally {
+      _isLoggingIn = false;
     }
   }
 

@@ -1629,7 +1629,9 @@
     "push_from_admin": "Message from administrator",
     "push_support_new": "New support inquiry",
     "push_support_from_client": "New message: {name}",
-    "sender_admin": "Administrator"
+    "sender_admin": "Administrator",
+    "send_error": "Failed to send message. Please check your connection and try again.",
+    "retry_btn": "Try again"
   },
   "payment": {
     "bank_transfer_badge": "BANK TRANSFER (IBAN)",
@@ -1736,7 +1738,9 @@
     "link_error": "Linking error: {}",
     "family_code_label": "Family code:",
     "partner_default": "Partner",
-    "unlink_title": "Unlink family account?"
+    "unlink_title": "Unlink family account?",
+    "load_code_error": "Failed to load family code. Please check your connection and try again.",
+    "retry_btn": "Try again"
   },
   "graduate": {
     "invalid_phone_err": "Enter a valid teen phone number (at least 10 digits)",

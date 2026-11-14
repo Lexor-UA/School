@@ -958,7 +958,8 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
             child: InkWell(
               borderRadius: BorderRadius.circular(18),
               onTap: () {
-                final dialogId = 'coach_${coachId}_client_${user?.id}';
+                if (user == null) return;
+                final dialogId = 'coach_${coachId}_client_${user.id}';
                 Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -968,8 +969,8 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                       recipientName: coachName,
                       coachId: coachId,
                       coachName: coachName,
-                      clientId: user?.id,
-                      clientName: user?.name,
+                      clientId: user.id,
+                      clientName: user.name,
                       type: 'coach_client',
                       title: coachName,
                       subtitle: '${'common.coach_fallback'.tr()} • $classTitle',

@@ -9,14 +9,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
 import 'package:swimming_school_app/features/admin/controllers/admin_dashboard_controller.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
+import 'package:swimming_school_app/features/auth/services/auth_gateway_client.dart';
+import 'package:swimming_school_app/features/auth/utils/auth_error_localizer.dart';
+import 'package:swimming_school_app/features/owner/services/owner_payroll_calculator.dart';
+import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
+import 'package:swimming_school_app/features/tenancy/models/branch.dart';
+import 'package:swimming_school_app/shared/utils/password_security_helper.dart';
 
 class OwnerAddStaffSheet extends ConsumerStatefulWidget {
   final String initialBranchId;
 
-  const OwnerAddStaffSheet({
-    super.key,
-    this.initialBranchId = 'kyiv',
-  });
+  const OwnerAddStaffSheet({super.key, this.initialBranchId = 'kyiv'});
 
   @override
   ConsumerState<OwnerAddStaffSheet> createState() => _OwnerAddStaffSheetState();
@@ -45,15 +48,39 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
   void initState() {
     super.initState();
     _selectedRole = 'coach';
-    _selectedBranchId = widget.initialBranchId == 'vienna' ? 'vienna' : 'kyiv';
+    final rawInitBranch = widget.initialBranchId.trim().toLowerCase();
+    _selectedBranchId = rawInitBranch.isNotEmpty ? rawInitBranch : 'kyiv';
 
-    final isVienna = _selectedBranchId == 'vienna';
-    _rateGroupController = TextEditingController(text: isVienna ? '45' : '400');
-    _rateIndividualController = TextEditingController(text: isVienna ? '55' : '450');
-    _rateSplitController = TextEditingController(text: isVienna ? '70' : '600');
-    _adminSalaryController = TextEditingController(text: isVienna ? '1900' : '20000');
+    final defaults = _defaultRatesForBranchId(_selectedBranchId);
+    _rateGroupController = TextEditingController(text: '${defaults.rateGroup}');
+    _rateIndividualController = TextEditingController(
+      text: '${defaults.rateIndividual}',
+    );
+    _rateSplitController = TextEditingController(text: '${defaults.rateSplit}');
+    _adminSalaryController = TextEditingController(
+      text: '${defaults.adminSalary}',
+    );
 
     _generateRandomPassword();
+  }
+
+  ({int rateGroup, int rateIndividual, int rateSplit, int adminSalary})
+      _defaultRatesForBranchId(String branchId) {
+    final norm = branchId.trim().toLowerCase();
+    if (norm == 'vienna') {
+      return (rateGroup: 45, rateIndividual: 55, rateSplit: 70, adminSalary: 1900);
+    }
+    Branch? matched;
+    try {
+      final branches = ref.read(tenancyControllerProvider).availableBranches;
+      matched = branches.where((b) => b.id.toLowerCase() == norm).firstOrNull;
+    } catch (_) {}
+    final cur = matched?.currencySymbol ??
+        OwnerPayrollCalculator.defaultCurrencyForBranch(norm, const {});
+    if (cur == '€') {
+      return (rateGroup: 45, rateIndividual: 55, rateSplit: 70, adminSalary: 1900);
+    }
+    return OwnerPayrollCalculator.defaultRatesForCurrency(cur);
   }
 
   @override
@@ -71,12 +98,47 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
 
   String _transliterate(String input) {
     const map = {
-      'а': 'a', 'б': 'b', 'в': 'v', 'г': 'h', 'ґ': 'g', 'д': 'd', 'е': 'e',
-      'є': 'ye', 'ж': 'zh', 'з': 'z', 'и': 'y', 'і': 'i', 'ї': 'yi', 'й': 'y',
-      'к': 'k', 'л': 'l', 'м': 'm', 'н': 'n', 'о': 'o', 'п': 'p', 'р': 'r',
-      'с': 's', 'т': 't', 'у': 'u', 'ф': 'f', 'х': 'kh', 'ц': 'ts', 'ч': 'ch',
-      'ш': 'sh', 'щ': 'shch', 'ь': '', 'ю': 'yu', 'я': 'ya', 'ы': 'y', 'э': 'e',
-      'ё': 'yo', 'ъ': '', 'ä': 'ae', 'ö': 'oe', 'ü': 'ue', 'ß': 'ss',
+      'а': 'a',
+      'б': 'b',
+      'в': 'v',
+      'г': 'h',
+      'ґ': 'g',
+      'д': 'd',
+      'е': 'e',
+      'є': 'ye',
+      'ж': 'zh',
+      'з': 'z',
+      'и': 'y',
+      'і': 'i',
+      'ї': 'yi',
+      'й': 'y',
+      'к': 'k',
+      'л': 'l',
+      'м': 'm',
+      'н': 'n',
+      'о': 'o',
+      'п': 'p',
+      'р': 'r',
+      'с': 's',
+      'т': 't',
+      'у': 'u',
+      'ф': 'f',
+      'х': 'kh',
+      'ц': 'ts',
+      'ч': 'ch',
+      'ш': 'sh',
+      'щ': 'shch',
+      'ь': '',
+      'ю': 'yu',
+      'я': 'ya',
+      'ы': 'y',
+      'э': 'e',
+      'ё': 'yo',
+      'ъ': '',
+      'ä': 'ae',
+      'ö': 'oe',
+      'ü': 'ue',
+      'ß': 'ss',
     };
     final lower = input.trim().toLowerCase();
     final sb = StringBuffer();
@@ -90,7 +152,10 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
         sb.write('_');
       }
     }
-    return sb.toString().replaceAll(RegExp(r'_+'), '_').replaceAll(RegExp(r'^_|_$'), '');
+    return sb
+        .toString()
+        .replaceAll(RegExp(r'_+'), '_')
+        .replaceAll(RegExp(r'^_|_$'), '');
   }
 
   void _onNameChanged(String value) {
@@ -107,13 +172,13 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
 
   void _onBranchChanged(String branchId) {
     if (_selectedBranchId == branchId) return;
-    final isVienna = branchId == 'vienna';
+    final defaults = _defaultRatesForBranchId(branchId);
     setState(() {
       _selectedBranchId = branchId;
-      _rateGroupController.text = isVienna ? '45' : '400';
-      _rateIndividualController.text = isVienna ? '55' : '450';
-      _rateSplitController.text = isVienna ? '70' : '600';
-      _adminSalaryController.text = isVienna ? '1900' : '20000';
+      _rateGroupController.text = '${defaults.rateGroup}';
+      _rateIndividualController.text = '${defaults.rateIndividual}';
+      _rateSplitController.text = '${defaults.rateSplit}';
+      _adminSalaryController.text = '${defaults.adminSalary}';
     });
   }
 
@@ -130,7 +195,10 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
   void _generateRandomPassword() {
     const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
     final rand = Random.secure();
-    final generated = List.generate(6, (_) => chars[rand.nextInt(chars.length)]).join();
+    final generated = List.generate(
+      6,
+      (_) => chars[rand.nextInt(chars.length)],
+    ).join();
     setState(() {
       _passwordController.text = generated;
       _obscurePassword = false;
@@ -162,23 +230,37 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
       final db = FirebaseFirestore.instance;
 
       // Verify loginId uniqueness
-      final existingSnap = await db.collection('users').where('loginId', isEqualTo: loginId).get();
+      final existingSnap = await db
+          .collection('users')
+          .where('loginId', isEqualTo: loginId)
+          .get();
       if (existingSnap.docs.isNotEmpty) {
         if (mounted) {
           setState(() {
             _isLoading = false;
-            _errorMessage = 'owner.staff.login_taken_error'.tr(namedArgs: {'login': loginId});
+            _errorMessage = 'owner.staff.login_taken_error'.tr(
+              namedArgs: {'login': loginId},
+            );
           });
         }
         return;
       }
 
       final isCoach = _selectedRole == 'coach';
-      final isVienna = _selectedBranchId == 'vienna';
-      final currency = isVienna ? '€' : '₴';
+      final branches = ref.read(tenancyControllerProvider).availableBranches;
+      final selectedBranch = branches
+              .where((b) => b.id.toLowerCase() == _selectedBranchId.toLowerCase())
+              .firstOrNull ??
+          Branch.defaultBranches
+              .where((b) => b.id.toLowerCase() == _selectedBranchId.toLowerCase())
+              .firstOrNull;
+      final currency = selectedBranch?.currencySymbol ??
+          OwnerPayrollCalculator.defaultCurrencyForBranch(_selectedBranchId, const {});
+      final defaults = _defaultRatesForBranchId(_selectedBranchId);
       final docId = '${_selectedRole}_${DateTime.now().millisecondsSinceEpoch}';
       final avatarBg = isCoach ? '0284c7' : '10b981';
-      final avatarUrl = 'https://ui-avatars.com/api/?name=${Uri.encodeComponent(name)}&background=$avatarBg&color=ffffff';
+      final avatarUrl =
+          'https://ui-avatars.com/api/?name=${Uri.encodeComponent(name)}&background=$avatarBg&color=ffffff';
 
       final Map<String, dynamic> staffData = {
         'id': docId,
@@ -186,21 +268,26 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
         'role': _selectedRole,
         'phone': phone,
         'loginId': loginId,
-        'password': password,
         'branchId': _selectedBranchId,
         'branchIds': [_selectedBranchId],
-        'organizationId': 'cityswim',
+        'organizationId': selectedBranch?.organizationId ?? 'cityswim',
         'currency': currency,
         'avatarUrl': avatarUrl,
         'createdAt': FieldValue.serverTimestamp(),
       };
 
       if (isCoach) {
-        staffData['rateGroup'] = int.tryParse(_rateGroupController.text.trim()) ?? (isVienna ? 45 : 400);
-        staffData['rateIndividual'] = int.tryParse(_rateIndividualController.text.trim()) ?? (isVienna ? 55 : 450);
-        staffData['rateSplit'] = int.tryParse(_rateSplitController.text.trim()) ?? (isVienna ? 70 : 600);
+        staffData['rateGroup'] =
+            int.tryParse(_rateGroupController.text.trim()) ?? defaults.rateGroup;
+        staffData['rateIndividual'] =
+            int.tryParse(_rateIndividualController.text.trim()) ??
+            defaults.rateIndividual;
+        staffData['rateSplit'] =
+            int.tryParse(_rateSplitController.text.trim()) ?? defaults.rateSplit;
       } else {
-        staffData['adminSalary'] = int.tryParse(_adminSalaryController.text.trim()) ?? (isVienna ? 1900 : 20000);
+        staffData['adminSalary'] =
+            int.tryParse(_adminSalaryController.text.trim()) ??
+            defaults.adminSalary;
         staffData['salaryType'] = 'monthly';
       }
 
@@ -208,12 +295,23 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
       if (isCoach) {
         await db.collection('coaches').doc(docId).set(staffData);
       }
+      await AuthGatewayClient.manageCredentials(
+        targetUserId: docId,
+        loginId: loginId,
+        password: password,
+        role: _selectedRole,
+        branchId: _selectedBranchId,
+        branchIds: [_selectedBranchId],
+      );
 
-      final roleLabel = isCoach ? 'owner.role_coach'.tr() : 'owner.role_admin_full'.tr();
-      final copyText = '🏊 City Swim — Доступ для персоналу\n'
+      final roleLabel = isCoach
+          ? 'owner.role_coach'.tr()
+          : 'owner.role_admin_full'.tr();
+      final copyText =
+          '${'owner.staff.copy_staff_header'.tr()}\n'
           '👤 $name ($roleLabel)\n'
-          '🔑 Логін: $loginId\n'
-          '🔒 Пароль: $password';
+          '${'owner.staff.copy_login_line'.tr(namedArgs: {'login': loginId})}\n'
+          '${'owner.staff.copy_password_line'.tr(namedArgs: {'secret': password})}';
       await Clipboard.setData(ClipboardData(text: copyText));
 
       final owner = ref.read(authControllerProvider);
@@ -230,19 +328,26 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
           SnackBar(
             content: Row(
               children: [
-                const Icon(LucideIcons.checkCircle2, color: Colors.white, size: 18),
+                const Icon(
+                  LucideIcons.checkCircle2,
+                  color: Colors.white,
+                  size: 18,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text('owner.staff.staff_created_and_copied'.tr(namedArgs: {
-                    'name': name,
-                    'login': loginId,
-                  })),
+                  child: Text(
+                    'owner.staff.staff_created_and_copied'.tr(
+                      namedArgs: {'name': name, 'login': loginId},
+                    ),
+                  ),
                 ),
               ],
             ),
             backgroundColor: const Color(0xFF10B981),
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
         );
       }
@@ -250,10 +355,24 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = e.toString();
+          _errorMessage = AuthErrorLocalizer.localize(e);
         });
       }
     }
+  }
+
+  String _branchLabel(Branch b) {
+    if (b.id == 'kyiv') return '🇺🇦 ${'branches.city_kyiv'.tr()}';
+    if (b.id == 'vienna') return '🇦🇹 ${'branches.city_vienna'.tr()}';
+    return '${b.flagEmoji} ${b.city.isNotEmpty ? b.city : b.name}';
+  }
+
+  String _phoneHintForBranch(Branch? b) {
+    final country = b?.country.toUpperCase() ?? '';
+    if (country == 'AT' || _selectedBranchId == 'vienna') return '+43 676 0000000';
+    if (country == 'PL' || _selectedBranchId == 'warsaw') return '+48 500 000 000';
+    if (country == 'DE') return '+49 170 0000000';
+    return '+380 99 000 00 00';
   }
 
   @override
@@ -261,9 +380,17 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
     final mediaQuery = MediaQuery.of(context);
     final maxHeight = mediaQuery.size.height * 0.92;
     final themeConfig = ref.watch(appThemeControllerProvider);
+    final tenancyState = ref.watch(tenancyControllerProvider);
+    final branches = tenancyState.availableBranches.isNotEmpty
+        ? tenancyState.availableBranches
+        : Branch.defaultBranches;
+    final selectedBranch = branches
+            .where((b) => b.id.toLowerCase() == _selectedBranchId.toLowerCase())
+            .firstOrNull ??
+        branches.first;
     final isDark = themeConfig.isDark;
     final isCoach = _selectedRole == 'coach';
-    final currencySymbol = _selectedBranchId == 'vienna' ? '€' : '₴';
+    final currencySymbol = selectedBranch.currencySymbol;
     final accentColor = isCoach
         ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
         : (isDark ? const Color(0xFF10B981) : const Color(0xFF059669));
@@ -271,15 +398,21 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
     return Container(
       constraints: BoxConstraints(maxHeight: maxHeight),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF030D1B).withValues(alpha: 0.96) : const Color(0xFFF0F9FF),
+        color: isDark
+            ? const Color(0xFF030D1B).withValues(alpha: 0.96)
+            : const Color(0xFFF0F9FF),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
         border: Border.all(
-          color: isDark ? accentColor.withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
+          color: isDark
+              ? accentColor.withValues(alpha: 0.35)
+              : const Color(0xFFBAE6FD),
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: isDark ? Colors.black.withValues(alpha: 0.65) : const Color(0xFF003B73).withValues(alpha: 0.12),
+            color: isDark
+                ? Colors.black.withValues(alpha: 0.65)
+                : const Color(0xFF003B73).withValues(alpha: 0.12),
             blurRadius: 36,
             offset: const Offset(0, -8),
           ),
@@ -298,7 +431,9 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
                 decoration: BoxDecoration(
                   border: Border(
                     bottom: BorderSide(
-                      color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFBAE6FD),
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : const Color(0xFFBAE6FD),
                     ),
                   ),
                 ),
@@ -309,7 +444,9 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
                         width: 44,
                         height: 5,
                         decoration: BoxDecoration(
-                          color: isDark ? Colors.white.withValues(alpha: 0.3) : const Color(0xFF94A3B8),
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.3)
+                              : const Color(0xFF94A3B8),
                           borderRadius: BorderRadius.circular(3),
                         ),
                       ),
@@ -325,15 +462,23 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
                               decoration: BoxDecoration(
                                 color: accentColor.withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: accentColor.withValues(alpha: 0.35)),
+                                border: Border.all(
+                                  color: accentColor.withValues(alpha: 0.35),
+                                ),
                               ),
-                              child: Icon(LucideIcons.userPlus, color: accentColor, size: 20),
+                              child: Icon(
+                                LucideIcons.userPlus,
+                                color: accentColor,
+                                size: 20,
+                              ),
                             ),
                             const SizedBox(width: 12),
                             Text(
                               'owner.staff.add_staff_title'.tr(),
                               style: TextStyle(
-                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A),
                                 fontSize: 18,
                                 fontWeight: FontWeight.w900,
                               ),
@@ -344,7 +489,9 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
                           onPressed: () => Navigator.of(context).pop(),
                           icon: Icon(
                             LucideIcons.x,
-                            color: isDark ? Colors.white70 : const Color(0xFF0284C7),
+                            color: isDark
+                                ? Colors.white70
+                                : const Color(0xFF0284C7),
                             size: 20,
                           ),
                         ),
@@ -356,7 +503,12 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
 
               Flexible(
                 child: SingleChildScrollView(
-                  padding: EdgeInsets.fromLTRB(24, 18, 24, mediaQuery.viewInsets.bottom + 32),
+                  padding: EdgeInsets.fromLTRB(
+                    24,
+                    18,
+                    24,
+                    mediaQuery.viewInsets.bottom + 32,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -364,7 +516,9 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
                       Text(
                         'owner.staff.select_role_label'.tr(),
                         style: TextStyle(
-                          color: isDark ? Colors.white70 : const Color(0xFF475569),
+                          color: isDark
+                              ? Colors.white70
+                              : const Color(0xFF475569),
                           fontSize: 12.5,
                           fontWeight: FontWeight.w800,
                         ),
@@ -377,7 +531,9 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
                               selected: isCoach,
                               label: 'owner.role_coach'.tr(),
                               icon: LucideIcons.waves,
-                              color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                              color: isDark
+                                  ? const Color(0xFF00E5FF)
+                                  : const Color(0xFF0284C7),
                               isDark: isDark,
                               onTap: () => _onRoleChanged('coach'),
                             ),
@@ -388,7 +544,9 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
                               selected: !isCoach,
                               label: 'owner.role_admin_full'.tr(),
                               icon: LucideIcons.shieldCheck,
-                              color: isDark ? const Color(0xFF10B981) : const Color(0xFF059669),
+                              color: isDark
+                                  ? const Color(0xFF10B981)
+                                  : const Color(0xFF059669),
                               isDark: isDark,
                               onTap: () => _onRoleChanged('admin'),
                             ),
@@ -402,37 +560,56 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
                       Text(
                         'owner.staff.select_branch_label'.tr(),
                         style: TextStyle(
-                          color: isDark ? Colors.white70 : const Color(0xFF475569),
+                          color: isDark
+                              ? Colors.white70
+                              : const Color(0xFF475569),
                           fontSize: 12.5,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
                       const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _buildSelectorChip(
-                              selected: _selectedBranchId == 'kyiv',
-                              label: '🇺🇦 ${'branches.city_kyiv'.tr()}',
-                              icon: LucideIcons.mapPin,
-                              color: accentColor,
-                              isDark: isDark,
-                              onTap: () => _onBranchChanged('kyiv'),
-                            ),
+                      if (branches.length <= 3)
+                        Row(
+                          children: [
+                            for (int i = 0; i < branches.length; i++) ...[
+                              if (i > 0) const SizedBox(width: 10),
+                              Expanded(
+                                child: _buildSelectorChip(
+                                  selected: _selectedBranchId.toLowerCase() ==
+                                      branches[i].id.toLowerCase(),
+                                  label: _branchLabel(branches[i]),
+                                  icon: LucideIcons.mapPin,
+                                  color: accentColor,
+                                  isDark: isDark,
+                                  onTap: () => _onBranchChanged(branches[i].id),
+                                ),
+                              ),
+                            ],
+                          ],
+                        )
+                      else
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          physics: const BouncingScrollPhysics(),
+                          child: Row(
+                            children: [
+                              for (int i = 0; i < branches.length; i++) ...[
+                                if (i > 0) const SizedBox(width: 10),
+                                IntrinsicWidth(
+                                  child: _buildSelectorChip(
+                                    selected: _selectedBranchId.toLowerCase() ==
+                                        branches[i].id.toLowerCase(),
+                                    label: _branchLabel(branches[i]),
+                                    icon: LucideIcons.mapPin,
+                                    color: accentColor,
+                                    isDark: isDark,
+                                    onTap: () => _onBranchChanged(branches[i].id),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: _buildSelectorChip(
-                              selected: _selectedBranchId == 'vienna',
-                              label: '🇦🇹 ${'branches.city_vienna'.tr()}',
-                              icon: LucideIcons.mapPin,
-                              color: accentColor,
-                              isDark: isDark,
-                              onTap: () => _onBranchChanged('vienna'),
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
 
                       const SizedBox(height: 18),
 
@@ -440,7 +617,9 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
                       _buildInputField(
                         controller: _nameController,
                         label: 'owner.staff.name_label'.tr(),
-                        hint: isCoach ? 'Іван Петренко' : 'Марія Коваленко',
+                        hint: isCoach
+                            ? 'owner.staff.hint_coach_name'.tr()
+                            : 'owner.staff.hint_admin_name'.tr(),
                         icon: LucideIcons.user,
                         color: accentColor,
                         isDark: isDark,
@@ -450,7 +629,7 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
                       _buildInputField(
                         controller: _phoneController,
                         label: 'owner.staff.phone_label'.tr(),
-                        hint: _selectedBranchId == 'vienna' ? '+43 676 0000000' : '+380 99 000 00 00',
+                        hint: _phoneHintForBranch(selectedBranch),
                         icon: LucideIcons.phone,
                         color: accentColor,
                         isDark: isDark,
@@ -463,7 +642,9 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.white,
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.04)
+                              : Colors.white,
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
                             color: accentColor.withValues(alpha: 0.4),
@@ -475,13 +656,19 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
                           children: [
                             Row(
                               children: [
-                                Icon(LucideIcons.keyRound, color: accentColor, size: 18),
+                                Icon(
+                                  LucideIcons.keyRound,
+                                  color: accentColor,
+                                  size: 18,
+                                ),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
                                     'owner.staff.credentials_title'.tr(),
                                     style: TextStyle(
-                                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                      color: isDark
+                                          ? Colors.white
+                                          : const Color(0xFF0F172A),
                                       fontSize: 14.5,
                                       fontWeight: FontWeight.w900,
                                     ),
@@ -489,7 +676,11 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
                                 ),
                                 TextButton.icon(
                                   onPressed: _generateRandomPassword,
-                                  icon: Icon(LucideIcons.sparkles, size: 14, color: accentColor),
+                                  icon: Icon(
+                                    LucideIcons.sparkles,
+                                    size: 14,
+                                    color: accentColor,
+                                  ),
                                   label: Text(
                                     'owner.staff.generate_password_btn'.tr(),
                                     style: TextStyle(
@@ -522,11 +713,17 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
                               obscureText: _obscurePassword,
                               suffixIcon: IconButton(
                                 icon: Icon(
-                                  _obscurePassword ? LucideIcons.eyeOff : LucideIcons.eye,
+                                  _obscurePassword
+                                      ? LucideIcons.eyeOff
+                                      : LucideIcons.eye,
                                   size: 18,
-                                  color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                                  color: isDark
+                                      ? Colors.white54
+                                      : const Color(0xFF64748B),
                                 ),
-                                onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                                onPressed: () => setState(
+                                  () => _obscurePassword = !_obscurePassword,
+                                ),
                               ),
                             ),
                           ],
@@ -541,7 +738,9 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
                             ? 'owner.salary_sheet.coach_rates_title'.tr()
                             : 'owner.salary_sheet.admin_salary_title'.tr(),
                         style: TextStyle(
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          color: isDark
+                              ? Colors.white
+                              : const Color(0xFF0F172A),
                           fontSize: 14.5,
                           fontWeight: FontWeight.w900,
                         ),
@@ -553,7 +752,9 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
                             Expanded(
                               child: _buildInputField(
                                 controller: _rateGroupController,
-                                label: 'Групове ($currencySymbol)',
+                                label: 'owner.staff.rate_group_short'.tr(
+                                  namedArgs: {'currency': currencySymbol},
+                                ),
                                 hint: '400',
                                 icon: LucideIcons.users,
                                 color: accentColor,
@@ -565,7 +766,9 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
                             Expanded(
                               child: _buildInputField(
                                 controller: _rateIndividualController,
-                                label: 'Індив. ($currencySymbol)',
+                                label: 'owner.staff.rate_indiv_short'.tr(
+                                  namedArgs: {'currency': currencySymbol},
+                                ),
                                 hint: '450',
                                 icon: LucideIcons.user,
                                 color: accentColor,
@@ -577,7 +780,9 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
                             Expanded(
                               child: _buildInputField(
                                 controller: _rateSplitController,
-                                label: 'Спліт ($currencySymbol)',
+                                label: 'owner.staff.rate_split_short'.tr(
+                                  namedArgs: {'currency': currencySymbol},
+                                ),
                                 hint: '600',
                                 icon: LucideIcons.userCheck,
                                 color: accentColor,
@@ -590,7 +795,9 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
                       else
                         _buildInputField(
                           controller: _adminSalaryController,
-                          label: 'owner.salary_sheet.fixed_salary_label'.tr(namedArgs: {'currency': currencySymbol}),
+                          label: 'owner.salary_sheet.fixed_salary_label'.tr(
+                            namedArgs: {'currency': currencySymbol},
+                          ),
                           hint: '20000',
                           icon: LucideIcons.wallet,
                           color: accentColor,
@@ -605,11 +812,16 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
                           decoration: BoxDecoration(
                             color: Colors.redAccent.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.redAccent.withValues(alpha: 0.35)),
+                            border: Border.all(
+                              color: Colors.redAccent.withValues(alpha: 0.35),
+                            ),
                           ),
                           child: Text(
                             _errorMessage!,
-                            style: const TextStyle(color: Colors.redAccent, fontSize: 13),
+                            style: const TextStyle(
+                              color: Colors.redAccent,
+                              fontSize: 13,
+                            ),
                           ),
                         ),
                       ],
@@ -622,8 +834,12 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
                         child: ElevatedButton.icon(
                           style: ElevatedButton.styleFrom(
                             backgroundColor: accentColor,
-                            foregroundColor: isDark ? const Color(0xFF041221) : Colors.white,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                            foregroundColor: isDark
+                                ? const Color(0xFF041221)
+                                : Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
                             elevation: 6,
                           ),
                           onPressed: _isLoading ? null : _submit,
@@ -641,7 +857,10 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
                                 )
                               : Text(
                                   'owner.staff.create_staff_btn'.tr(),
-                                  style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900),
+                                  style: const TextStyle(
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w900,
+                                  ),
                                 ),
                         ),
                       ),
@@ -677,7 +896,9 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
           border: Border.all(
             color: selected
                 ? color
-                : (isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFCBD5E1)),
+                : (isDark
+                      ? Colors.white.withValues(alpha: 0.12)
+                      : const Color(0xFFCBD5E1)),
             width: selected ? 1.5 : 1.0,
           ),
         ),
@@ -687,20 +908,25 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
             Icon(
               icon,
               size: 16,
-              color: selected ? color : (isDark ? Colors.white54 : const Color(0xFF64748B)),
+              color: selected
+                  ? color
+                  : (isDark ? Colors.white54 : const Color(0xFF64748B)),
             ),
             const SizedBox(width: 8),
             Flexible(
-              child: Text(
-                label,
-                style: TextStyle(
-                  color: selected
-                      ? (isDark ? Colors.white : const Color(0xFF0F172A))
-                      : (isDark ? Colors.white60 : const Color(0xFF64748B)),
-                  fontWeight: selected ? FontWeight.w900 : FontWeight.w600,
-                  fontSize: 13,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: selected
+                        ? (isDark ? Colors.white : const Color(0xFF0F172A))
+                        : (isDark ? Colors.white60 : const Color(0xFF64748B)),
+                    fontWeight: selected ? FontWeight.w900 : FontWeight.w600,
+                    fontSize: 13,
+                  ),
+                  maxLines: 1,
                 ),
-                overflow: TextOverflow.ellipsis,
               ),
             ),
           ],
@@ -726,7 +952,9 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
         color: isDark ? Colors.black.withValues(alpha: 0.28) : Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFBAE6FD),
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.12)
+              : const Color(0xFFBAE6FD),
         ),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -783,12 +1011,16 @@ class OwnerSelfCredentialsSheet extends ConsumerStatefulWidget {
   const OwnerSelfCredentialsSheet({super.key});
 
   @override
-  ConsumerState<OwnerSelfCredentialsSheet> createState() => _OwnerSelfCredentialsSheetState();
+  ConsumerState<OwnerSelfCredentialsSheet> createState() =>
+      _OwnerSelfCredentialsSheetState();
 }
 
-class _OwnerSelfCredentialsSheetState extends ConsumerState<OwnerSelfCredentialsSheet> {
+class _OwnerSelfCredentialsSheetState
+    extends ConsumerState<OwnerSelfCredentialsSheet> {
   final _loginController = TextEditingController(text: 'owner');
-  final _passwordController = TextEditingController(text: '1');
+  final _passwordController = TextEditingController(
+    text: PasswordSecurityHelper.maskedPlaceholder,
+  );
   bool _obscurePassword = false;
   bool _isLoading = false;
   String? _errorMessage;
@@ -802,16 +1034,15 @@ class _OwnerSelfCredentialsSheetState extends ConsumerState<OwnerSelfCredentials
   Future<void> _loadOwnerCredentials() async {
     try {
       await ensureOwnerInFirestore();
-      final snap = await FirebaseFirestore.instance.collection('users').doc('mock_owner').get();
+      final snap = await FirebaseFirestore.instance
+          .collection('users')
+          .doc('mock_owner')
+          .get();
       if (!mounted || !snap.exists) return;
       final data = snap.data() ?? {};
       final dbLogin = (data['loginId'] as String?)?.trim() ?? 'owner';
-      final dbPass = (data['password'] as String?)?.trim() ?? '1';
       setState(() {
         _loginController.text = dbLogin.isNotEmpty ? dbLogin : 'owner';
-        if (dbPass.isNotEmpty && dbPass.length < 40) {
-          _passwordController.text = dbPass;
-        }
       });
     } catch (_) {}
   }
@@ -826,7 +1057,10 @@ class _OwnerSelfCredentialsSheetState extends ConsumerState<OwnerSelfCredentials
   void _generatePassword() {
     const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
     final rand = Random.secure();
-    final generated = List.generate(8, (_) => chars[rand.nextInt(chars.length)]).join();
+    final generated = List.generate(
+      8,
+      (_) => chars[rand.nextInt(chars.length)],
+    ).join();
     HapticFeedback.lightImpact();
     setState(() {
       _passwordController.text = generated;
@@ -860,24 +1094,42 @@ class _OwnerSelfCredentialsSheetState extends ConsumerState<OwnerSelfCredentials
         if (mounted) {
           setState(() {
             _isLoading = false;
-            _errorMessage = 'owner.staff.login_taken_error'.tr(namedArgs: {'login': newLogin});
+            _errorMessage = 'owner.staff.login_taken_error'.tr(
+              namedArgs: {'login': newLogin},
+            );
           });
         }
         return;
       }
 
-      await FirebaseFirestore.instance.collection('users').doc('mock_owner').set({
-        'id': 'mock_owner',
-        'name': 'Owner',
-        'role': 'owner',
-        'loginId': newLogin,
-        'password': newPassword,
-        'updatedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+      final bool keptExistingMasked =
+          newPassword == PasswordSecurityHelper.maskedPlaceholder;
 
-      final copyText = '👑 City Swim — Доступ Власника\n'
-          '🔑 Логін: $newLogin\n'
-          '🔒 Пароль: $newPassword';
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc('mock_owner')
+          .set({
+            'id': 'mock_owner',
+            'name': 'Owner',
+            'role': 'owner',
+            'loginId': newLogin,
+            'updatedAt': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true));
+
+      await AuthGatewayClient.manageCredentials(
+        targetUserId: 'mock_owner',
+        loginId: newLogin,
+        password: keptExistingMasked ? null : newPassword,
+        role: 'owner',
+      );
+
+      final copyPassLabel = keptExistingMasked
+          ? 'owner.staff.password_hidden_copy_hint'.tr()
+          : newPassword;
+      final copyText =
+          '${'owner.staff.copy_owner_header'.tr()}\n'
+          '${'owner.staff.copy_login_line'.tr(namedArgs: {'login': newLogin})}\n'
+          '${'owner.staff.copy_password_line'.tr(namedArgs: {'secret': copyPassLabel})}';
       await Clipboard.setData(ClipboardData(text: copyText));
 
       if (mounted) {
@@ -886,14 +1138,22 @@ class _OwnerSelfCredentialsSheetState extends ConsumerState<OwnerSelfCredentials
           SnackBar(
             content: Row(
               children: [
-                const Icon(LucideIcons.checkCircle2, color: Colors.white, size: 18),
+                const Icon(
+                  LucideIcons.checkCircle2,
+                  color: Colors.white,
+                  size: 18,
+                ),
                 const SizedBox(width: 10),
-                Expanded(child: Text('owner.staff.owner_credentials_saved'.tr())),
+                Expanded(
+                  child: Text('owner.staff.owner_credentials_saved'.tr()),
+                ),
               ],
             ),
             backgroundColor: const Color(0xFF10B981),
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
         );
       }
@@ -901,7 +1161,7 @@ class _OwnerSelfCredentialsSheetState extends ConsumerState<OwnerSelfCredentials
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = e.toString();
+          _errorMessage = AuthErrorLocalizer.localize(e);
         });
       }
     }
@@ -915,7 +1175,9 @@ class _OwnerSelfCredentialsSheetState extends ConsumerState<OwnerSelfCredentials
 
     return Container(
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF030D1B).withValues(alpha: 0.97) : const Color(0xFFF0F9FF),
+        color: isDark
+            ? const Color(0xFF030D1B).withValues(alpha: 0.97)
+            : const Color(0xFFF0F9FF),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
         border: Border.all(
           color: amberColor.withValues(alpha: 0.45),
@@ -927,7 +1189,12 @@ class _OwnerSelfCredentialsSheetState extends ConsumerState<OwnerSelfCredentials
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
           child: Padding(
-            padding: EdgeInsets.fromLTRB(24, 16, 24, mediaQuery.viewInsets.bottom + 32),
+            padding: EdgeInsets.fromLTRB(
+              24,
+              16,
+              24,
+              mediaQuery.viewInsets.bottom + 32,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -950,9 +1217,15 @@ class _OwnerSelfCredentialsSheetState extends ConsumerState<OwnerSelfCredentials
                       decoration: BoxDecoration(
                         color: amberColor.withValues(alpha: 0.16),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: amberColor.withValues(alpha: 0.45)),
+                        border: Border.all(
+                          color: amberColor.withValues(alpha: 0.45),
+                        ),
                       ),
-                      child: const Icon(LucideIcons.crown, color: amberColor, size: 20),
+                      child: const Icon(
+                        LucideIcons.crown,
+                        color: amberColor,
+                        size: 20,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -962,7 +1235,9 @@ class _OwnerSelfCredentialsSheetState extends ConsumerState<OwnerSelfCredentials
                           Text(
                             'owner.staff.owner_credentials_title'.tr(),
                             style: TextStyle(
-                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
                               fontSize: 17,
                               fontWeight: FontWeight.w900,
                             ),
@@ -971,7 +1246,9 @@ class _OwnerSelfCredentialsSheetState extends ConsumerState<OwnerSelfCredentials
                           Text(
                             'owner.staff.owner_credentials_subtitle'.tr(),
                             style: TextStyle(
-                              color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                              color: isDark
+                                  ? Colors.white60
+                                  : const Color(0xFF64748B),
                               fontSize: 12,
                             ),
                           ),
@@ -980,21 +1257,37 @@ class _OwnerSelfCredentialsSheetState extends ConsumerState<OwnerSelfCredentials
                     ),
                     IconButton(
                       onPressed: () => Navigator.of(context).pop(),
-                      icon: Icon(LucideIcons.x, color: isDark ? Colors.white70 : const Color(0xFF0F172A)),
+                      icon: Icon(
+                        LucideIcons.x,
+                        color: isDark
+                            ? Colors.white70
+                            : const Color(0xFF0F172A),
+                      ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 20),
                 Container(
                   decoration: BoxDecoration(
-                    color: isDark ? Colors.black.withValues(alpha: 0.3) : Colors.white,
+                    color: isDark
+                        ? Colors.black.withValues(alpha: 0.3)
+                        : Colors.white,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: amberColor.withValues(alpha: 0.35)),
+                    border: Border.all(
+                      color: amberColor.withValues(alpha: 0.35),
+                    ),
                   ),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
                   child: Row(
                     children: [
-                      const Icon(LucideIcons.userCheck, color: amberColor, size: 18),
+                      const Icon(
+                        LucideIcons.userCheck,
+                        color: amberColor,
+                        size: 18,
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
@@ -1003,7 +1296,9 @@ class _OwnerSelfCredentialsSheetState extends ConsumerState<OwnerSelfCredentials
                             Text(
                               'owner.staff.login_label'.tr(),
                               style: TextStyle(
-                                color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                                color: isDark
+                                    ? Colors.white54
+                                    : const Color(0xFF64748B),
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -1012,7 +1307,9 @@ class _OwnerSelfCredentialsSheetState extends ConsumerState<OwnerSelfCredentials
                               controller: _loginController,
                               autocorrect: false,
                               style: TextStyle(
-                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A),
                                 fontSize: 15,
                                 fontWeight: FontWeight.w800,
                               ),
@@ -1031,11 +1328,18 @@ class _OwnerSelfCredentialsSheetState extends ConsumerState<OwnerSelfCredentials
                 const SizedBox(height: 12),
                 Container(
                   decoration: BoxDecoration(
-                    color: isDark ? Colors.black.withValues(alpha: 0.3) : Colors.white,
+                    color: isDark
+                        ? Colors.black.withValues(alpha: 0.3)
+                        : Colors.white,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: amberColor.withValues(alpha: 0.35)),
+                    border: Border.all(
+                      color: amberColor.withValues(alpha: 0.35),
+                    ),
                   ),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
                   child: Row(
                     children: [
                       const Icon(LucideIcons.lock, color: amberColor, size: 18),
@@ -1047,7 +1351,9 @@ class _OwnerSelfCredentialsSheetState extends ConsumerState<OwnerSelfCredentials
                             Text(
                               'owner.staff.password_label'.tr(),
                               style: TextStyle(
-                                color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                                color: isDark
+                                    ? Colors.white54
+                                    : const Color(0xFF64748B),
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -1057,7 +1363,9 @@ class _OwnerSelfCredentialsSheetState extends ConsumerState<OwnerSelfCredentials
                               obscureText: _obscurePassword,
                               autocorrect: false,
                               style: TextStyle(
-                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                color: isDark
+                                    ? Colors.white
+                                    : const Color(0xFF0F172A),
                                 fontSize: 15,
                                 fontWeight: FontWeight.w800,
                               ),
@@ -1071,11 +1379,17 @@ class _OwnerSelfCredentialsSheetState extends ConsumerState<OwnerSelfCredentials
                         ),
                       ),
                       IconButton(
-                        onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                        onPressed: () => setState(
+                          () => _obscurePassword = !_obscurePassword,
+                        ),
                         icon: Icon(
-                          _obscurePassword ? LucideIcons.eyeOff : LucideIcons.eye,
+                          _obscurePassword
+                              ? LucideIcons.eyeOff
+                              : LucideIcons.eye,
                           size: 18,
-                          color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                          color: isDark
+                              ? Colors.white54
+                              : const Color(0xFF64748B),
                         ),
                       ),
                     ],
@@ -1086,10 +1400,18 @@ class _OwnerSelfCredentialsSheetState extends ConsumerState<OwnerSelfCredentials
                   children: [
                     TextButton.icon(
                       onPressed: _generatePassword,
-                      icon: const Icon(LucideIcons.sparkles, size: 15, color: amberColor),
+                      icon: const Icon(
+                        LucideIcons.sparkles,
+                        size: 15,
+                        color: amberColor,
+                      ),
                       label: Text(
                         'owner.staff.generate_password_btn'.tr(),
-                        style: const TextStyle(color: amberColor, fontSize: 12.5, fontWeight: FontWeight.w800),
+                        style: const TextStyle(
+                          color: amberColor,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                     const Spacer(),
@@ -1100,11 +1422,17 @@ class _OwnerSelfCredentialsSheetState extends ConsumerState<OwnerSelfCredentials
                           _passwordController.text = '1';
                         });
                       },
-                      icon: const Icon(LucideIcons.rotateCcw, size: 14, color: Colors.white60),
+                      icon: const Icon(
+                        LucideIcons.rotateCcw,
+                        size: 14,
+                        color: Colors.white60,
+                      ),
                       label: Text(
                         'owner.staff.reset_password_1_btn'.tr(),
                         style: TextStyle(
-                          color: isDark ? Colors.white70 : const Color(0xFF475569),
+                          color: isDark
+                              ? Colors.white70
+                              : const Color(0xFF475569),
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                         ),
@@ -1114,7 +1442,13 @@ class _OwnerSelfCredentialsSheetState extends ConsumerState<OwnerSelfCredentials
                 ),
                 if (_errorMessage != null) ...[
                   const SizedBox(height: 10),
-                  Text(_errorMessage!, style: const TextStyle(color: Colors.redAccent, fontSize: 12.5)),
+                  Text(
+                    _errorMessage!,
+                    style: const TextStyle(
+                      color: Colors.redAccent,
+                      fontSize: 12.5,
+                    ),
+                  ),
                 ],
                 const SizedBox(height: 16),
                 SizedBox(
@@ -1124,13 +1458,18 @@ class _OwnerSelfCredentialsSheetState extends ConsumerState<OwnerSelfCredentials
                     style: ElevatedButton.styleFrom(
                       backgroundColor: amberColor,
                       foregroundColor: const Color(0xFF090E18),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
                     ),
                     onPressed: _isLoading ? null : _save,
                     icon: const Icon(LucideIcons.save, size: 18),
                     label: Text(
                       'owner.salary_sheet.save_settings'.tr(),
-                      style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900),
+                      style: const TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
                   ),
                 ),

@@ -8,11 +8,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
+import 'package:swimming_school_app/features/auth/utils/auth_error_localizer.dart';
 import 'package:swimming_school_app/features/payment/models/branch_payment_config.dart';
 import 'package:swimming_school_app/features/payment/models/payment_receipt.dart';
 import 'package:swimming_school_app/features/payment/services/branch_payment_service.dart';
 import 'package:swimming_school_app/features/subscription/models/subscription_package.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
+import 'package:swimming_school_app/features/tenancy/services/branch_invitation_service.dart';
 
 /// Преміальний модальний діалог тестової оплати абонемента за ТЗ (Етап 9)
 /// Гарантує повну ізоляцію шлюзів (LiqPay для Києва, Stripe для Відня)
@@ -167,9 +169,25 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
     dynamic activeBranch,
     BranchPaymentConfig paymentConfig,
   ) {
+    final tenancyState = ref.read(tenancyControllerProvider);
+    final branchObj = tenancyState.availableBranches
+            .where((b) => b.id == widget.package.branchId)
+            .firstOrNull ??
+        BranchInvitationService.getRegisteredBranch(widget.package.branchId);
     final isVienna = widget.package.branchId == 'vienna';
-    final branchFlag = isVienna ? '🇦🇹' : '🇺🇦';
-    final branchTitle = isVienna ? 'CitySwim Vienna' : 'CitySwim Kyiv';
+    final useOnlineLiqPay = widget.package.branchId == 'kyiv' &&
+        paymentConfig.provider.toLowerCase() == 'liqpay';
+    final isBankTransferBranch = !useOnlineLiqPay;
+    final branchFlag = branchObj?.flagEmoji ?? (isVienna ? '🇦🇹' : '🇺🇦');
+    final branchTitle = isVienna
+        ? 'CitySwim Vienna'
+        : (widget.package.branchId == 'kyiv'
+            ? 'CitySwim Kyiv'
+            : (branchObj != null
+                ? (branchObj.name.toLowerCase().startsWith('cityswim')
+                    ? branchObj.name
+                    : 'CitySwim ${branchObj.name}')
+                : 'CitySwim ${widget.package.branchId}'));
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -219,12 +237,12 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                color: isVienna
+                color: isBankTransferBranch
                     ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.15)
                     : const Color(0xFF10B981).withValues(alpha: isDark ? 0.18 : 0.12),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: isVienna
+                  color: isBankTransferBranch
                       ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.4)
                       : const Color(0xFF10B981).withValues(alpha: 0.45),
                 ),
@@ -232,17 +250,17 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
               child: Row(
                 children: [
                   Icon(
-                    isVienna ? LucideIcons.landmark : LucideIcons.zap,
-                    color: isVienna
+                    isBankTransferBranch ? LucideIcons.landmark : LucideIcons.zap,
+                    color: isBankTransferBranch
                         ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
                         : (isDark ? const Color(0xFF34D399) : const Color(0xFF059669)),
                     size: 14,
                   ),
                   const SizedBox(width: 5),
                   Text(
-                    isVienna ? 'payment.bank_transfer_badge'.tr() : 'payment.liqpay_instant_badge'.tr(),
+                    isBankTransferBranch ? 'payment.bank_transfer_badge'.tr() : 'payment.liqpay_instant_badge'.tr(),
                     style: TextStyle(
-                      color: isVienna
+                      color: isBankTransferBranch
                           ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
                           : (isDark ? const Color(0xFF34D399) : const Color(0xFF059669)),
                       fontSize: 11,
@@ -352,11 +370,11 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
         ),
         const SizedBox(height: 18),
 
-        // Checkout content: LiqPay Online for Kyiv, Bank Transfer for Vienna
-        if (!isVienna)
+        // Checkout content: LiqPay Online for Kyiv, Bank Transfer for Vienna & all 3rd+ branches
+        if (useOnlineLiqPay)
           _buildKyivLiqPaySection(context, currentTheme, isDark, paymentConfig)
         else ...[
-          // Bank Requisites Pod (Vienna)
+          // Bank Requisites Pod (Vienna & Custom SaaS Branches)
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -439,7 +457,9 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
                 // Requisite fields with individual copy actions
                 _buildRequisiteItem(
                   label: 'payment.recipient_label'.tr(),
-                  value: paymentConfig.legalEntityDetails['companyName'] ?? (isVienna ? 'Andrii Forys' : 'ТОВ "СітіСвім Україна"'),
+                  value: (paymentConfig.legalEntityDetails['companyName'] ?? '').trim().isNotEmpty
+                      ? paymentConfig.legalEntityDetails['companyName']!
+                      : (isVienna ? 'Andrii Forys' : branchTitle),
                   icon: LucideIcons.userCheck,
                   context: context,
                   currentTheme: currentTheme,
@@ -448,7 +468,11 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
                 const SizedBox(height: 8),
                 _buildRequisiteItem(
                   label: 'IBAN',
-                  value: paymentConfig.legalEntityDetails['iban'] ?? (isVienna ? 'AT891400000910262955' : 'UA82305299000002600123456789'),
+                  value: (paymentConfig.legalEntityDetails['iban'] ?? '').trim().isNotEmpty
+                      ? paymentConfig.legalEntityDetails['iban']!
+                      : (isVienna
+                          ? 'AT891400000910262955'
+                          : (widget.package.branchId == 'kyiv' ? 'UA82305299000002600123456789' : '—')),
                   icon: LucideIcons.creditCard,
                   isMonospace: true,
                   isHighlight: true,
@@ -461,7 +485,9 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
                   _buildRequisiteItem(
                     label: (paymentConfig.legalEntityDetails['taxIdLabel'] ?? '').trim().isNotEmpty
                         ? paymentConfig.legalEntityDetails['taxIdLabel']!
-                        : (isVienna ? 'UID-Nummer' : 'ЄДРПОУ'),
+                        : BranchPaymentConfig.defaultTaxIdLabelForCountry(
+                            paymentConfig.legalEntityDetails['country'] ?? (isVienna ? 'AT' : 'UA'),
+                          ),
                     value: paymentConfig.legalEntityDetails['taxId']!,
                     icon: LucideIcons.fileText,
                     context: context,
@@ -1026,7 +1052,7 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
                   ),
                   _buildMetaBadge(
                     icon: LucideIcons.zap,
-                    text: 'Приват24',
+                    text: 'payment.privat24_badge'.tr(),
                     currentTheme: currentTheme,
                     isDark: isDark,
                   ),
@@ -1289,7 +1315,8 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
     bool isDark,
   ) {
     final isVienna = widget.package.branchId == 'vienna';
-    final isLiqPayCompleted = !isVienna || receipt.paymentGateway == 'LiqPay';
+    final isLiqPayCompleted = receipt.paymentGateway.toLowerCase() == 'liqpay' ||
+        (widget.package.branchId == 'kyiv' && receipt.paymentMethod != 'bank_transfer');
     final statusColor = isLiqPayCompleted ? const Color(0xFF10B981) : const Color(0xFFF59E0B);
 
     return Column(
@@ -1654,7 +1681,9 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
             });
           }
         } else if (status == 'failed') {
-          final err = orderData['errorMessage'] as String? ?? 'Помилка оплати в LiqPay';
+          final err =
+              orderData['errorMessage'] as String? ??
+              'payment.liqpay_failed_fallback'.tr();
           if (mounted) {
             setState(() {
               _isProcessing = false;
@@ -1668,7 +1697,7 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
       if (mounted) {
         setState(() {
           _isProcessing = false;
-          _errorMessage = e.toString().replaceAll('Exception: ', '');
+          _errorMessage = AuthErrorLocalizer.localize(e);
         });
       }
     }
@@ -1732,14 +1761,24 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
       }
     } catch (e, stack) {
       debugPrint('BranchPaymentModal: Payment error: $e\n$stack');
+      final rawMsg = e is StateError
+          ? e.message
+          : e.toString().replaceAll('Exception: ', '');
+      final friendlyMsg = rawMsg == 'payment.duplicate_pending_iban_err'
+          ? 'payment.duplicate_pending_iban_err'.tr()
+          : rawMsg;
       if (mounted) {
         setState(() {
           _isProcessing = false;
-          _errorMessage = e.toString().replaceAll('Exception: ', '');
+          _errorMessage = friendlyMsg;
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('payment.request_send_error'.tr(args: ['$e'])),
+            content: Text(
+              rawMsg == 'payment.duplicate_pending_iban_err'
+                  ? friendlyMsg
+                  : 'payment.request_send_error'.tr(args: [friendlyMsg]),
+            ),
             backgroundColor: Colors.redAccent,
           ),
         );

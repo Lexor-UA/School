@@ -414,8 +414,6 @@ class _GraduateChildSheetState extends ConsumerState<GraduateChildSheet> {
                           fontSize: 15.5,
                           fontWeight: FontWeight.bold,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     const SizedBox(width: 8),

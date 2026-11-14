@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:swimming_school_app/features/admin/controllers/admin_dashboard_controller.dart';
 import 'package:swimming_school_app/features/chat/models/chat_dialog.dart';
 import 'package:swimming_school_app/features/chat/models/chat_message.dart';
 import 'package:swimming_school_app/features/chat/repositories/chat_repository.dart';
@@ -42,25 +42,26 @@ final chatMessagesStreamProvider = StreamProvider.family<List<ChatMessage>, Stri
   return repo.streamMessages(dialogId);
 });
 
-// A provider that maps userId and name to user role ('coach', 'parent', 'admin')
-final usersRoleMapProvider = StreamProvider<Map<String, String>>((ref) {
+// A provider that maps userId and name to user role ('coach', 'parent', 'admin'),
+// sharing adminAllUsersDocsProvider instead of opening a duplicate 'users' listener.
+final usersRoleMapProvider = StreamProvider<Map<String, String>>((ref) async* {
   final user = ref.watch(authControllerProvider);
   if (user == null) {
-    return const Stream.empty();
+    yield const <String, String>{};
+    return;
   }
-  return FirebaseFirestore.instance.collection('users').snapshots().map((snapshot) {
-    final map = <String, String>{};
-    for (final doc in snapshot.docs) {
-      final data = doc.data();
-      final role = data['role']?.toString().toLowerCase() ?? 'parent';
-      map[doc.id] = role;
-      final name = data['name']?.toString().trim().toLowerCase();
-      if (name != null && name.isNotEmpty) {
-        map['name_$name'] = role;
-      }
+  final docs = await ref.watch(adminAllUsersDocsProvider.future);
+  final map = <String, String>{};
+  for (final doc in docs) {
+    final data = doc.data();
+    final role = data['role']?.toString().toLowerCase() ?? 'parent';
+    map[doc.id] = role;
+    final name = data['name']?.toString().trim().toLowerCase();
+    if (name != null && name.isNotEmpty) {
+      map['name_$name'] = role;
     }
-    return map;
-  });
+  }
+  yield map;
 });
 
 // Total unread dialogs count for Admin Support Center (only support/recovery, excluding coach_client)

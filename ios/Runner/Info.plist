@@ -34,11 +34,11 @@
 		<string>ru</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Нам потрібен доступ до камери для створення фото профілю та сканування QR-кодів.</string>
+	<string>CitySwim needs camera access to take profile photos and scan reception or family QR codes.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Нам потрібен доступ до галереї для вибору фото профілю.</string>
+	<string>CitySwim needs photo library access so you can choose a profile photo.</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>Додаток використовує Face ID для безпечного входу.</string>
+	<string>CitySwim uses Face ID for fast and secure sign-in to your account.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>UIBackgroundModes</key>
@@ -88,6 +88,8 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>FlutterDeepLinkingEnabled</key>
+	<true/>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -96,6 +98,16 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>com.googleusercontent.apps.720928546774-5q4bbigk2gjgh90qblrbk2gp2smecifp</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>city.swim.school</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>cityswim</string>
 			</array>
 		</dict>
 	</array>

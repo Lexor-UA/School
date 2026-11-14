@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -10,8 +9,9 @@ import 'package:swimming_school_app/features/schedule/controllers/schedule_contr
 import 'package:swimming_school_app/features/schedule/models/group_class.dart';
 import 'package:swimming_school_app/features/parent/presentation/parent_chat_screen.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
-import '../coach_class_attendees_sheet.dart';
+import 'package:swimming_school_app/features/auth/models/app_user.dart';
 import '../coach_dashboard.dart';
+import '../widgets/coach_swimmer_card.dart';
 
 class CoachSwimmersTab extends ConsumerStatefulWidget {
   const CoachSwimmersTab({super.key});
@@ -27,6 +27,46 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
   String _searchQuery = '';
   late AppThemeConfig _themeConfig;
   late bool _isLight;
+  Stream<QuerySnapshot<Map<String, dynamic>>>? _childrenStream;
+  Stream<QuerySnapshot<Map<String, dynamic>>>? _clientUsersStream;
+  String? _cachedBranchScopeKey;
+
+  void _ensureScopedStreams(AppUser? coach) {
+    final coachBranch = (coach?.branchId ?? 'kyiv').trim().toLowerCase();
+    final coachBranches = <String>{
+      if (coachBranch.isNotEmpty) coachBranch,
+      for (final b in (coach?.branchIds ?? const <String>[]))
+        if (b.trim().isNotEmpty) b.trim().toLowerCase(),
+    }.toList()
+      ..sort();
+    final scopeKey = coach == null ? '__anon__' : coachBranches.join(',');
+
+    if (_childrenStream != null &&
+        _clientUsersStream != null &&
+        _cachedBranchScopeKey == scopeKey) {
+      return;
+    }
+    _cachedBranchScopeKey = scopeKey;
+
+    final singleNonKyivBranch =
+        coachBranches.length == 1 && coachBranches.first != 'kyiv'
+            ? coachBranches.first
+            : null;
+
+    Query<Map<String, dynamic>> childQuery =
+        FirebaseFirestore.instance.collection('children');
+    Query<Map<String, dynamic>> userQuery = FirebaseFirestore.instance
+        .collection('users')
+        .where('role', whereIn: ['parent', 'client']);
+
+    if (singleNonKyivBranch != null) {
+      childQuery = childQuery.where('branchId', isEqualTo: singleNonKyivBranch);
+      userQuery = userQuery.where('branchId', isEqualTo: singleNonKyivBranch);
+    }
+
+    _childrenStream = childQuery.snapshots();
+    _clientUsersStream = userQuery.snapshots();
+  }
 
   @override
   void dispose() {
@@ -114,17 +154,19 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
               ),
               const SizedBox(width: 5),
               Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: isSelected
-                        ? Colors.white
-                        : (_isLight ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
-                    fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
-                    fontSize: 12,
-                    letterSpacing: 0.1,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: isSelected
+                          ? Colors.white
+                          : (_isLight ? const Color(0xFF475569) : const Color(0xFFCBD5E1)),
+                      fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
+                      fontSize: 12,
+                      letterSpacing: 0.1,
+                    ),
                   ),
                 ),
               ),
@@ -470,15 +512,14 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
       );
     }
 
-    // Stream children and clients to resolve swimmer details
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance.collection('children').snapshots(),
+    _ensureScopedStreams(coach);
+
+    // Stream children and clients to resolve swimmer details (memoized & branch-scoped)
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: _childrenStream,
       builder: (context, childSnap) {
-        return StreamBuilder<QuerySnapshot>(
-          stream: FirebaseFirestore.instance
-              .collection('users')
-              .where('role', whereIn: ['parent', 'client'])
-              .snapshots(),
+        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: _clientUsersStream,
           builder: (context, userSnap) {
             if (childSnap.connectionState == ConnectionState.waiting && !childSnap.hasData) {
               return SliverFillRemaining(
@@ -608,21 +649,27 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
                     final bool isAdult = item['isAdult'] as bool;
                     final classes = item['classes'] as List<GroupClass>?;
                     if (!isAdult && item['child'] != null) {
-                      return _buildSwimmerDirectoryCard(
-                        item['child'] as Child,
-                        index,
+                      return CoachSwimmerDirectoryCard(
+                        child: item['child'] as Child,
+                        index: index,
                         assignedClasses: classes,
                         isMyStudent: true,
+                        isLight: _isLight,
+                        themeConfig: _themeConfig,
+                        onOpenChat: _openCoachChatWithClient,
                       );
                     } else {
-                      return _buildAdultSwimmerCard(
-                        item['name'] as String,
-                        item['age'] as int?,
-                        index,
+                      return CoachAdultSwimmerCard(
+                        name: item['name'] as String,
+                        age: item['age'] as int?,
+                        index: index,
                         userId: item['id'] as String,
                         assignedClasses: classes,
                         branchId: item['branchId'] as String?,
                         isMyStudent: true,
+                        isLight: _isLight,
+                        themeConfig: _themeConfig,
+                        onOpenChat: _openCoachChatWithClient,
                       );
                     }
                   },
@@ -912,7 +959,12 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
       sliver: SliverList(
         delegate: SliverChildBuilderDelegate(
           (context, index) {
-            return _buildGroupCard(groups[index], index);
+            return CoachGroupCatalogCard(
+              group: groups[index],
+              index: index,
+              isLight: _isLight,
+              themeConfig: _themeConfig,
+            );
           },
           childCount: groups.length,
         ),
@@ -920,336 +972,18 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
     );
   }
 
-  Widget _buildGroupCard(GroupClass group, int index) {
-    final isAdult = group.isAdultOnly;
-    final enrolledCount = group.enrolledChildIds.length;
-    final capacity = group.maxCapacity > 0 ? group.maxCapacity : 10;
-    final fillRatio = (enrolledCount / capacity).clamp(0.0, 1.0);
-    final accentColor = isAdult
-        ? (_isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8))
-        : (_isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF));
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: _isLight
-              ? [
-                  Colors.white.withValues(alpha: 0.96),
-                  const Color(0xFFF8FAFC),
-                ]
-              : [
-                  const Color(0xFF0F2744),
-                  const Color(0xFF0A1B30),
-                ],
-        ),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: _isLight
-              ? const Color(0xFFBAE6FD).withValues(alpha: 0.85)
-              : const Color(0xFF1E4570),
-          width: 1.1,
-        ),
-        boxShadow: _isLight
-            ? [
-                BoxShadow(
-                  color: const Color(0xFF0369A1).withValues(alpha: 0.09),
-                  blurRadius: 18,
-                  offset: const Offset(0, 6),
-                ),
-                BoxShadow(
-                  color: Colors.white.withValues(alpha: 0.80),
-                  blurRadius: 1,
-                  offset: const Offset(0, -1),
-                ),
-              ]
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.35),
-                  blurRadius: 14,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-      ),
-      child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Row 1: Title + Category Badge
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            group.title,
-                            style: TextStyle(
-                              color: _themeConfig.textPrimary,
-                              fontSize: 17,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.2,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Row(
-                            children: [
-                              Icon(
-                                RegExp(r'\u0434\u0438\u0442\u044f\u0447|kid', caseSensitive: false).hasMatch(group.lane) ? LucideIcons.baby : LucideIcons.waves,
-                                size: 13,
-                                color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8),
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                group.lane.isNotEmpty ? group.lane : 'coach.sports_pool_fallback'.tr(),
-                                style: TextStyle(
-                                  color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8),
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
-                      decoration: BoxDecoration(
-                        color: accentColor.withValues(alpha: _isLight ? 0.10 : 0.18),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: accentColor.withValues(alpha: _isLight ? 0.35 : 0.50),
-                          width: 1,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: accentColor.withValues(alpha: _isLight ? 0.10 : 0.22),
-                            blurRadius: 10,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            isAdult ? LucideIcons.user : LucideIcons.users,
-                            size: 11,
-                            color: accentColor,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            isAdult ? 'coach.adults_caps'.tr() : 'coach.kids_caps'.tr(),
-                            style: TextStyle(
-                              color: accentColor,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 0.6,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 12),
-
-                // Row 2: Coach & Time
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                  decoration: BoxDecoration(
-                    color: _isLight
-                        ? const Color(0xFFF0F9FF)
-                        : const Color(0xFF081628),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: _isLight
-                          ? const Color(0xFFBAE6FD)
-                          : const Color(0xFF1E3E66),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Row(
-                          children: [
-                            Icon(
-                              LucideIcons.userCheck,
-                              size: 13,
-                              color: _isLight ? const Color(0xFF0284C7) : Colors.white70,
-                            ),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                group.coachName.isNotEmpty ? group.coachName : 'coach.school_coach_fallback'.tr(),
-                                style: TextStyle(
-                                  color: _themeConfig.textPrimary,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Row(
-                        children: [
-                          Icon(
-                            LucideIcons.clock3,
-                            size: 13,
-                            color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            '${DateFormat('HH:mm').format(group.branchStartTime)} \u2013 ${DateFormat('HH:mm').format(group.branchEndTime)}',
-                            style: TextStyle(
-                              color: _isLight ? const Color(0xFF0F172A) : Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 12),
-
-                // Row 3: Fill rate & Capacity Progress
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'coach.occupancy_count_of_max'.tr(args: ['$enrolledCount', '$capacity']),
-                      style: TextStyle(
-                        color: _themeConfig.textSecondary,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      '${(fillRatio * 100).toInt()}%',
-                      style: TextStyle(
-                        color: fillRatio >= 1.0
-                            ? const Color(0xFFF43F5E)
-                            : (_isLight ? const Color(0xFF059669) : const Color(0xFF10B981)),
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(5),
-                  child: Stack(
-                    children: [
-                      Container(
-                        height: 8,
-                        color: _isLight ? const Color(0xFFE0F2FE) : const Color(0xFF0F172A),
-                      ),
-                      FractionallySizedBox(
-                        widthFactor: fillRatio,
-                        child: Container(
-                          height: 8,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: fillRatio >= 1.0
-                                  ? [const Color(0xFFF43F5E), const Color(0xFFFB7185)]
-                                  : (_isLight
-                                      ? [const Color(0xFF0284C7), const Color(0xFF10B981)]
-                                      : [const Color(0xFF00E5FF), const Color(0xFF10B981)]),
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: (fillRatio >= 1.0
-                                        ? const Color(0xFFF43F5E)
-                                        : (_isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF)))
-                                    .withValues(alpha: _isLight ? 0.25 : 0.45),
-                                blurRadius: 8,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 14),
-
-                // Row 4: Action button - Open Group Attendees Sheet
-                InkWell(
-                  onTap: () => showCoachClassAttendeesSheet(context, group),
-                  borderRadius: BorderRadius.circular(14),
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 11),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: _isLight
-                            ? const [Color(0xFF0284C7), Color(0xFF0369A1)]
-                            : const [Color(0xFF00E5FF), Color(0xFF0284C7)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.45),
-                        width: 1.1,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: (_isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
-                              .withValues(alpha: _isLight ? 0.24 : 0.45),
-                          blurRadius: 14,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(LucideIcons.users, size: 15, color: Colors.white),
-                        const SizedBox(width: 8),
-                        Text(
-                          'coach.group_roster_count'.tr(args: ['$enrolledCount']),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.2,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-    ).animate().fadeIn(delay: (index * 40).ms);
-  }
-
   // ==========================================
   // TAB 1: ALL SWIMMERS & ADULT CLIENTS
   // ==========================================
   Widget _buildSwimmersSliver() {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance.collection('children').snapshots(),
+    final currentCoach = ref.watch(authControllerProvider);
+    _ensureScopedStreams(currentCoach);
+
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: _childrenStream,
       builder: (context, childSnap) {
-        return StreamBuilder<QuerySnapshot>(
-          stream: FirebaseFirestore.instance
-              .collection('users')
-              .where('role', whereIn: ['parent', 'client'])
-              .snapshots(),
+        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: _clientUsersStream,
           builder: (context, userSnap) {
             if (childSnap.connectionState == ConnectionState.waiting && !childSnap.hasData) {
               return SliverFillRemaining(
@@ -1397,19 +1131,25 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
                     final bool isAdult = item['isAdult'] as bool;
                     final bool isMyStudent = myEnrolledIds.contains(item['id']);
                     if (!isAdult && item['child'] != null) {
-                      return _buildSwimmerDirectoryCard(
-                        item['child'] as Child,
-                        index,
+                      return CoachSwimmerDirectoryCard(
+                        child: item['child'] as Child,
+                        index: index,
                         isMyStudent: isMyStudent,
+                        isLight: _isLight,
+                        themeConfig: _themeConfig,
+                        onOpenChat: _openCoachChatWithClient,
                       );
                     } else {
-                      return _buildAdultSwimmerCard(
-                        item['name'] as String,
-                        item['age'] as int?,
-                        index,
+                      return CoachAdultSwimmerCard(
+                        name: item['name'] as String,
+                        age: item['age'] as int?,
+                        index: index,
                         userId: item['id'] as String,
                         branchId: item['branchId'] as String?,
                         isMyStudent: isMyStudent,
+                        isLight: _isLight,
+                        themeConfig: _themeConfig,
+                        onOpenChat: _openCoachChatWithClient,
                       );
                     }
                   },
@@ -1421,582 +1161,6 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
         );
       },
     );
-  }
-
-  Widget _buildAdultSwimmerCard(
-    String name,
-    int? age,
-    int index, {
-    required String userId,
-    List<GroupClass>? assignedClasses,
-    String? branchId,
-    bool isMyStudent = false,
-  }) {
-    final adultChild = Child(
-      id: userId,
-      name: name,
-      age: age ?? 0,
-      level: 0,
-      parentId: 'adult_swimmer',
-      branchId: branchId ?? '',
-    );
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: _isLight
-              ? [
-                  Colors.white.withValues(alpha: 0.96),
-                  const Color(0xFFF8FAFC),
-                ]
-              : [
-                  const Color(0xFF0F2744),
-                  const Color(0xFF0A1B30),
-                ],
-        ),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: _isLight
-              ? const Color(0xFFBAE6FD).withValues(alpha: 0.85)
-              : const Color(0xFF1E4570),
-          width: 1.1,
-        ),
-        boxShadow: _isLight
-            ? [
-                BoxShadow(
-                  color: const Color(0xFF0369A1).withValues(alpha: 0.09),
-                  blurRadius: 18,
-                  offset: const Offset(0, 6),
-                ),
-                BoxShadow(
-                  color: Colors.white.withValues(alpha: 0.80),
-                  blurRadius: 1,
-                  offset: const Offset(0, -1),
-                ),
-              ]
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.35),
-                  blurRadius: 14,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(22),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(22),
-          onTap: () => showSwimmerDetailsSheet(context, adultChild, isMyStudent: isMyStudent),
-          splashColor: const Color(0xFF00E5FF).withValues(alpha: 0.15),
-          highlightColor: const Color(0xFF00E5FF).withValues(alpha: 0.08),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Row 1: Header (Avatar + Name & Adult Swimmer Badge + Chat Button + Chevron)
-                Row(
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF38BDF8), Color(0xFF0284C7)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.45),
-                          width: 1.5,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF0284C7).withValues(alpha: 0.40),
-                            blurRadius: 12,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Center(
-                        child: Text(
-                          name.isNotEmpty ? name[0].toUpperCase() : '?',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 19,
-                            letterSpacing: -0.5,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 13),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            name,
-                            style: TextStyle(
-                              color: _themeConfig.textPrimary,
-                              fontSize: 17,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.2,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 5),
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: _isLight ? const Color(0xFFE0F2FE) : const Color(0xFF0F172A),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: _isLight ? const Color(0xFF7DD3FC) : const Color(0xFF334155),
-                                    width: 1.0,
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      LucideIcons.user,
-                                      size: 11,
-                                      color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      (age != null && age > 0)
-                                          ? 'coach.adult_age_badge'.tr(args: ['$age'])
-                                          : 'coach.adult_swimmer'.tr(),
-                                      style: TextStyle(
-                                        color: _isLight ? const Color(0xFF0369A1) : const Color(0xFF38BDF8),
-                                        fontSize: 10.5,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: 0.1,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (isMyStudent && userId.isNotEmpty)
-                      GestureDetector(
-                        onTap: () => _openCoachChatWithClient(
-                          targetClientId: userId,
-                          targetClientName: name,
-                        ),
-                        child: Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: LinearGradient(
-                              colors: _isLight
-                                  ? const [Color(0xFF0284C7), Color(0xFF0369A1)]
-                                  : const [Color(0xFF00E5FF), Color(0xFF0284C7)],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: (_isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
-                                    .withValues(alpha: _isLight ? 0.24 : 0.35),
-                                blurRadius: 8,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: const Center(
-                            child: Icon(
-                              LucideIcons.messageCircle,
-                              color: Colors.white,
-                              size: 17,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-
-                if (assignedClasses != null && assignedClasses.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    children: assignedClasses.take(3).map((cls) {
-                      return Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: _isLight ? const Color(0xFFE0F2FE) : const Color(0xFF0F172A),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: _isLight ? const Color(0xFFBAE6FD) : const Color(0xFF334155),
-                            width: 1.0,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              LucideIcons.waves,
-                              size: 11,
-                              color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF),
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              cls.title,
-                              style: TextStyle(
-                                color: _isLight ? const Color(0xFF0369A1) : const Color(0xFF38BDF8),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ],
-
-                const SizedBox(height: 14),
-
-                const SizedBox(height: 14),
-
-                // Action: Swimmer Card (full width)
-                GestureDetector(
-                  onTap: () => showSwimmerDetailsSheet(context, adultChild, isMyStudent: isMyStudent),
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    decoration: BoxDecoration(
-                      color: _isLight ? const Color(0xFFF0F9FF) : const Color(0xFF081628),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: _isLight
-                            ? const Color(0xFFBAE6FD)
-                            : const Color(0xFF1E3E66),
-                        width: 1.2,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          LucideIcons.user,
-                          color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF),
-                          size: 16,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'coach.details_btn'.tr(),
-                          style: TextStyle(
-                            color: _isLight ? const Color(0xFF0284C7) : Colors.white,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.2,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    ).animate().fadeIn(delay: (index * 50).ms);
-  }
-
-  Widget _buildSwimmerDirectoryCard(
-    Child child,
-    int index, {
-    List<GroupClass>? assignedClasses,
-    bool isMyStudent = false,
-  }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: _isLight
-              ? [
-                  Colors.white.withValues(alpha: 0.96),
-                  const Color(0xFFF8FAFC),
-                ]
-              : [
-                  const Color(0xFF0F2744),
-                  const Color(0xFF0A1B30),
-                ],
-        ),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: _isLight
-              ? const Color(0xFFBAE6FD).withValues(alpha: 0.85)
-              : const Color(0xFF1E4570),
-          width: 1.1,
-        ),
-        boxShadow: _isLight
-            ? [
-                BoxShadow(
-                  color: const Color(0xFF0369A1).withValues(alpha: 0.09),
-                  blurRadius: 18,
-                  offset: const Offset(0, 6),
-                ),
-                BoxShadow(
-                  color: Colors.white.withValues(alpha: 0.80),
-                  blurRadius: 1,
-                  offset: const Offset(0, -1),
-                ),
-              ]
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.35),
-                  blurRadius: 14,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(22),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(22),
-          onTap: () => showSwimmerDetailsSheet(context, child, isMyStudent: isMyStudent),
-          splashColor: const Color(0xFF00E5FF).withValues(alpha: 0.15),
-          highlightColor: const Color(0xFF00E5FF).withValues(alpha: 0.08),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Row 1: Header (Avatar + Name & Level/XP + Chevron)
-                      Row(
-                        children: [
-                          Container(
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: LinearGradient(
-                                colors: _isLight
-                                    ? const [Color(0xFF0284C7), Color(0xFF0369A1)]
-                                    : const [Color(0xFF00E5FF), Color(0xFF0077B6)],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.45),
-                                width: 1.5,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: (_isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
-                                      .withValues(alpha: _isLight ? 0.24 : 0.40),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: Center(
-                              child: Text(
-                                child.name.isNotEmpty ? child.name[0].toUpperCase() : '?',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 19,
-                                  letterSpacing: -0.5,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 13),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  child.name,
-                                  style: TextStyle(
-                                    color: _themeConfig.textPrimary,
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.2,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                const SizedBox(height: 5),
-                                Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                                      decoration: BoxDecoration(
-                                        color: _isLight ? const Color(0xFFE0F2FE) : const Color(0xFF0F172A),
-                                        borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(
-                                          color: _isLight ? const Color(0xFF7DD3FC) : const Color(0xFF334155),
-                                          width: 1.0,
-                                        ),
-                                      ),
-                                      child: Text(
-                                        (child.currentAge ?? child.age ?? 0) > 0
-                                            ? '${child.currentAge ?? child.age} ${'common.years_short'.tr()}'
-                                            : 'coach.student_fallback'.tr(),
-                                        style: TextStyle(
-                                          color: _isLight ? const Color(0xFF0369A1) : const Color(0xFF38BDF8),
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.w800,
-                                          letterSpacing: 0.1,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (isMyStudent && child.parentId.isNotEmpty)
-                            GestureDetector(
-                              onTap: () => _openCoachChatWithClient(
-                                targetClientId: child.parentId,
-                                targetClientName: 'coach.parents_of_child'.tr(args: [child.name]),
-                                childName: child.name,
-                              ),
-                              child: Container(
-                                width: 36,
-                                height: 36,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  gradient: LinearGradient(
-                                    colors: _isLight
-                                        ? const [Color(0xFF0284C7), Color(0xFF0369A1)]
-                                        : const [Color(0xFF00E5FF), Color(0xFF0284C7)],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  ),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: (_isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF)).withValues(alpha: _isLight ? 0.24 : 0.35),
-                                      blurRadius: 8,
-                                      offset: const Offset(0, 2),
-                                    ),
-                                  ],
-                                ),
-                                child: const Center(
-                                  child: Icon(
-                                    LucideIcons.messageCircle,
-                                    color: Colors.white,
-                                    size: 17,
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-
-                      if (assignedClasses != null && assignedClasses.isNotEmpty) ...[
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 4,
-                          children: assignedClasses.take(3).map((cls) {
-                            return Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: _isLight ? const Color(0xFFE0F2FE) : const Color(0xFF0F172A),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: _isLight ? const Color(0xFFBAE6FD) : const Color(0xFF334155),
-                                  width: 1.0,
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    LucideIcons.waves,
-                                    size: 11,
-                                    color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    cls.title,
-                                    style: TextStyle(
-                                      color: _isLight ? const Color(0xFF0369A1) : const Color(0xFF38BDF8),
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                      ],
-
-                      const SizedBox(height: 14),
-
-                      const SizedBox(height: 14),
-
-                      // Action: Swimmer Card (full width)
-                      GestureDetector(
-                        onTap: () => showSwimmerDetailsSheet(context, child, isMyStudent: isMyStudent),
-                        child: Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                          decoration: BoxDecoration(
-                            color: _isLight ? const Color(0xFFF0F9FF) : const Color(0xFF081628),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: _isLight
-                                  ? const Color(0xFFBAE6FD)
-                                  : const Color(0xFF1E3E66),
-                              width: 1.2,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                LucideIcons.user,
-                                color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF),
-                                size: 16,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                'coach.details_btn'.tr(),
-                                style: TextStyle(
-                                  color: _isLight ? const Color(0xFF0284C7) : Colors.white,
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.2,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-    ).animate().fadeIn(delay: (index * 50).ms);
   }
 }
 

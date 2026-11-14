@@ -18,6 +18,7 @@ import 'admin_calendar_screen.dart';
 import 'admin_clients_screen.dart';
 import 'admin_coaches_screen.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
+import 'package:swimming_school_app/features/admin/controllers/admin_dashboard_controller.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
 import 'package:swimming_school_app/features/auth/models/app_user.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
@@ -139,150 +140,139 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
               ],
             ],
           ),
-          child: StreamBuilder<QuerySnapshot>(
-            stream: FirebaseFirestore.instance.collection('users').snapshots(),
-            builder: (context, usersSnapshot) {
-              return StreamBuilder<QuerySnapshot>(
-                stream: FirebaseFirestore.instance.collection('children').snapshots(),
-                builder: (context, childrenSnapshot) {
-                  final allUsers = usersSnapshot.data?.docs ?? [];
-                  final allChildren = childrenSnapshot.data?.docs ?? [];
+          child: Builder(
+            builder: (context) {
+              final allUsers = ref.watch(adminAllUsersDocsProvider).value ??
+                  const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+              final allChildren = ref.watch(adminAllChildrenProvider).value ??
+                  const <Map<String, dynamic>>[];
 
-                  final currentUser = ref.watch(authControllerProvider);
-                  final tenancyState = ref.watch(tenancyControllerProvider);
-                  final effectiveBranch = ref.watch(effectiveBranchProvider);
-                  final isOwnerOrSuper = currentUser?.role == UserRole.owner ||
-                      currentUser?.role == UserRole.superAdmin;
-                  final isAllLocations = isOwnerOrSuper && tenancyState.isAllLocationsSelected;
-                  final activeBranchId = isAllLocations ? tenancyState.activeBranchId : effectiveBranch.id;
+              final currentUser = ref.watch(authControllerProvider);
+              final tenancyState = ref.watch(tenancyControllerProvider);
+              final effectiveBranch = ref.watch(effectiveBranchProvider);
+              final isOwnerOrSuper = currentUser?.role == UserRole.owner ||
+                  currentUser?.role == UserRole.superAdmin;
+              final isAllLocations = isOwnerOrSuper && tenancyState.isAllLocationsSelected;
+              final activeBranchId = isAllLocations ? tenancyState.activeBranchId : effectiveBranch.id;
 
-                  // Categorize users with branch isolation
-                  final clients = allUsers.where((u) {
-                    final data = u.data() as Map<String, dynamic>;
-                    if ((data['role'] ?? '') != 'parent') return false;
-                    if (isAllLocations) return true;
-                    return (data['branchId'] as String? ?? 'kyiv') == activeBranchId;
-                  }).toList();
+              // Categorize users with branch isolation
+              final clients = allUsers.where((u) {
+                final data = u.data();
+                if ((data['role'] ?? '') != 'parent') return false;
+                if (isAllLocations) return true;
+                return (data['branchId'] as String? ?? 'kyiv') == activeBranchId;
+              }).toList();
 
-                  final coaches = allUsers.where((u) {
-                    final data = u.data() as Map<String, dynamic>;
-                    if ((data['role'] ?? '') != 'coach') return false;
-                    if (isAllLocations) return true;
-                    final bId = data['branchId'] as String? ?? 'kyiv';
-                    final bIds = (data['branchIds'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [bId];
-                    return bId == activeBranchId || bIds.contains(activeBranchId);
-                  }).toList();
+              final coaches = allUsers.where((u) {
+                final data = u.data();
+                if ((data['role'] ?? '') != 'coach') return false;
+                if (isAllLocations) return true;
+                final bId = data['branchId'] as String? ?? 'kyiv';
+                final bIds = (data['branchIds'] as List<dynamic>?)
+                        ?.map((e) => e.toString())
+                        .toList() ??
+                    [bId];
+                return bId == activeBranchId || bIds.contains(activeBranchId);
+              }).toList();
 
-                  final children = isAllLocations
-                      ? allChildren
-                      : allChildren.where((ch) {
-                          final data = ch.data() as Map<String, dynamic>;
-                          return (data['branchId'] as String? ?? 'kyiv') == activeBranchId;
-                        }).toList();
+              final children = isAllLocations
+                  ? allChildren
+                  : allChildren.where((data) {
+                      return (data['branchId'] as String? ?? 'kyiv') == activeBranchId;
+                    }).toList();
 
-                  final branchClasses = isAllLocations
-                      ? allClasses
-                      : allClasses.where((cl) => cl.branchId == activeBranchId).toList();
+              final branchClasses = isAllLocations
+                  ? allClasses
+                  : allClasses.where((cl) => cl.branchId == activeBranchId).toList();
 
-                  final branchSubscriptions = isAllLocations
-                      ? allSubscriptions
-                      : allSubscriptions.where((s) => s.branchId == activeBranchId).toList();
+              final branchSubscriptions = isAllLocations
+                  ? allSubscriptions
+                  : allSubscriptions.where((s) => s.branchId == activeBranchId).toList();
 
-                  // Filter results based on search query
-                  final q = _query.toLowerCase().trim();
+              // Filter results based on search query
+              final q = _query.toLowerCase().trim();
 
-                  final matchingClients = clients.where((c) {
-                    if (_selectedCategoryIndex != 0 && _selectedCategoryIndex != 1) return false;
-                    if (q.isEmpty) return true;
-                    final d = c.data() as Map<String, dynamic>;
-                    final name = (d['name'] ?? '').toString().toLowerCase();
-                    final phone = (d['phone'] ?? '').toString().toLowerCase();
-                    final login = (d['loginId'] ?? '').toString().toLowerCase();
-                    return name.contains(q) || phone.contains(q) || login.contains(q);
-                  }).toList();
+              final matchingClients = clients.where((c) {
+                if (_selectedCategoryIndex != 0 && _selectedCategoryIndex != 1) return false;
+                if (q.isEmpty) return true;
+                final d = c.data();
+                final name = (d['name'] ?? '').toString().toLowerCase();
+                final phone = (d['phone'] ?? '').toString().toLowerCase();
+                final login = (d['loginId'] ?? '').toString().toLowerCase();
+                return name.contains(q) || phone.contains(q) || login.contains(q);
+              }).toList();
 
-                  final matchingChildren = children.where((ch) {
-                    if (_selectedCategoryIndex != 0 && _selectedCategoryIndex != 4) return false;
-                    if (q.isEmpty) return true;
-                    final d = ch.data() as Map<String, dynamic>;
-                    final name = (d['name'] ?? '').toString().toLowerCase();
-                    return name.contains(q);
-                  }).toList();
+              final matchingChildren = children.where((d) {
+                if (_selectedCategoryIndex != 0 && _selectedCategoryIndex != 4) return false;
+                if (q.isEmpty) return true;
+                final name = (d['name'] ?? '').toString().toLowerCase();
+                return name.contains(q);
+              }).toList();
 
-                  final matchingCoaches = coaches.where((co) {
-                    if (_selectedCategoryIndex != 0 && _selectedCategoryIndex != 5) return false;
-                    if (q.isEmpty) return true;
-                    final d = co.data() as Map<String, dynamic>;
-                    final name = (d['name'] ?? '').toString().toLowerCase();
-                    final phone = (d['phone'] ?? '').toString().toLowerCase();
-                    final login = (d['loginId'] ?? '').toString().toLowerCase();
-                    return name.contains(q) || phone.contains(q) || login.contains(q);
-                  }).toList();
+              final matchingCoaches = coaches.where((co) {
+                if (_selectedCategoryIndex != 0 && _selectedCategoryIndex != 5) return false;
+                if (q.isEmpty) return true;
+                final d = co.data();
+                final name = (d['name'] ?? '').toString().toLowerCase();
+                final phone = (d['phone'] ?? '').toString().toLowerCase();
+                final login = (d['loginId'] ?? '').toString().toLowerCase();
+                return name.contains(q) || phone.contains(q) || login.contains(q);
+              }).toList();
 
-                  final matchingClasses = branchClasses.where((cl) {
-                    if (_selectedCategoryIndex != 0 && _selectedCategoryIndex != 3) return false;
-                    if (q.isEmpty) return true;
-                    final title = cl.title.toLowerCase();
-                    final coach = cl.coachName.toLowerCase();
-                    final lane = cl.lane.toLowerCase();
-                    final cat = cl.category.toLowerCase();
-                    return title.contains(q) || coach.contains(q) || lane.contains(q) || cat.contains(q);
-                  }).toList();
+              final matchingClasses = branchClasses.where((cl) {
+                if (_selectedCategoryIndex != 0 && _selectedCategoryIndex != 3) return false;
+                if (q.isEmpty) return true;
+                final title = cl.title.toLowerCase();
+                final coach = cl.coachName.toLowerCase();
+                final lane = cl.lane.toLowerCase();
+                final cat = cl.category.toLowerCase();
+                return title.contains(q) || coach.contains(q) || lane.contains(q) || cat.contains(q);
+              }).toList();
 
-                  final matchingSubs = branchSubscriptions.where((s) {
-                    if (_selectedCategoryIndex != 0 && _selectedCategoryIndex != 2) return false;
-                    if (q.isEmpty) return true;
-                    final sName = (s.serviceName ?? '').toLowerCase();
-                    final oName = (s.ownerName ?? '').toLowerCase();
-                    final uId = s.userId.toLowerCase();
-                    return sName.contains(q) || oName.contains(q) || uId.contains(q);
-                  }).toList();
+              final matchingSubs = branchSubscriptions.where((s) {
+                if (_selectedCategoryIndex != 0 && _selectedCategoryIndex != 2) return false;
+                if (q.isEmpty) return true;
+                final sName = (s.serviceName ?? '').toLowerCase();
+                final oName = (s.ownerName ?? '').toLowerCase();
+                final uId = s.userId.toLowerCase();
+                return sName.contains(q) || oName.contains(q) || uId.contains(q);
+              }).toList();
 
-                  final totalResults = matchingClients.length +
-                      matchingSubs.length +
-                      matchingClasses.length +
-                      matchingChildren.length +
-                      matchingCoaches.length;
+              final totalResults = matchingClients.length +
+                  matchingSubs.length +
+                  matchingClasses.length +
+                  matchingChildren.length +
+                  matchingCoaches.length;
 
-                  return Column(
-                    children: [
-                      // 1. Drag Handle & Header
-                      _buildHeader(context),
-
-                      // 2. Search Input Field
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-                        child: _buildSearchInputField(),
-                      ),
-
-                      // 3. Category Filter Chips Bar
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        child: _buildCategoryChips(),
-                      ),
-
-                      const SizedBox(height: 4),
-
-                      // 4. Content (Empty State suggestions or Results List)
-                      Expanded(
-                        child: (q.isEmpty && _selectedCategoryIndex == 0)
-                            ? _buildEmptyOrSuggestionsView(
-                                recentClients: clients.take(4).toList(),
-                                upcomingClasses: allClasses.take(3).toList(),
-                              )
-                            : _buildResultsList(
-                                totalResults: totalResults,
-                                matchingClients: matchingClients,
-                                matchingChildren: matchingChildren,
-                                matchingCoaches: matchingCoaches,
-                                matchingClasses: matchingClasses,
-                                matchingSubs: matchingSubs,
-                                allUsersMap: {for (var u in allUsers) u.id: u.data() as Map<String, dynamic>},
-                              ),
-                      ),
-                    ],
-                  );
-                },
+              return Column(
+                children: [
+                  _buildHeader(context),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                    child: _buildSearchInputField(),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    child: _buildCategoryChips(),
+                  ),
+                  const SizedBox(height: 4),
+                  Expanded(
+                    child: (q.isEmpty && _selectedCategoryIndex == 0)
+                        ? _buildEmptyOrSuggestionsView(
+                            recentClients: clients.take(4).toList(),
+                            upcomingClasses: branchClasses.take(3).toList(),
+                          )
+                        : _buildResultsList(
+                            totalResults: totalResults,
+                            matchingClients: matchingClients,
+                            matchingChildren: matchingChildren,
+                            matchingCoaches: matchingCoaches,
+                            matchingClasses: matchingClasses,
+                            matchingSubs: matchingSubs,
+                            allUsersMap: {for (final u in allUsers) u.id: u.data()},
+                          ),
+                  ),
+                ],
               );
             },
           ),
@@ -698,7 +688,7 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
                 name: d['name'] ?? 'admin.client_default_name'.tr(),
                 phone: d['phone'] ?? '',
                 loginId: d['loginId'] ?? '',
-                password: (d['password'] as String?) ?? '1',
+                password: '••••••',
               );
             }),
           ],
@@ -808,7 +798,6 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
                         fontSize: 13.5,
                         fontWeight: FontWeight.bold,
                       ),
-                      overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -818,7 +807,6 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
                         fontSize: 11,
                         fontWeight: FontWeight.w500,
                       ),
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
@@ -836,7 +824,7 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
   Widget _buildResultsList({
     required int totalResults,
     required List<QueryDocumentSnapshot> matchingClients,
-    required List<QueryDocumentSnapshot> matchingChildren,
+    required List<Map<String, dynamic>> matchingChildren,
     required List<QueryDocumentSnapshot> matchingCoaches,
     required List<GroupClass> matchingClasses,
     required List<Subscription> matchingSubs,
@@ -922,7 +910,7 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
               name: d['name'] ?? 'admin.client_default_name'.tr(),
               phone: d['phone'] ?? '',
               loginId: d['loginId'] ?? '',
-              password: (d['password'] as String?) ?? '1',
+              password: '••••••',
             );
           }),
           const SizedBox(height: 14),
@@ -945,14 +933,12 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
         // 4. Діти
         if (showChildren) ...[
           _buildResultSectionHeader('admin.search_section_children'.tr(), LucideIcons.waves, const Color(0xFF38BDF8), matchingChildren.length),
-          ...matchingChildren.map((ch) {
-            final d = ch.data() as Map<String, dynamic>;
+          ...matchingChildren.map((d) {
             final parentId = d['parentId'] as String?;
             final parentName = parentId != null ? (allUsersMap[parentId]?['name'] ?? 'admin.parents_label'.tr()) : 'admin.unknown_label'.tr();
             return _buildChildResultRow(
               childName: d['name'] ?? 'admin.swimmer_default_name'.tr(),
-              level: d['level'] ?? 1,
-              xp: d['xp'] ?? 0,
+              age: (d['age'] as num?)?.toInt(),
               parentName: parentName,
             );
           }),
@@ -1235,8 +1221,7 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
 
   Widget _buildChildResultRow({
     required String childName,
-    required int level,
-    required int xp,
+    int? age,
     required String parentName,
   }) {
     return Container(
@@ -1330,42 +1315,43 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
               ],
             ),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: _isDark
-                    ? const [
-                        Color(0xFF00E5FF),
-                        Color(0xFF0284C7),
-                      ]
-                    : const [
-                        Color(0xFF0284C7),
-                        Color(0xFF0369A1),
-                      ],
-              ),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.40),
-                width: 1,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: (_isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: _isDark ? 0.35 : 0.22),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
+          if (age != null)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: _isDark
+                      ? const [
+                          Color(0xFF00E5FF),
+                          Color(0xFF0284C7),
+                        ]
+                      : const [
+                          Color(0xFF0284C7),
+                          Color(0xFF0369A1),
+                        ],
                 ),
-              ],
-            ),
-            child: Text(
-              'admin.search_level_badge'.tr(namedArgs: {'level': '$level'}),
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.40),
+                  width: 1,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: (_isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: _isDark ? 0.35 : 0.22),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Text(
+                '${'common.age'.tr()}: $age',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
-          ),
         ],
       ),
     );

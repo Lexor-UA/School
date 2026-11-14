@@ -822,8 +822,6 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.2,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -837,8 +835,6 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),

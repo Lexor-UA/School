@@ -60,7 +60,6 @@ void main() {
       parentId: 'adult_swimmer',
       name: 'Fox',
       age: 23,
-      level: 0,
       branchId: 'vienna',
     );
 

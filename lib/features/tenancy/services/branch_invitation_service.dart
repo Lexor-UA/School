@@ -136,6 +136,11 @@ class BranchInvitationService {
     _registeredBranches[branch.id.trim().toLowerCase()] = branch;
   }
 
+  /// Looks up a registered branch by ID (returns null if unknown)
+  static Branch? getRegisteredBranch(String branchId) {
+    return _registeredBranches[branchId.trim().toLowerCase()];
+  }
+
   /// Removes a deleted dynamic branch from the registry
   static void removeBranch(String branchId) {
     final key = branchId.trim().toLowerCase();
@@ -180,8 +185,15 @@ class BranchInvitationService {
         return normalizeBranchId(queryBranch);
       }
 
-      // Check path segments /register/vienna
+      // Check custom-scheme host: cityswim://register/<branch>
       final pathSegments = uri.pathSegments;
+      if (uri.scheme.toLowerCase() == deepLinkScheme &&
+          uri.host.toLowerCase() == 'register' &&
+          pathSegments.isNotEmpty) {
+        return normalizeBranchId(pathSegments.first);
+      }
+
+      // Check path segments /register/vienna
       final regIndex = pathSegments.indexOf('register');
       if (regIndex != -1 && regIndex + 1 < pathSegments.length) {
         return normalizeBranchId(pathSegments[regIndex + 1]);

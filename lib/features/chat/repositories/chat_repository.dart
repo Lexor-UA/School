@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:swimming_school_app/features/chat/models/chat_dialog.dart';
 import 'package:swimming_school_app/features/chat/models/chat_message.dart';
 
@@ -6,6 +7,24 @@ class ChatRepository {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
 
   CollectionReference get _chats => _firestore.collection('chats');
+
+  static String _trOrFallback(
+    String key,
+    String fallback, {
+    Map<String, String>? namedArgs,
+  }) {
+    try {
+      final translated = namedArgs != null
+          ? key.tr(namedArgs: namedArgs)
+          : key.tr();
+      if (translated == key || translated.trim().isEmpty) {
+        return fallback;
+      }
+      return translated;
+    } catch (_) {
+      return fallback;
+    }
+  }
 
   /// Stream all dialogs for the Admin Support & Monitoring Center
   Stream<List<ChatDialog>> streamAdminDialogs({String? branchId}) {
@@ -153,7 +172,7 @@ class ChatRepository {
 
     final summaryText = text.isNotEmpty
         ? text
-        : (imageUrl != null ? '📷 Фотографія' : '');
+        : (imageUrl != null ? _trOrFallback('chat.photo_attachment', '📷 Фотографія') : '');
 
     final dialogRef = _chats.doc(dialogId);
     batch.set(dialogRef, {
@@ -188,27 +207,46 @@ class ChatRepository {
       notifActionType = 'coach_chat';
       if (isCoachSender) {
         targetUserId = clientId;
-        final cName = (coachName != null && coachName.trim().isNotEmpty) ? ' ${coachName.trim()}' : '';
-        notifTitle = 'Повідомлення від тренера$cName';
+        final trimmedCoach = coachName?.trim() ?? '';
+        notifTitle = trimmedCoach.isNotEmpty
+            ? _trOrFallback(
+                'chat.push_from_coach_named',
+                'Повідомлення від тренера $trimmedCoach',
+                namedArgs: {'name': trimmedCoach},
+              )
+            : _trOrFallback('chat.push_from_coach', 'Повідомлення від тренера');
       } else {
         targetUserId = coachId ?? '';
-        notifTitle = clientName.trim().isNotEmpty
-            ? 'Повідомлення від ${clientName.trim()}'
-            : 'Нове повідомлення від клієнта';
+        final trimmedClient = clientName.trim();
+        notifTitle = trimmedClient.isNotEmpty
+            ? _trOrFallback(
+                'chat.push_from_client_named',
+                'Повідомлення від $trimmedClient',
+                namedArgs: {'name': trimmedClient},
+              )
+            : _trOrFallback('chat.push_from_client', 'Нове повідомлення від клієнта');
       }
     } else {
       notifActionType = 'chat';
       if (isAdminSender) {
         targetUserId = clientId;
-        notifTitle = 'Повідомлення від адміністратора';
+        notifTitle = _trOrFallback(
+          'chat.push_from_admin',
+          'Повідомлення від адміністратора',
+        );
       } else {
         final normBranch = (branchId ?? '').trim().toLowerCase();
         targetUserId = (normBranch.isEmpty || normBranch == 'kyiv')
             ? 'admin'
             : 'admin_$normBranch';
-        notifTitle = clientName.trim().isNotEmpty
-            ? 'Нове повідомлення: ${clientName.trim()}'
-            : 'Нове звернення у підтримку';
+        final trimmedClient = clientName.trim();
+        notifTitle = trimmedClient.isNotEmpty
+            ? _trOrFallback(
+                'chat.push_support_from_client',
+                'Нове повідомлення: $trimmedClient',
+                namedArgs: {'name': trimmedClient},
+              )
+            : _trOrFallback('chat.push_support_new', 'Нове звернення у підтримку');
       }
     }
 
@@ -223,7 +261,10 @@ class ChatRepository {
         'actionType': notifActionType,
         'dialogId': dialogId,
         'senderId': senderId,
-        'senderName': senderName ?? (isAdminSender ? 'Адміністратор' : (isCoachSender ? coachName : clientName)),
+        'senderName': senderName ??
+            (isAdminSender
+                ? _trOrFallback('chat.sender_admin', 'Адміністратор')
+                : (isCoachSender ? coachName : clientName)),
         'icon': 'messageSquare',
         'isRead': false,
         'timestamp': Timestamp.fromDate(now),

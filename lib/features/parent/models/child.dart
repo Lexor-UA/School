@@ -1,8 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-import 'package:swimming_school_app/features/auth/models/app_user.dart';
-
 part 'child.freezed.dart';
 part 'child.g.dart';
 
@@ -15,10 +13,6 @@ abstract class Child with _$Child {
     int? age,
     @TimestampConverter() DateTime? birthDate,
     @Default('0xFF40C4FF') String colorHex, // Default cyan-ish
-    @Default(1) int level,
-    @Default(0) int xp,
-    @Default(100) int maxXp,
-    @Default([]) List<Achievement> achievements,
     @Default('cityswim') String organizationId,
     @Default('kyiv') String branchId,
   }) = _Child;

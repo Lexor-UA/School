@@ -72,7 +72,7 @@ void main() {
       expect(loc.pools.length, 1);
 
       final pool = loc.pools.first;
-      expect(pool.name, 'Головний басейн 25м');
+      expect(pool.name, 'Спортивний басейн 25м');
       expect(pool.lengthMeters, 25);
       expect(pool.lanes.length, 4);
       expect(pool.lanes, [

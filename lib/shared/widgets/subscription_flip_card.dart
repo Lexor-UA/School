@@ -148,7 +148,16 @@ class _SubscriptionFlipCardState extends State<SubscriptionFlipCard> with Single
 
   Widget _buildBack() {
     final sub = widget.currentSub;
-    final qrData = sub != null ? 'SWIM_SUB:${sub.id}:${sub.userId}' : 'Unknown_User_ID';
+    final now = DateTime.now();
+    final bool isPendingApproval = sub != null && sub.pendingApproval == true;
+    final DateTime? subExpiry = sub?.expiryDate as DateTime?;
+    final int subRemaining = (sub?.remainingClasses as int?) ?? 0;
+    final bool canShowQr = sub != null &&
+        sub.isActive == true &&
+        !isPendingApproval &&
+        subRemaining > 0 &&
+        (subExpiry == null || subExpiry.isAfter(now));
+    final qrData = canShowQr ? 'SWIM_SUB:${sub.id}:${sub.userId}' : '';
 
     return Center(
       child: ConstrainedBox(
@@ -168,7 +177,11 @@ class _SubscriptionFlipCardState extends State<SubscriptionFlipCard> with Single
                   colorFilter: ColorFilter.mode(Colors.black54, BlendMode.darken),
                 ),
                 borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: const Color(0xFF00E5FF).withValues(alpha: 0.28), width: 1.2),
+                border: Border.all(
+                  color: (isPendingApproval ? const Color(0xFFF59E0B) : const Color(0xFF00E5FF))
+                      .withValues(alpha: 0.28),
+                  width: 1.2,
+                ),
               ),
               child: Stack(
                 children: [
@@ -181,7 +194,8 @@ class _SubscriptionFlipCardState extends State<SubscriptionFlipCard> with Single
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                           colors: [
-                            const Color(0xFF0284C7).withValues(alpha: 0.25),
+                            (isPendingApproval ? const Color(0xFFD97706) : const Color(0xFF0284C7))
+                                .withValues(alpha: 0.25),
                             Colors.transparent,
                             Colors.black.withValues(alpha: 0.5),
                           ],
@@ -211,16 +225,46 @@ class _SubscriptionFlipCardState extends State<SubscriptionFlipCard> with Single
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                               decoration: BoxDecoration(
-                                color: Colors.cyanAccent.withValues(alpha: 0.15),
+                                color: (canShowQr
+                                        ? Colors.cyanAccent
+                                        : (isPendingApproval ? const Color(0xFFF59E0B) : Colors.blueGrey))
+                                    .withValues(alpha: 0.16),
                                 borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: Colors.cyanAccent.withValues(alpha: 0.4), width: 0.8),
+                                border: Border.all(
+                                  color: (canShowQr
+                                          ? Colors.cyanAccent
+                                          : (isPendingApproval ? const Color(0xFFFBBF24) : Colors.white38))
+                                      .withValues(alpha: 0.45),
+                                  width: 0.8,
+                                ),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(LucideIcons.shieldCheck, color: Colors.cyanAccent, size: 12),
+                                  Icon(
+                                    canShowQr
+                                        ? LucideIcons.shieldCheck
+                                        : (isPendingApproval ? LucideIcons.clock : LucideIcons.lock),
+                                    color: canShowQr
+                                        ? Colors.cyanAccent
+                                        : (isPendingApproval ? const Color(0xFFFBBF24) : Colors.white70),
+                                    size: 12,
+                                  ),
                                   const SizedBox(width: 4),
-                                  Text('parent.card_verified'.tr(), style: const TextStyle(color: Colors.cyanAccent, fontSize: 9, fontWeight: FontWeight.bold)),
+                                  Text(
+                                    canShowQr
+                                        ? 'parent.card_verified'.tr()
+                                        : (isPendingApproval
+                                            ? 'parent.payment_under_review_short'.tr()
+                                            : 'parent.qr_locked_badge'.tr()),
+                                    style: TextStyle(
+                                      color: canShowQr
+                                          ? Colors.cyanAccent
+                                          : (isPendingApproval ? const Color(0xFFFBBF24) : Colors.white70),
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
@@ -246,37 +290,77 @@ class _SubscriptionFlipCardState extends State<SubscriptionFlipCard> with Single
 
                         const Spacer(),
 
-                        // Center QR Code with Glowing Frame
-                        Center(
-                          child: GestureDetector(
-                            onTap: () => _showFullScreenQr(context, qrData),
+                        if (canShowQr)
+                          Center(
+                            child: GestureDetector(
+                              onTap: () => _showFullScreenQr(context, qrData),
+                              child: Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(15),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFF00E5FF).withValues(alpha: 0.4),
+                                      blurRadius: 12,
+                                      spreadRadius: 2,
+                                    ),
+                                  ],
+                                ),
+                                child: QrImageView(
+                                  data: qrData,
+                                  version: QrVersions.auto,
+                                  size: 80.0,
+                                  backgroundColor: Colors.white,
+                                ),
+                              ),
+                            ),
+                          )
+                        else
+                          Center(
                             child: Container(
-                              padding: const EdgeInsets.all(6),
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                               decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(15),
+                                color: Colors.black.withValues(alpha: 0.45),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: (isPendingApproval ? const Color(0xFFF59E0B) : Colors.white54)
+                                      .withValues(alpha: 0.45),
+                                  width: 1.1,
+                                ),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: const Color(0xFF00E5FF).withValues(alpha: 0.4),
-                                    blurRadius: 12,
-                                    spreadRadius: 2,
+                                    color: (isPendingApproval ? const Color(0xFFF59E0B) : Colors.black)
+                                        .withValues(alpha: 0.22),
+                                    blurRadius: 14,
                                   ),
                                 ],
                               ),
-                              child: Stack(
-                                alignment: Alignment.center,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  QrImageView(
-                                    data: qrData,
-                                    version: QrVersions.auto,
-                                    size: 80.0,
-                                    backgroundColor: Colors.white,
+                                  Icon(
+                                    isPendingApproval ? LucideIcons.clock : LucideIcons.lock,
+                                    color: isPendingApproval ? const Color(0xFFFBBF24) : Colors.white70,
+                                    size: 24,
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    isPendingApproval
+                                        ? 'parent.qr_locked_pending_approval'.tr()
+                                        : 'parent.qr_locked_inactive'.tr(),
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: isPendingApproval ? const Color(0xFFFDE68A) : Colors.white70,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      height: 1.25,
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
                           ),
-                        ),
 
                         const SizedBox(height: 5),
                         Center(
@@ -302,8 +386,6 @@ class _SubscriptionFlipCardState extends State<SubscriptionFlipCard> with Single
                               shadows: const [Shadow(color: Colors.black87, blurRadius: 3, offset: Offset(1, 1))],
                             ),
                             textAlign: TextAlign.center,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ],

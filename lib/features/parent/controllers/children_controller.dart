@@ -1,12 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:collection/collection.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:swimming_school_app/features/parent/models/child.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
+import 'package:swimming_school_app/features/auth/services/auth_gateway_client.dart';
 import 'package:swimming_school_app/features/parent/controllers/family_controller.dart';
-import 'package:swimming_school_app/shared/utils/password_security_helper.dart';
+import 'package:swimming_school_app/features/schedule/services/schedule_domain_engine.dart';
 
 part 'children_controller.g.dart';
 
@@ -96,74 +96,97 @@ class ChildrenController extends _$ChildrenController {
     final batch = db.batch();
 
     try {
-      // 1. Clean up child from any scheduled classes
+      // 1. Clean up child ONLY from future un-attended classes (preserving past/attended history for coach payroll)
       final classesSnap = await db
           .collection('classes')
           .where('enrolledChildIds', arrayContains: childId)
           .get();
 
+      final Map<String, DocumentReference<Map<String, dynamic>>> classRefsById =
+          {};
+      final List<ClassCleanupInput> cleanupInputs = [];
+
       for (final doc in classesSnap.docs) {
         final data = doc.data();
-        final enrolled = List<String>.from(data['enrolledChildIds'] ?? []);
-        enrolled.remove(childId);
-        final attended = List<String>.from(data['attendedChildIds'] ?? []);
-        attended.remove(childId);
-        final updates = <String, dynamic>{
-          'enrolledChildIds': enrolled,
-          'attendedChildIds': attended,
-        };
+        classRefsById[doc.id] = doc.reference;
+        DateTime? startTime;
+        if (data['startTime'] is Timestamp) {
+          startTime = (data['startTime'] as Timestamp).toDate();
+        } else if (data['startTime'] is String) {
+          startTime = DateTime.tryParse(data['startTime'] as String);
+        }
+        final bookedSubs = <String, String>{};
         if (data['bookedSubscriptions'] is Map) {
-          final bookedMap = Map<String, dynamic>.from(data['bookedSubscriptions'] as Map);
-          final bookedSubId = bookedMap[childId] as String?;
-          bookedMap.remove(childId);
-          updates['bookedSubscriptions'] = bookedMap;
-
-          // Refund class pass to subscription if class is in the future
-          if (bookedSubId != null) {
-            DateTime? startTime;
-            if (data['startTime'] is Timestamp) {
-              startTime = (data['startTime'] as Timestamp).toDate();
-            } else if (data['startTime'] is String) {
-              startTime = DateTime.tryParse(data['startTime'] as String);
-            }
-            if (startTime == null || startTime.isAfter(DateTime.now())) {
-              try {
-                final subRef = db.collection('subscriptions').doc(bookedSubId);
-                final subDoc = await subRef.get();
-                if (subDoc.exists) {
-                  final cur = subDoc.data()?['remainingClasses'] as int? ?? 0;
-                  batch.update(subRef, {
-                    'remainingClasses': cur + 1,
-                    'isActive': true,
-                  });
-                }
-              } catch (subErr) {
-                debugPrint('Notice: refunding subscription on child delete: $subErr');
-              }
-            }
+          for (final e in (data['bookedSubscriptions'] as Map).entries) {
+            bookedSubs[e.key.toString()] = e.value.toString();
           }
         }
-        final isCustomBooking = data['isCustomBooking'] == true || data['createdByRole'] == 'parent';
-        if (enrolled.isEmpty && isCustomBooking) {
-          batch.delete(doc.reference);
+        cleanupInputs.add(
+          ClassCleanupInput(
+            classId: doc.id,
+            title: (data['title'] as String?) ?? '',
+            startTime: startTime,
+            enrolledChildIds: List<String>.from(data['enrolledChildIds'] ?? []),
+            attendedChildIds: List<String>.from(data['attendedChildIds'] ?? []),
+            bookedSubscriptions: bookedSubs,
+            isCustomBooking: data['isCustomBooking'] == true ||
+                data['createdByRole'] == 'parent',
+          ),
+        );
+      }
+
+      final now = DateTime.now();
+      final cleanupPlan = ScheduleDomainEngine.evaluateChildDeletionCleanup(
+        childId: childId,
+        classes: cleanupInputs,
+        now: now,
+      );
+
+      for (final mutation in cleanupPlan.classMutations) {
+        final ref = classRefsById[mutation.classId];
+        if (ref == null) continue;
+        if (mutation.deleteClass) {
+          batch.delete(ref);
         } else {
-          batch.update(doc.reference, updates);
+          batch.update(ref, {
+            'enrolledChildIds': mutation.updatedEnrolledChildIds,
+            'attendedChildIds': mutation.updatedAttendedChildIds,
+            'bookedSubscriptions': mutation.updatedBookedSubscriptions,
+          });
         }
       }
 
-      // Also clean up any past classes where child was in attendedChildIds
-      try {
-        final attendedSnap = await db
-            .collection('classes')
-            .where('attendedChildIds', arrayContains: childId)
-            .get();
-        for (final aDoc in attendedSnap.docs) {
-          final aData = aDoc.data();
-          final attList = List<String>.from(aData['attendedChildIds'] ?? []);
-          attList.remove(childId);
-          batch.update(aDoc.reference, {'attendedChildIds': attList});
+      // Apply accumulated lesson refunds once per subscription
+      for (final entry in cleanupPlan.refundsBySubId.entries) {
+        try {
+          final subRef = db.collection('subscriptions').doc(entry.key);
+          final subDoc = await subRef.get();
+          if (subDoc.exists && subDoc.data() != null) {
+            final subData = subDoc.data()!;
+            final cur = subData['remainingClasses'] as int? ?? 0;
+            final total = subData['totalClasses'] as int? ?? 0;
+            final newRemaining = total > 0
+                ? (cur + entry.value).clamp(0, total)
+                : (cur + entry.value);
+
+            DateTime? subExpiry;
+            final rawExp = subData['expiryDate'];
+            if (rawExp is Timestamp) {
+              subExpiry = rawExp.toDate();
+            } else if (rawExp is String) {
+              subExpiry = DateTime.tryParse(rawExp);
+            }
+            final notExpired = subExpiry == null || subExpiry.isAfter(now);
+
+            batch.update(subRef, {
+              'remainingClasses': newRemaining,
+              if (notExpired && newRemaining > 0) 'isActive': true,
+            });
+          }
+        } catch (subErr) {
+          debugPrint('Notice: refunding subscription on child delete: $subErr');
         }
-      } catch (_) {}
+      }
 
       // 2. Delete child document
       batch.delete(db.collection('children').doc(childId));
@@ -263,251 +286,32 @@ class ChildrenController extends _$ChildrenController {
     if (rawDigits.length < 9) {
       throw Exception('graduate.invalid_phone_err'.tr());
     }
-    final last9 = rawDigits.substring(rawDigits.length - 9);
-    final rawPassword = (password != null && password.trim().isNotEmpty) ? password.trim() : '1';
-    final hashedPassword = PasswordSecurityHelper.hashPassword(rawPassword);
+    final rawPassword = (password != null && password.trim().isNotEmpty)
+        ? password.trim()
+        : '1';
 
-    final batch = db.batch();
+    // 3. Серверна атомарна транзакція випуску через Zero-Trust authGateway
+    final targetUserId = await AuthGatewayClient.graduateChildToAdult(
+      childId: child.id,
+      cleanPhone: cleanPhone,
+      password: rawPassword,
+      transferRemainingSubscriptions: transferRemainingSubscriptions,
+    );
 
-    // 3. Перевірка наявності користувача в колекції users
-    final allUsers = await db.collection('users').get();
-    final existingUserDoc = allUsers.docs.firstWhereOrNull((d) {
-      final p = (d.data()['phone'] as String? ?? '').replaceAll(RegExp(r'\D'), '');
-      return p.endsWith(last9);
-    });
-
-    String targetUserId;
-    if (existingUserDoc != null) {
-      // Користувач уже існує - оновлюємо та синхронізуємо
-      targetUserId = existingUserDoc.id;
-      final existingData = existingUserDoc.data();
-      final updates = <String, dynamic>{
-        'isAdultOnly': true,
-        'graduatedFromChildId': child.id,
-        'graduatedAt': FieldValue.serverTimestamp(),
-        'password': hashedPassword,
-        'branchId': existingData['branchId'] ?? child.branchId,
-        'organizationId': existingData['organizationId'] ?? child.organizationId,
-      };
-
-      if (child.birthDate != null && existingData['birthDate'] == null) {
-        updates['birthDate'] = child.birthDate!.toIso8601String();
-      }
-      if (child.currentAge != null && existingData['age'] == null) {
-        updates['age'] = child.currentAge;
-      }
-
-      batch.update(db.collection('users').doc(targetUserId), updates);
-    } else {
-      // Створення нового дорослого користувача AppUser
-      int maxClientNum = 0;
-      for (var doc in allUsers.docs) {
-        final loginId = doc.data()['loginId'] as String?;
-        if (loginId != null && loginId.startsWith('client')) {
-          final numStr = loginId.replaceAll('client', '');
-          final num = int.tryParse(numStr);
-          if (num != null && num > maxClientNum) {
-            maxClientNum = num;
-          }
-        }
-      }
-      final assignedLoginId = 'client${maxClientNum + 1}';
-      final newDocRef = db.collection('users').doc();
-      targetUserId = newDocRef.id;
-
-      final parts = child.name.trim().split(' ').where((s) => s.isNotEmpty).toList();
-      final avatarInitials = parts.isNotEmpty
-          ? (parts.length > 1 ? '${parts[0][0]}+${parts[1][0]}' : parts[0][0])
-          : 'Adult';
-
-      final newUserData = <String, dynamic>{
-        'id': targetUserId,
-        'name': child.name.trim(),
-        'role': 'parent', // Повноправний дорослий клієнт
-        'phone': cleanPhone,
-        'loginId': assignedLoginId,
-        'password': hashedPassword,
-        'branchId': child.branchId,
-        'organizationId': child.organizationId,
-        'avatarUrl': 'https://ui-avatars.com/api/?name=$avatarInitials&background=0284c7&color=ffffff',
-        'isAdultOnly': true,
-        'graduatedFromChildId': child.id,
-        'graduatedAt': FieldValue.serverTimestamp(),
-        'createdAt': FieldValue.serverTimestamp(),
-        'onboardingCompleted': true,
-      };
-
-      if (child.currentAge != null) {
-        newUserData['age'] = child.currentAge;
-      }
-      if (child.birthDate != null) {
-        newUserData['birthDate'] = child.birthDate!.toIso8601String();
-      }
-
-      batch.set(newDocRef, newUserData);
-    }
-
-    // 4. Автоматичний перенос залишку занять з дитячого абонементу цієї дитини на дорослий
-    String? lastCreatedAdultSubId;
-    if (transferRemainingSubscriptions) {
-      final parentUser = ref.read(authControllerProvider);
-      final family = await ref.read(familyControllerProvider).getCurrentFamily();
-      final parentIds = (family != null && family.parentIds.isNotEmpty)
-          ? family.parentIds
-          : (parentUser != null ? [parentUser.id] : [child.parentId]);
-
-      final allFamilyChildrenSnap = await db
-          .collection('children')
-          .where('parentId', whereIn: parentIds)
-          .get();
-      final familyChildrenCount = allFamilyChildrenSnap.docs.length;
-      final targetChildName = child.name.trim().toLowerCase();
-
-      final subsSnap = await db
-          .collection('subscriptions')
-          .where('userId', whereIn: parentIds)
-          .where('isActive', isEqualTo: true)
-          .get();
-
-      int totalTransferredClasses = 0;
-      for (final doc in subsSnap.docs) {
-        final subData = Map<String, dynamic>.from(doc.data());
-        final remaining = subData['remainingClasses'] as int? ?? 0;
-        if (remaining <= 0) continue;
-
-        final subOwner = (subData['ownerName'] as String? ?? '').trim().toLowerCase();
-        final belongsToGraduatingChild = subOwner == targetChildName ||
-            (subOwner == 'всі' && familyChildrenCount <= 1);
-        if (!belongsToGraduatingChild) continue;
-
-        final serviceName = (subData['serviceName'] as String? ?? '').toLowerCase();
-        final isSplit = serviceName.contains('спліт') || serviceName.contains('split');
-        final isAdult = serviceName.contains('доросл') || serviceName.contains('adult');
-
-        // Якщо це дитячий абонемент (не спліт і не дорослий)
-        if (!isSplit && !isAdult) {
-          final isIndividual = serviceName.contains('індивідуал') || serviceName.contains('персон');
-          final newAdultServiceName = isIndividual
-              ? 'Індивідуальні заняття (дорослі)'
-              : 'Групові заняття (дорослі 16+)';
-
-          final newSubRef = db.collection('subscriptions').doc();
-          lastCreatedAdultSubId = newSubRef.id;
-          final expiry = subData['expiryDate'];
-
-          final newSubData = <String, dynamic>{
-            'id': newSubRef.id,
-            'userId': targetUserId,
-            'ownerName': child.name,
-            'serviceName': newAdultServiceName,
-            'totalClasses': remaining,
-            'remainingClasses': remaining,
-            'isActive': true,
-            'organizationId': subData['organizationId'] ?? child.organizationId,
-            'branchId': subData['branchId'] ?? child.branchId,
-            'currency': subData['currency'] ?? (child.branchId == 'vienna' ? 'EUR' : 'UAH'),
-            'currencySymbol': subData['currencySymbol'] ?? (child.branchId == 'vienna' ? '€' : '₴'),
-            'createdAt': FieldValue.serverTimestamp(),
-          };
-          if (expiry != null) {
-            newSubData['expiryDate'] = expiry;
-          } else {
-            newSubData['expiryDate'] = Timestamp.fromDate(DateTime.now().add(const Duration(days: 30)));
-          }
-
-          batch.set(newSubRef, newSubData);
-          totalTransferredClasses += remaining;
-
-          // Оновлюємо батьківський абонемент: списуємо перенесені заняття
-          batch.update(doc.reference, {
-            'remainingClasses': 0,
-            'isActive': false,
-            'notes': 'Залишок ($remaining занять) перенесено у дорослий акаунт ${child.name} ($targetUserId)',
-          });
-        }
-      }
-      if (totalTransferredClasses > 0) {
-        debugPrint('Successfully transferred $totalTransferredClasses remaining classes to graduated adult account $targetUserId');
-      }
-    }
-
-    // 5. Оновлення майбутніх занять у розкладі (classes)
-    final classesSnap = await db
-        .collection('classes')
-        .where('enrolledChildIds', arrayContains: child.id)
-        .get();
-
-    for (final doc in classesSnap.docs) {
-      final data = doc.data();
-      final enrolled = List<String>.from(data['enrolledChildIds'] ?? []);
-      final enrolledIdx = enrolled.indexOf(child.id);
-      if (enrolledIdx != -1) {
-        if (!enrolled.contains(targetUserId)) {
-          enrolled[enrolledIdx] = targetUserId;
-        } else {
-          enrolled.removeAt(enrolledIdx);
-        }
-      }
-
-      final attended = List<String>.from(data['attendedChildIds'] ?? []);
-      final attendedIdx = attended.indexOf(child.id);
-      if (attendedIdx != -1) {
-        if (!attended.contains(targetUserId)) {
-          attended[attendedIdx] = targetUserId;
-        } else {
-          attended.removeAt(attendedIdx);
-        }
-      }
-
-      final updates = <String, dynamic>{
-        'enrolledChildIds': enrolled,
-        'attendedChildIds': attended,
-      };
-
-      if (data['bookedSubscriptions'] is Map) {
-        final booked = Map<String, dynamic>.from(data['bookedSubscriptions']);
-        if (booked.containsKey(child.id)) {
-          booked[targetUserId] = lastCreatedAdultSubId ?? booked[child.id];
-          booked.remove(child.id);
-          updates['bookedSubscriptions'] = booked;
-        }
-      }
-      batch.update(doc.reference, updates);
-    }
-
-    // 6. Архівування дитини та видалення з активних дітей
-    batch.set(db.collection('graduated_children').doc(child.id), {
-      ...childData,
-      'graduatedToUserId': targetUserId,
-      'graduatedAt': FieldValue.serverTimestamp(),
-    });
-    batch.delete(db.collection('children').doc(child.id));
-
-    // 7. Створення вітальних сповіщень
+    // 4. Створення вітальних сповіщень
     final currentUser = ref.read(authControllerProvider);
     if (currentUser != null) {
-      batch.set(db.collection('notifications').doc(), {
+      await db.collection('notifications').add({
         'userId': currentUser.id,
+        'senderId': currentUser.id,
         'title': 'graduate.parent_notif_title'.tr(),
         'message': 'graduate.parent_notif_msg'.tr(args: [child.name, cleanPhone]),
         'timestamp': FieldValue.serverTimestamp(),
         'icon': 'graduationCap',
         'iconColor': 0xFF10B981,
         'status': 'read',
-      });
+      }).catchError((_) => db.collection('notifications').doc());
     }
-
-    batch.set(db.collection('notifications').doc(), {
-      'userId': targetUserId,
-      'title': 'graduate.teen_notif_title'.tr(),
-      'message': 'graduate.teen_notif_msg'.tr(),
-      'timestamp': FieldValue.serverTimestamp(),
-      'icon': 'award',
-      'iconColor': 0xFF0284C7,
-      'status': 'unread',
-    });
-
-    await batch.commit();
 
     return targetUserId;
   }

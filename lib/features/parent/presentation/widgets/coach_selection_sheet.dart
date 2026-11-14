@@ -518,10 +518,9 @@ class _CoachSelectionSheetState extends ConsumerState<CoachSelectionSheet> {
                                     fontWeight: hasUnread ? FontWeight.w900 : FontWeight.w700,
                                     fontSize: 14.5,
                                   ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
+                              const SizedBox(width: 8),
                               Text(
                                 _formatTime(dialog.lastMessageTime),
                                 style: TextStyle(
@@ -542,8 +541,6 @@ class _CoachSelectionSheetState extends ConsumerState<CoachSelectionSheet> {
                               fontSize: 11.5,
                               fontWeight: FontWeight.w600,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                           ),
                           const SizedBox(height: 3),
                           Text(
@@ -557,8 +554,8 @@ class _CoachSelectionSheetState extends ConsumerState<CoachSelectionSheet> {
                               fontWeight: hasUnread ? FontWeight.w700 : FontWeight.normal,
                               fontSize: 12.5,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                            maxLines: 2,
+                            overflow: TextOverflow.fade,
                           ),
                         ],
                       ),
@@ -718,12 +715,11 @@ class _CoachSelectionSheetState extends ConsumerState<CoachSelectionSheet> {
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(

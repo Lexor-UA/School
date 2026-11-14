@@ -9,6 +9,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
 import 'package:swimming_school_app/features/admin/controllers/admin_dashboard_controller.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
+import 'package:swimming_school_app/features/auth/services/auth_gateway_client.dart';
+import 'package:swimming_school_app/features/auth/utils/auth_error_localizer.dart';
+import 'package:swimming_school_app/shared/utils/password_security_helper.dart';
 
 class OwnerEditSalarySheet extends ConsumerStatefulWidget {
   final String staffId;
@@ -30,7 +33,7 @@ class OwnerEditSalarySheet extends ConsumerStatefulWidget {
     required this.role,
     required this.phone,
     required this.loginId,
-    this.initialPassword = '1',
+    this.initialPassword = '••••••',
     this.initialRateGroup = 400,
     this.initialRateIndividual = 450,
     this.initialRateSplit = 600,
@@ -39,7 +42,8 @@ class OwnerEditSalarySheet extends ConsumerStatefulWidget {
   });
 
   @override
-  ConsumerState<OwnerEditSalarySheet> createState() => _OwnerEditSalarySheetState();
+  ConsumerState<OwnerEditSalarySheet> createState() =>
+      _OwnerEditSalarySheetState();
 }
 
 class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
@@ -58,42 +62,56 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
   void initState() {
     super.initState();
     _rateGroupController = TextEditingController(
-      text: widget.initialRateGroup > 0 ? widget.initialRateGroup.toString() : '400',
+      text: widget.initialRateGroup > 0
+          ? widget.initialRateGroup.toString()
+          : '400',
     );
     _rateIndividualController = TextEditingController(
-      text: widget.initialRateIndividual > 0 ? widget.initialRateIndividual.toString() : '450',
+      text: widget.initialRateIndividual > 0
+          ? widget.initialRateIndividual.toString()
+          : '450',
     );
     _rateSplitController = TextEditingController(
-      text: widget.initialRateSplit > 0 ? widget.initialRateSplit.toString() : '600',
+      text: widget.initialRateSplit > 0
+          ? widget.initialRateSplit.toString()
+          : '600',
     );
     _adminSalaryController = TextEditingController(
-      text: widget.initialAdminSalary > 0 ? widget.initialAdminSalary.toString() : '20000',
+      text: widget.initialAdminSalary > 0
+          ? widget.initialAdminSalary.toString()
+          : '20000',
     );
     final fallbackLogin = widget.loginId.trim().isNotEmpty
         ? widget.loginId.trim()
         : (widget.role == 'admin'
-            ? (widget.staffId == 'admin_vienna' ? 'admin_vienna' : 'admin_kyiv')
-            : 'coach');
+              ? (widget.staffId == 'admin_vienna'
+                    ? 'admin_vienna'
+                    : 'admin_kyiv')
+              : 'coach');
     _loginIdController = TextEditingController(text: fallbackLogin);
+    final initPass = widget.initialPassword.trim();
     _passwordController = TextEditingController(
-      text: widget.initialPassword.trim().isNotEmpty ? widget.initialPassword.trim() : '1',
+      text:
+          (initPass.isEmpty ||
+              initPass == PasswordSecurityHelper.maskedPlaceholder)
+          ? PasswordSecurityHelper.maskedPlaceholder
+          : PasswordSecurityHelper.maskForDisplay(initPass),
     );
     _loadCurrentCredentials();
   }
 
   Future<void> _loadCurrentCredentials() async {
     try {
-      final snap = await FirebaseFirestore.instance.collection('users').doc(widget.staffId).get();
+      final snap = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(widget.staffId)
+          .get();
       if (!mounted || !snap.exists) return;
       final data = snap.data() ?? {};
       final dbLogin = (data['loginId'] as String?)?.trim() ?? '';
-      final dbPass = (data['password'] as String?)?.trim() ?? '';
       setState(() {
         if (dbLogin.isNotEmpty) {
           _loginIdController.text = dbLogin;
-        }
-        if (dbPass.isNotEmpty && dbPass.length < 40) {
-          _passwordController.text = dbPass;
         }
       });
     } catch (_) {}
@@ -113,7 +131,10 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
   void _generateRandomPassword() {
     const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
     final rand = Random.secure();
-    final generated = List.generate(6, (_) => chars[rand.nextInt(chars.length)]).join();
+    final generated = List.generate(
+      6,
+      (_) => chars[rand.nextInt(chars.length)],
+    ).join();
     HapticFeedback.lightImpact();
     setState(() {
       _passwordController.text = generated;
@@ -132,13 +153,26 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
   void _copyCredentials() {
     final login = _loginIdController.text.trim();
     final pass = _passwordController.text.trim();
+    final isMasked =
+        pass.isEmpty ||
+        pass == PasswordSecurityHelper.maskedPlaceholder ||
+        PasswordSecurityHelper.isHashed(pass);
+    final displayPass = isMasked
+        ? 'owner.staff.password_hidden_copy_hint'.tr()
+        : pass;
     final roleLabel = widget.role == 'coach'
         ? 'owner.role_coach'.tr()
         : 'owner.role_admin_full'.tr();
-    final copyText = '🏊 City Swim — Доступ для персоналу\n'
-        '👤 ${widget.name} ($roleLabel)\n'
-        '🔑 Логін: $login\n'
-        '🔒 Пароль: $pass';
+    final localizedName = AuthErrorLocalizer.localizeStaffOrRoleName(
+      widget.name,
+      role: widget.role,
+      languageCode: context.locale.languageCode,
+    );
+    final copyText =
+        '${'owner.staff.copy_staff_header'.tr()}\n'
+        '👤 $localizedName ($roleLabel)\n'
+        '${'owner.staff.copy_login_line'.tr(namedArgs: {'login': login})}\n'
+        '${'owner.staff.copy_password_line'.tr(namedArgs: {'secret': displayPass})}';
     Clipboard.setData(ClipboardData(text: copyText));
     HapticFeedback.mediumImpact();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -148,7 +182,11 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
             const Icon(LucideIcons.copyCheck, color: Colors.white, size: 18),
             const SizedBox(width: 10),
             Expanded(
-              child: Text('owner.staff.credentials_copied'.tr(namedArgs: {'name': widget.name})),
+              child: Text(
+                'owner.staff.credentials_copied'.tr(
+                  namedArgs: {'name': localizedName},
+                ),
+              ),
             ),
           ],
         ),
@@ -189,75 +227,106 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
         if (mounted) {
           setState(() {
             _isLoading = false;
-            _errorMessage = 'owner.staff.login_taken_error'.tr(namedArgs: {'login': newLogin});
+            _errorMessage = 'owner.staff.login_taken_error'.tr(
+              namedArgs: {'login': newLogin},
+            );
           });
         }
         return;
       }
 
-      final userRef = FirebaseFirestore.instance.collection('users').doc(widget.staffId);
+      final userRef = FirebaseFirestore.instance
+          .collection('users')
+          .doc(widget.staffId);
       final isCoach = widget.role == 'coach';
+      final bool keptExistingMasked =
+          newPassword == PasswordSecurityHelper.maskedPlaceholder;
 
       if (isCoach) {
         final rateGroup = int.tryParse(_rateGroupController.text.trim()) ?? 400;
-        final rateIndividual = int.tryParse(_rateIndividualController.text.trim()) ?? 450;
+        final rateIndividual =
+            int.tryParse(_rateIndividualController.text.trim()) ?? 450;
         final rateSplit = int.tryParse(_rateSplitController.text.trim()) ?? 600;
         final ratePayload = {
           'rateGroup': rateGroup,
           'rateIndividual': rateIndividual,
           'rateSplit': rateSplit,
           'loginId': newLogin,
-          'password': newPassword,
         };
 
-        await userRef.set(ratePayload, SetOptions(merge: true)).timeout(const Duration(seconds: 15));
+        await userRef
+            .set(ratePayload, SetOptions(merge: true))
+            .timeout(const Duration(seconds: 15));
         await FirebaseFirestore.instance
             .collection('coaches')
             .doc(widget.staffId)
             .set(ratePayload, SetOptions(merge: true))
             .catchError((_) {});
+        await AuthGatewayClient.manageCredentials(
+          targetUserId: widget.staffId,
+          loginId: newLogin,
+          password: keptExistingMasked ? null : newPassword,
+          role: 'coach',
+        );
 
         final owner = ref.read(authControllerProvider);
         if (owner != null) {
           await logAdminAction(
-            'owner.salary_sheet.log_coach_rates'.tr(namedArgs: {
-              'name': widget.name,
-              'group': '$rateGroup',
-              'indiv': '$rateIndividual',
-              'split': '$rateSplit',
-              'currency': widget.currencySymbol,
-            }),
+            'owner.salary_sheet.log_coach_rates'.tr(
+              namedArgs: {
+                'name': widget.name,
+                'group': '$rateGroup',
+                'indiv': '$rateIndividual',
+                'split': '$rateSplit',
+                'currency': widget.currencySymbol,
+              },
+            ),
             owner.id,
           );
         }
       } else {
-        final adminSalary = int.tryParse(_adminSalaryController.text.trim()) ?? 20000;
+        final adminSalary =
+            int.tryParse(_adminSalaryController.text.trim()) ?? 20000;
 
-        await userRef.set({
-          'adminSalary': adminSalary,
-          'salaryType': 'monthly',
-          'role': 'admin',
-          'loginId': newLogin,
-          'password': newPassword,
-          if (widget.staffId == 'admin' || widget.staffId == 'admin_vienna') ...{
-            'name': widget.staffId == 'admin' ? 'auth.default_admin'.tr() : 'Admin Vienna',
-            'branchId': widget.staffId == 'admin' ? 'kyiv' : 'vienna',
-            'phone': widget.staffId == 'admin' ? '+380 (99) 000-00-01' : '+43 1 234 5678',
-            'currency': widget.staffId == 'admin' ? '₴' : '€',
-            'avatarUrl': widget.staffId == 'admin' 
-                ? 'https://ui-avatars.com/api/?name=Admin&background=8b5cf6&color=ffffff' 
-                : 'https://ui-avatars.com/api/?name=Admin+Vienna&background=8b5cf6&color=ffffff',
-          }
-        }, SetOptions(merge: true)).timeout(const Duration(seconds: 15));
+        await userRef
+            .set({
+              'adminSalary': adminSalary,
+              'salaryType': 'monthly',
+              'role': 'admin',
+              'loginId': newLogin,
+              'currency': widget.currencySymbol,
+              if (widget.staffId == 'admin' ||
+                  widget.staffId == 'admin_vienna') ...{
+                'name': widget.staffId == 'admin'
+                    ? 'auth.default_admin'.tr()
+                    : 'Admin Vienna',
+                'branchId': widget.staffId == 'admin' ? 'kyiv' : 'vienna',
+                'phone': widget.staffId == 'admin'
+                    ? '+380 (99) 000-00-01'
+                    : '+43 1 234 5678',
+                'avatarUrl': widget.staffId == 'admin'
+                    ? 'https://ui-avatars.com/api/?name=Admin&background=8b5cf6&color=ffffff'
+                    : 'https://ui-avatars.com/api/?name=Admin+Vienna&background=8b5cf6&color=ffffff',
+              },
+            }, SetOptions(merge: true))
+            .timeout(const Duration(seconds: 15));
+        await AuthGatewayClient.manageCredentials(
+          targetUserId: widget.staffId,
+          loginId: newLogin,
+          password: keptExistingMasked ? null : newPassword,
+          role: 'admin',
+        );
 
         final owner = ref.read(authControllerProvider);
         if (owner != null) {
           await logAdminAction(
-            'owner.salary_sheet.log_admin_salary'.tr(namedArgs: {
-              'name': widget.name,
-              'salary': '$adminSalary',
-              'currency': widget.currencySymbol,
-            }),
+            'owner.salary_sheet.log_admin_salary'.tr(
+              namedArgs: {
+                'name': widget.name,
+                'salary': '$adminSalary',
+                'currency': widget.currencySymbol,
+              },
+            ),
             owner.id,
           );
         }
@@ -269,7 +338,11 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
           SnackBar(
             content: Row(
               children: [
-                const Icon(LucideIcons.checkCircle2, color: Colors.white, size: 18),
+                const Icon(
+                  LucideIcons.checkCircle2,
+                  color: Colors.white,
+                  size: 18,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -282,7 +355,9 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
             ),
             backgroundColor: const Color(0xFF10B981),
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
           ),
         );
       }
@@ -290,7 +365,7 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = e.toString();
+          _errorMessage = AuthErrorLocalizer.localize(e);
         });
       }
     }
@@ -303,23 +378,30 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
     final isCoach = widget.role == 'coach';
     final themeConfig = ref.watch(appThemeControllerProvider);
     final isDark = themeConfig.isDark;
-    final perLessonUnit = '${widget.currencySymbol} / ${'owner.salary_sheet.per_lesson_short'.tr()}';
-    final perMonthUnit = '${widget.currencySymbol} / ${'owner.salary_sheet.per_month_short'.tr()}';
+    final perLessonUnit =
+        '${widget.currencySymbol} / ${'owner.salary_sheet.per_lesson_short'.tr()}';
+    final perMonthUnit =
+        '${widget.currencySymbol} / ${'owner.salary_sheet.per_month_short'.tr()}';
 
     return Container(
       constraints: BoxConstraints(maxHeight: maxHeight),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF030D1B).withValues(alpha: 0.96) : const Color(0xFFF0F9FF),
+        color: isDark
+            ? const Color(0xFF030D1B).withValues(alpha: 0.96)
+            : const Color(0xFFF0F9FF),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
         border: Border.all(
           color: isDark
-              ? (isCoach ? const Color(0xFF00E5FF) : const Color(0xFF10B981)).withValues(alpha: 0.35)
+              ? (isCoach ? const Color(0xFF00E5FF) : const Color(0xFF10B981))
+                    .withValues(alpha: 0.35)
               : const Color(0xFFBAE6FD),
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: isDark ? Colors.black.withValues(alpha: 0.65) : const Color(0xFF003B73).withValues(alpha: 0.12),
+            color: isDark
+                ? Colors.black.withValues(alpha: 0.65)
+                : const Color(0xFF003B73).withValues(alpha: 0.12),
             blurRadius: 36,
             offset: const Offset(0, -8),
           ),
@@ -335,7 +417,12 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
               _buildHeader(context, isCoach, isDark, themeConfig),
               Flexible(
                 child: SingleChildScrollView(
-                  padding: EdgeInsets.fromLTRB(24, 16, 24, mediaQuery.viewInsets.bottom + 32),
+                  padding: EdgeInsets.fromLTRB(
+                    24,
+                    16,
+                    24,
+                    mediaQuery.viewInsets.bottom + 32,
+                  ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -350,13 +437,16 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                         _buildSectionHeader(
                           icon: LucideIcons.banknote,
                           title: 'owner.salary_sheet.coach_rates_title'.tr(),
-                          subtitle: 'owner.salary_sheet.coach_rates_subtitle'.tr(),
+                          subtitle: 'owner.salary_sheet.coach_rates_subtitle'
+                              .tr(),
                           color: const Color(0xFF00E5FF),
                           isDark: isDark,
                         ),
                         const SizedBox(height: 14),
                         _buildRateField(
-                          label: 'owner.salary_sheet.group_training_label'.tr(namedArgs: {'unit': perLessonUnit}),
+                          label: 'owner.salary_sheet.group_training_label'.tr(
+                            namedArgs: {'unit': perLessonUnit},
+                          ),
                           icon: LucideIcons.users,
                           controller: _rateGroupController,
                           color: const Color(0xFF00E5FF),
@@ -365,7 +455,9 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                         ),
                         const SizedBox(height: 12),
                         _buildRateField(
-                          label: 'owner.salary_sheet.indiv_training_label'.tr(namedArgs: {'unit': perLessonUnit}),
+                          label: 'owner.salary_sheet.indiv_training_label'.tr(
+                            namedArgs: {'unit': perLessonUnit},
+                          ),
                           icon: LucideIcons.user,
                           controller: _rateIndividualController,
                           color: const Color(0xFFA855F7),
@@ -374,7 +466,9 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                         ),
                         const SizedBox(height: 12),
                         _buildRateField(
-                          label: 'owner.salary_sheet.split_training_label'.tr(namedArgs: {'unit': perLessonUnit}),
+                          label: 'owner.salary_sheet.split_training_label'.tr(
+                            namedArgs: {'unit': perLessonUnit},
+                          ),
                           icon: LucideIcons.userCheck,
                           controller: _rateSplitController,
                           color: const Color(0xFFF59E0B),
@@ -386,13 +480,16 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                         _buildSectionHeader(
                           icon: LucideIcons.shieldCheck,
                           title: 'owner.salary_sheet.admin_salary_title'.tr(),
-                          subtitle: 'owner.salary_sheet.admin_salary_subtitle'.tr(),
+                          subtitle: 'owner.salary_sheet.admin_salary_subtitle'
+                              .tr(),
                           color: const Color(0xFF10B981),
                           isDark: isDark,
                         ),
                         const SizedBox(height: 14),
                         _buildRateField(
-                          label: 'owner.salary_sheet.fixed_salary_label'.tr(namedArgs: {'currency': widget.currencySymbol}),
+                          label: 'owner.salary_sheet.fixed_salary_label'.tr(
+                            namedArgs: {'currency': widget.currencySymbol},
+                          ),
                           icon: LucideIcons.wallet,
                           controller: _adminSalaryController,
                           color: const Color(0xFF10B981),
@@ -413,11 +510,18 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                           decoration: BoxDecoration(
                             color: Colors.redAccent.withValues(alpha: 0.1),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.redAccent.withValues(alpha: 0.3)),
+                            border: Border.all(
+                              color: Colors.redAccent.withValues(alpha: 0.3),
+                            ),
                           ),
                           child: Text(
-                            'owner.salary_sheet.error_with_msg'.tr(namedArgs: {'error': '$_errorMessage'}),
-                            style: const TextStyle(color: Colors.redAccent, fontSize: 13.5),
+                            'owner.salary_sheet.error_with_msg'.tr(
+                              namedArgs: {'error': '$_errorMessage'},
+                            ),
+                            style: const TextStyle(
+                              color: Colors.redAccent,
+                              fontSize: 13.5,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 16),
@@ -430,24 +534,33 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                         decoration: BoxDecoration(
                           gradient: isCoach
                               ? (isDark
-                                  ? null
-                                  : const LinearGradient(
-                                      colors: [Color(0xFF0284C7), Color(0xFF0369A1)],
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                    ))
+                                    ? null
+                                    : const LinearGradient(
+                                        colors: [
+                                          Color(0xFF0284C7),
+                                          Color(0xFF0369A1),
+                                        ],
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                      ))
                               : (isDark
-                                  ? null
-                                  : const LinearGradient(
-                                      colors: [Color(0xFF059669), Color(0xFF10B981)],
-                                      begin: Alignment.topLeft,
-                                      end: Alignment.bottomRight,
-                                    )),
+                                    ? null
+                                    : const LinearGradient(
+                                        colors: [
+                                          Color(0xFF059669),
+                                          Color(0xFF10B981),
+                                        ],
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                      )),
                           borderRadius: BorderRadius.circular(16),
                           boxShadow: [
                             BoxShadow(
-                              color: (isCoach ? const Color(0xFF0284C7) : const Color(0xFF059669))
-                                  .withValues(alpha: isDark ? 0.4 : 0.25),
+                              color:
+                                  (isCoach
+                                          ? const Color(0xFF0284C7)
+                                          : const Color(0xFF059669))
+                                      .withValues(alpha: isDark ? 0.4 : 0.25),
                               blurRadius: 14,
                               offset: const Offset(0, 4),
                             ),
@@ -456,13 +569,22 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                         child: ElevatedButton(
                           style: ElevatedButton.styleFrom(
                             backgroundColor: isDark
-                                ? (isCoach ? const Color(0xFF00E5FF) : const Color(0xFF10B981))
+                                ? (isCoach
+                                      ? const Color(0xFF00E5FF)
+                                      : const Color(0xFF10B981))
                                 : Colors.transparent,
-                            foregroundColor: isDark ? const Color(0xFF041221) : Colors.white,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                            foregroundColor: isDark
+                                ? const Color(0xFF041221)
+                                : Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
                             elevation: isDark ? 8 : 0,
                             shadowColor: isDark
-                                ? (isCoach ? const Color(0xFF00E5FF) : const Color(0xFF10B981)).withValues(alpha: 0.4)
+                                ? (isCoach
+                                          ? const Color(0xFF00E5FF)
+                                          : const Color(0xFF10B981))
+                                      .withValues(alpha: 0.4)
                                 : Colors.transparent,
                           ),
                           onPressed: _isLoading ? null : _submit,
@@ -477,7 +599,11 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                                 )
                               : Text(
                                   'owner.salary_sheet.save_settings'.tr(),
-                                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 0.3),
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 0.3,
+                                  ),
                                 ),
                         ),
                       ),
@@ -492,14 +618,21 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
     );
   }
 
-  Widget _buildHeader(BuildContext context, bool isCoach, bool isDark, AppThemeConfig themeConfig) {
+  Widget _buildHeader(
+    BuildContext context,
+    bool isCoach,
+    bool isDark,
+    AppThemeConfig themeConfig,
+  ) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(24, 14, 16, 14),
       decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(
-            color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFBAE6FD),
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.08)
+                : const Color(0xFFBAE6FD),
             width: 1,
           ),
         ),
@@ -512,7 +645,9 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
               width: 44,
               height: 5,
               decoration: BoxDecoration(
-                color: isDark ? Colors.white.withValues(alpha: 0.30) : const Color(0xFF94A3B8),
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.30)
+                    : const Color(0xFF94A3B8),
                 borderRadius: BorderRadius.circular(3),
               ),
             ),
@@ -528,20 +663,34 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
                       color: isDark
-                          ? (isCoach ? const Color(0xFF00E5FF) : const Color(0xFF10B981)).withValues(alpha: 0.15)
-                          : (isCoach ? const Color(0xFFE0F2FE) : const Color(0xFFDCFCE7)),
+                          ? (isCoach
+                                    ? const Color(0xFF00E5FF)
+                                    : const Color(0xFF10B981))
+                                .withValues(alpha: 0.15)
+                          : (isCoach
+                                ? const Color(0xFFE0F2FE)
+                                : const Color(0xFFDCFCE7)),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         color: isDark
-                            ? (isCoach ? const Color(0xFF00E5FF) : const Color(0xFF10B981)).withValues(alpha: 0.35)
-                            : (isCoach ? const Color(0xFFBAE6FD) : const Color(0xFF86EFAC)),
+                            ? (isCoach
+                                      ? const Color(0xFF00E5FF)
+                                      : const Color(0xFF10B981))
+                                  .withValues(alpha: 0.35)
+                            : (isCoach
+                                  ? const Color(0xFFBAE6FD)
+                                  : const Color(0xFF86EFAC)),
                       ),
                     ),
                     child: Icon(
                       LucideIcons.badgePercent,
                       color: isCoach
-                          ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                          : (isDark ? const Color(0xFF10B981) : const Color(0xFF059669)),
+                          ? (isDark
+                                ? const Color(0xFF00E5FF)
+                                : const Color(0xFF0284C7))
+                          : (isDark
+                                ? const Color(0xFF10B981)
+                                : const Color(0xFF059669)),
                       size: 20,
                     ),
                   ),
@@ -563,15 +712,21 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.white,
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.06)
+                        : Colors.white,
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFBAE6FD),
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.12)
+                          : const Color(0xFFBAE6FD),
                     ),
                     boxShadow: [
                       if (!isDark)
                         BoxShadow(
-                          color: const Color(0xFF003B73).withValues(alpha: 0.05),
+                          color: const Color(
+                            0xFF003B73,
+                          ).withValues(alpha: 0.05),
                           blurRadius: 6,
                           offset: const Offset(0, 2),
                         ),
@@ -593,13 +748,21 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
     );
   }
 
-  Widget _buildStaffIdentityCard(bool isCoach, bool isDark, AppThemeConfig themeConfig) {
+  Widget _buildStaffIdentityCard(
+    bool isCoach,
+    bool isDark,
+    AppThemeConfig themeConfig,
+  ) {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: isDark ? Colors.white.withValues(alpha: 0.1) : const Color(0xFFBAE6FD)),
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.1)
+              : const Color(0xFFBAE6FD),
+        ),
         boxShadow: [
           if (!isDark)
             BoxShadow(
@@ -617,13 +780,21 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: isCoach
-                    ? (isDark ? [const Color(0xFF00E5FF), const Color(0xFF0077B6)] : [const Color(0xFF06B6D4), const Color(0xFF0284C7)])
-                    : (isDark ? [const Color(0xFF10B981), const Color(0xFF047857)] : [const Color(0xFF10B981), const Color(0xFF059669)]),
+                    ? (isDark
+                          ? [const Color(0xFF00E5FF), const Color(0xFF0077B6)]
+                          : [const Color(0xFF06B6D4), const Color(0xFF0284C7)])
+                    : (isDark
+                          ? [const Color(0xFF10B981), const Color(0xFF047857)]
+                          : [const Color(0xFF10B981), const Color(0xFF059669)]),
               ),
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: (isCoach ? const Color(0xFF00E5FF) : const Color(0xFF10B981)).withValues(alpha: 0.35),
+                  color:
+                      (isCoach
+                              ? const Color(0xFF00E5FF)
+                              : const Color(0xFF10B981))
+                          .withValues(alpha: 0.35),
                   blurRadius: 10,
                 ),
               ],
@@ -631,7 +802,11 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
             child: Center(
               child: Text(
                 widget.name.isNotEmpty ? widget.name[0].toUpperCase() : '?',
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 20),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 20,
+                ),
               ),
             ),
           ),
@@ -647,45 +822,70 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                   ),
-                  overflow: TextOverflow.ellipsis,
                 ),
                 const SizedBox(height: 4),
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: isCoach
-                            ? (isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.16) : const Color(0xFFE0F2FE))
-                            : (isDark ? const Color(0xFF10B981).withValues(alpha: 0.16) : const Color(0xFFDCFCE7)),
+                            ? (isDark
+                                  ? const Color(
+                                      0xFF00E5FF,
+                                    ).withValues(alpha: 0.16)
+                                  : const Color(0xFFE0F2FE))
+                            : (isDark
+                                  ? const Color(
+                                      0xFF10B981,
+                                    ).withValues(alpha: 0.16)
+                                  : const Color(0xFFDCFCE7)),
                         borderRadius: BorderRadius.circular(6),
                         border: Border.all(
                           color: isCoach
-                              ? (isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.4) : const Color(0xFFBAE6FD))
-                              : (isDark ? const Color(0xFF10B981).withValues(alpha: 0.4) : const Color(0xFF86EFAC)),
+                              ? (isDark
+                                    ? const Color(
+                                        0xFF00E5FF,
+                                      ).withValues(alpha: 0.4)
+                                    : const Color(0xFFBAE6FD))
+                              : (isDark
+                                    ? const Color(
+                                        0xFF10B981,
+                                      ).withValues(alpha: 0.4)
+                                    : const Color(0xFF86EFAC)),
                         ),
                       ),
                       child: Text(
-                        isCoach ? 'owner.salary_sheet.role_coach_upper'.tr() : 'owner.salary_sheet.role_admin_upper'.tr(),
+                        isCoach
+                            ? 'owner.salary_sheet.role_coach_upper'.tr()
+                            : 'owner.salary_sheet.role_admin_upper'.tr(),
                         style: TextStyle(
                           color: isCoach
-                              ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                              : (isDark ? const Color(0xFF10B981) : const Color(0xFF059669)),
+                              ? (isDark
+                                    ? const Color(0xFF00E5FF)
+                                    : const Color(0xFF0284C7))
+                              : (isDark
+                                    ? const Color(0xFF10B981)
+                                    : const Color(0xFF059669)),
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        widget.phone.isNotEmpty ? widget.phone : widget.loginId,
-                        style: TextStyle(
-                          color: isDark ? Colors.white54 : const Color(0xFF64748B),
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w500,
-                        ),
-                        overflow: TextOverflow.ellipsis,
+                    Text(
+                      widget.phone.isNotEmpty ? widget.phone : widget.loginId,
+                      style: TextStyle(
+                        color: isDark
+                            ? Colors.white54
+                            : const Color(0xFF64748B),
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ],
@@ -719,12 +919,16 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
               decoration: BoxDecoration(
                 color: isDark
                     ? color.withValues(alpha: 0.15)
-                    : (color == const Color(0xFF00E5FF) ? const Color(0xFFE0F2FE) : color.withValues(alpha: 0.10)),
+                    : (color == const Color(0xFF00E5FF)
+                          ? const Color(0xFFE0F2FE)
+                          : color.withValues(alpha: 0.10)),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
                   color: isDark
                       ? color.withValues(alpha: 0.3)
-                      : (color == const Color(0xFF00E5FF) ? const Color(0xFFBAE6FD) : color.withValues(alpha: 0.25)),
+                      : (color == const Color(0xFF00E5FF)
+                            ? const Color(0xFFBAE6FD)
+                            : color.withValues(alpha: 0.25)),
                 ),
               ),
               child: Icon(icon, color: effectiveColor, size: 16),
@@ -769,7 +973,9 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
         color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDark ? color.withValues(alpha: 0.3) : const Color(0xFFBAE6FD),
+          color: isDark
+              ? color.withValues(alpha: 0.3)
+              : const Color(0xFFBAE6FD),
         ),
         boxShadow: [
           if (!isDark)
@@ -788,7 +994,9 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
             decoration: BoxDecoration(
               color: isDark
                   ? color.withValues(alpha: 0.14)
-                  : (color == const Color(0xFF00E5FF) ? const Color(0xFFE0F2FE) : color.withValues(alpha: 0.10)),
+                  : (color == const Color(0xFF00E5FF)
+                        ? const Color(0xFFE0F2FE)
+                        : color.withValues(alpha: 0.10)),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(icon, color: effectiveColor, size: 18),
@@ -802,7 +1010,9 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                 Text(
                   label,
                   style: TextStyle(
-                    color: isDark ? Colors.white.withValues(alpha: 0.6) : const Color(0xFF64748B),
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.6)
+                        : const Color(0xFF64748B),
                     fontSize: 11.5,
                     fontWeight: FontWeight.w600,
                   ),
@@ -834,12 +1044,16 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
             decoration: BoxDecoration(
               color: isDark
                   ? color.withValues(alpha: 0.15)
-                  : (color == const Color(0xFF00E5FF) ? const Color(0xFFE0F2FE) : color.withValues(alpha: 0.10)),
+                  : (color == const Color(0xFF00E5FF)
+                        ? const Color(0xFFE0F2FE)
+                        : color.withValues(alpha: 0.10)),
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
                 color: isDark
                     ? color.withValues(alpha: 0.35)
-                    : (color == const Color(0xFF00E5FF) ? const Color(0xFFBAE6FD) : color.withValues(alpha: 0.25)),
+                    : (color == const Color(0xFF00E5FF)
+                          ? const Color(0xFFBAE6FD)
+                          : color.withValues(alpha: 0.25)),
               ),
             ),
             child: Text(
@@ -867,7 +1081,9 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
         color: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.white,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: isDark ? accentColor.withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
+          color: isDark
+              ? accentColor.withValues(alpha: 0.35)
+              : const Color(0xFFBAE6FD),
           width: 1.2,
         ),
         boxShadow: [
@@ -889,7 +1105,9 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                 decoration: BoxDecoration(
                   color: accentColor.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: accentColor.withValues(alpha: 0.35)),
+                  border: Border.all(
+                    color: accentColor.withValues(alpha: 0.35),
+                  ),
                 ),
                 child: Icon(LucideIcons.keyRound, color: accentColor, size: 17),
               ),
@@ -910,7 +1128,9 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                     Text(
                       'owner.staff.credentials_subtitle'.tr(),
                       style: TextStyle(
-                        color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                        color: isDark
+                            ? Colors.white54
+                            : const Color(0xFF64748B),
                         fontSize: 11.5,
                       ),
                     ),
@@ -924,7 +1144,9 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                   backgroundColor: accentColor.withValues(alpha: 0.14),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
-                    side: BorderSide(color: accentColor.withValues(alpha: 0.35)),
+                    side: BorderSide(
+                      color: accentColor.withValues(alpha: 0.35),
+                    ),
                   ),
                 ),
                 icon: Icon(LucideIcons.copy, size: 16, color: accentColor),
@@ -936,10 +1158,14 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
           // Login ID Input
           Container(
             decoration: BoxDecoration(
-              color: isDark ? Colors.black.withValues(alpha: 0.28) : const Color(0xFFF8FAFC),
+              color: isDark
+                  ? Colors.black.withValues(alpha: 0.28)
+                  : const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFCBD5E1),
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.12)
+                    : const Color(0xFFCBD5E1),
               ),
             ),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -954,7 +1180,9 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                       Text(
                         'owner.staff.login_label'.tr(),
                         style: TextStyle(
-                          color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                          color: isDark
+                              ? Colors.white54
+                              : const Color(0xFF64748B),
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                         ),
@@ -964,7 +1192,9 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                         controller: _loginIdController,
                         autocorrect: false,
                         style: TextStyle(
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          color: isDark
+                              ? Colors.white
+                              : const Color(0xFF0F172A),
                           fontSize: 15,
                           fontWeight: FontWeight.w800,
                         ),
@@ -974,7 +1204,9 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                           contentPadding: EdgeInsets.zero,
                           hintText: 'coach_login',
                           hintStyle: TextStyle(
-                            color: isDark ? Colors.white24 : const Color(0xFF94A3B8),
+                            color: isDark
+                                ? Colors.white24
+                                : const Color(0xFF94A3B8),
                           ),
                         ),
                       ),
@@ -990,10 +1222,14 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
           // Password Input
           Container(
             decoration: BoxDecoration(
-              color: isDark ? Colors.black.withValues(alpha: 0.28) : const Color(0xFFF8FAFC),
+              color: isDark
+                  ? Colors.black.withValues(alpha: 0.28)
+                  : const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFCBD5E1),
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.12)
+                    : const Color(0xFFCBD5E1),
               ),
             ),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -1008,7 +1244,9 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                       Text(
                         'owner.staff.password_label'.tr(),
                         style: TextStyle(
-                          color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                          color: isDark
+                              ? Colors.white54
+                              : const Color(0xFF64748B),
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                         ),
@@ -1019,7 +1257,9 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                         obscureText: _obscurePassword,
                         autocorrect: false,
                         style: TextStyle(
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          color: isDark
+                              ? Colors.white
+                              : const Color(0xFF0F172A),
                           fontSize: 15,
                           fontWeight: FontWeight.w800,
                           letterSpacing: _obscurePassword ? 2.5 : 0.5,
@@ -1030,7 +1270,9 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                           contentPadding: EdgeInsets.zero,
                           hintText: '••••••',
                           hintStyle: TextStyle(
-                            color: isDark ? Colors.white24 : const Color(0xFF94A3B8),
+                            color: isDark
+                                ? Colors.white24
+                                : const Color(0xFF94A3B8),
                           ),
                         ),
                       ),
@@ -1039,7 +1281,8 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                 ),
                 IconButton(
                   visualDensity: VisualDensity.compact,
-                  onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                  onPressed: () =>
+                      setState(() => _obscurePassword = !_obscurePassword),
                   icon: Icon(
                     _obscurePassword ? LucideIcons.eyeOff : LucideIcons.eye,
                     size: 18,

@@ -290,12 +290,13 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
                     ],
                     if (result.classTitle != null) ...[
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Icon(LucideIcons.calendar, color: Color(0xFF00E5FF), size: 16),
                           const SizedBox(width: 8),
                           Text('coach.qr_label_class'.tr(), style: const TextStyle(color: Colors.white60, fontSize: 13)),
-                          const Spacer(),
-                          Flexible(
+                          const SizedBox(width: 12),
+                          Expanded(
                             child: Text(
                               result.classTitle!,
                               style: const TextStyle(
@@ -303,7 +304,6 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
                               ),
-                              overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.right,
                             ),
                           ),
@@ -313,12 +313,13 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
                     ],
                     if (result.subServiceName != null) ...[
                       Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Icon(LucideIcons.ticket, color: Color(0xFF00E5FF), size: 16),
                           const SizedBox(width: 8),
                           Text('coach.qr_label_subscription'.tr(), style: const TextStyle(color: Colors.white60, fontSize: 13)),
-                          const Spacer(),
-                          Flexible(
+                          const SizedBox(width: 12),
+                          Expanded(
                             child: Text(
                               result.subServiceName!,
                               style: const TextStyle(
@@ -326,7 +327,6 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
                               ),
-                              overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.right,
                             ),
                           ),
@@ -392,10 +392,13 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
                         style: OutlinedButton.styleFrom(
                           foregroundColor: Colors.white70,
                           side: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
-                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                         ),
-                        child: Text('coach.qr_btn_finish'.tr(), style: const TextStyle(fontWeight: FontWeight.bold)),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('coach.qr_btn_finish'.tr(), style: const TextStyle(fontWeight: FontWeight.bold)),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -411,10 +414,13 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF10B981),
                           foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                         ),
-                        child: Text('coach.qr_btn_next'.tr(), style: const TextStyle(fontWeight: FontWeight.w900)),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('coach.qr_btn_next'.tr(), style: const TextStyle(fontWeight: FontWeight.w900)),
+                        ),
                       ),
                     ),
                   ],
@@ -583,8 +589,6 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
                                 fontWeight: FontWeight.bold,
                                 fontSize: 13,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                             ),
                             const SizedBox(height: 2),
                             Text(

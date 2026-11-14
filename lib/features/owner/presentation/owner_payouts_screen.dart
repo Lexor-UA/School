@@ -8,13 +8,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:swimming_school_app/features/admin/controllers/admin_dashboard_controller.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
+import 'package:swimming_school_app/features/owner/controllers/owner_analytics_controller.dart';
 import 'package:swimming_school_app/features/owner/presentation/owner_edit_salary_sheet.dart';
-import 'package:swimming_school_app/features/schedule/models/group_class.dart';
+import 'package:swimming_school_app/features/owner/presentation/widgets/owner_payout_item_card.dart';
+import 'package:swimming_school_app/features/owner/services/owner_payroll_calculator.dart';
 import 'package:swimming_school_app/shared/widgets/animated_water_background.dart';
 import 'package:swimming_school_app/shared/widgets/water_particles.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
 import 'package:swimming_school_app/shared/widgets/theme_header_button.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
+import 'package:swimming_school_app/features/tenancy/models/branch.dart';
 import 'package:go_router/go_router.dart';
 
 class OwnerPayoutsScreen extends ConsumerStatefulWidget {
@@ -27,6 +30,21 @@ class OwnerPayoutsScreen extends ConsumerStatefulWidget {
 
 class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
   int _selectedPeriod = 0; // 0: Цей місяць, 1: Минулий місяць
+  int _historyLimit = 20;
+  Stream<QuerySnapshot<Map<String, dynamic>>>? _historyStream;
+  int? _cachedHistoryLimit;
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> _getHistoryStream() {
+    if (_historyStream == null || _cachedHistoryLimit != _historyLimit) {
+      _cachedHistoryLimit = _historyLimit;
+      _historyStream = FirebaseFirestore.instance
+          .collection('payouts')
+          .orderBy('createdAt', descending: true)
+          .limit(_historyLimit)
+          .snapshots();
+    }
+    return _historyStream!;
+  }
 
   @override
   void initState() {
@@ -34,32 +52,15 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
     ensureAdminInFirestore();
   }
 
-  String _formatNumber(int number) {
-    return number.toString().replaceAllMapped(
-      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
-      (Match m) => '${m[1]} ',
-    );
+  String _formatMoney(int amount, String currencySymbol) =>
+      OwnerPayrollCalculator.formatMoney(amount, currencySymbol);
+
+  DateTime _currentTargetMonth() {
+    final now = DateTime.now();
+    return _selectedPeriod == 0 ? now : DateTime(now.year, now.month - 1, 1);
   }
 
-  String _formatMoney(int amount, String currencySymbol) {
-    final formatted = _formatNumber(amount);
-    return currencySymbol == '€' ? '€ $formatted' : '$formatted ₴';
-  }
-
-  String _formatLessonsCount(int count) {
-    final mod10 = count % 10;
-    final mod100 = count % 100;
-    if (mod100 >= 11 && mod100 <= 19) {
-      return 'owner.lessons_count_many'.tr(namedArgs: {'count': '$count'});
-    }
-    if (mod10 == 1) {
-      return 'owner.lessons_count_one'.tr(namedArgs: {'count': '$count'});
-    }
-    if (mod10 >= 2 && mod10 <= 4) {
-      return 'owner.lessons_count_few'.tr(namedArgs: {'count': '$count'});
-    }
-    return 'owner.lessons_count_many'.tr(namedArgs: {'count': '$count'});
-  }
+  String _getPeriodKey(DateTime dt) => OwnerPayrollCalculator.getPeriodKey(dt);
 
   String _getMonthName(DateTime dt) {
     return '${_getMonthOnly(dt)} ${dt.year}';
@@ -67,26 +68,6 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
 
   String _getMonthOnly(DateTime dt) {
     return 'common.month_${dt.month}'.tr();
-  }
-
-  bool _matchesPeriod(String docPeriod, DateTime dt) {
-    const ukMonths = [
-      '\u0421\u0456\u0447\u0435\u043d\u044c',
-      '\u041b\u044e\u0442\u0438\u0439',
-      '\u0411\u0435\u0440\u0435\u0437\u0435\u043d\u044c',
-      '\u041a\u0432\u0456\u0442\u0435\u043d\u044c',
-      '\u0422\u0440\u0430\u0432\u0435\u043d\u044c',
-      '\u0427\u0435\u0440\u0432\u0435\u043d\u044c',
-      '\u041b\u0438\u043f\u0435\u043d\u044c',
-      '\u0421\u0435\u0440\u043f\u0435\u043d\u044c',
-      '\u0412\u0435\u0440\u0435\u0441\u0435\u043d\u044c',
-      '\u0416\u043e\u0432\u0442\u0435\u043d\u044c',
-      '\u041b\u0438\u0441\u0442\u043e\u043f\u0430\u0434',
-      '\u0413\u0440\u0443\u0434\u0435\u043d\u044c',
-    ];
-    final localizedPeriod = _getMonthName(dt);
-    final ukPeriod = '${ukMonths[dt.month - 1]} ${dt.year}';
-    return docPeriod == localizedPeriod || docPeriod == ukPeriod;
   }
 
   Future<void> _recordPayout({
@@ -101,6 +82,7 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
     HapticFeedback.mediumImpact();
     try {
       final currentUser = ref.read(authControllerProvider);
+      final periodKey = _getPeriodKey(_currentTargetMonth());
       final docRef = await FirebaseFirestore.instance.collection('payouts').add({
         'staffId': staffId,
         'staffName': name,
@@ -109,6 +91,7 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
         'currency': currencySymbol,
         'amount': amount,
         'period': periodName,
+        'periodKey': periodKey,
         'createdAt': FieldValue.serverTimestamp(),
         'paidBy': currentUser?.name ?? 'owner.role_owner'.tr(),
         'status': 'completed',
@@ -296,8 +279,8 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
 
   Future<void> _confirmPayoutAll({
     required List<Map<String, dynamic>> unpaidStaff,
-    required int remainingFundUah,
-    required int remainingFundEur,
+    required Map<String, int> remainingByCurrency,
+    required List<String> preferredCurrencies,
     required bool isAllLocations,
     required String periodName,
     required String currencySymbol,
@@ -306,8 +289,11 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
     if (count == 0) return;
 
     final totalDisplay = isAllLocations
-        ? '${_formatMoney(remainingFundUah, '₴')}  •  ${_formatMoney(remainingFundEur, '€')}'
-        : _formatMoney(currencySymbol == '€' ? remainingFundEur : remainingFundUah, currencySymbol);
+        ? OwnerPayrollCalculator.formatMultiCurrencyMap(
+            remainingByCurrency,
+            preferredCurrencies: preferredCurrencies,
+          )
+        : _formatMoney(remainingByCurrency[currencySymbol] ?? 0, currencySymbol);
 
     final themeConfig = ref.read(appThemeControllerProvider);
     final isDark = themeConfig.isDark;
@@ -468,6 +454,7 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
         final currentUser = ref.read(authControllerProvider);
         final firestore = FirebaseFirestore.instance;
         final batch = firestore.batch();
+        final periodKey = _getPeriodKey(_currentTargetMonth());
 
         for (final item in unpaidStaff) {
           final docRef = firestore.collection('payouts').doc();
@@ -479,6 +466,7 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
             'currency': item['currency'] ?? '₴',
             'amount': item['earnedSum'],
             'period': periodName,
+            'periodKey': periodKey,
             'createdAt': FieldValue.serverTimestamp(),
             'paidBy': currentUser?.name ?? 'owner.role_owner'.tr(),
             'status': 'completed',
@@ -566,14 +554,109 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
     );
   }
 
+  String _branchShortLabel(Branch b) {
+    if (b.id == 'kyiv') return 'tenancy.kyiv_short'.tr();
+    if (b.id == 'vienna') return 'tenancy.vienna_short'.tr();
+    return b.city.isNotEmpty ? b.city : b.name;
+  }
+
   Widget _buildSegmentedBranchSwitcher(TenancyState tenancyState, AppThemeConfig themeConfig) {
     final isDark = themeConfig.isDark;
+    final branches = tenancyState.availableBranches.isNotEmpty
+        ? tenancyState.availableBranches
+        : Branch.defaultBranches;
 
-    final tabs = [
-      {'id': 'all', 'label': 'owner.entire_network'.tr(), 'flag': '🌐', 'currency': '₴ / €'},
-      {'id': 'kyiv', 'label': 'tenancy.kyiv_short'.tr(), 'flag': '🇺🇦', 'currency': '₴'},
-      {'id': 'vienna', 'label': 'tenancy.vienna_short'.tr(), 'flag': '🇦🇹', 'currency': '€'},
+    final tabs = <Map<String, String>>[
+      {'id': 'all', 'label': 'owner.entire_network'.tr(), 'flag': '🌐'},
+      for (final b in branches)
+        {'id': b.id, 'label': _branchShortLabel(b), 'flag': b.flagEmoji},
     ];
+    final isScrollable = tabs.length > 3;
+
+    Widget buildTabButton(Map<String, String> tab) {
+      final tabId = tab['id']!;
+      final isSelected = (tabId == 'all' && tenancyState.isAllLocations) ||
+          (!tenancyState.isAllLocations && tenancyState.activeBranch?.id == tabId);
+
+      final LinearGradient selectedGradient = tabId == 'all'
+          ? const LinearGradient(colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)])
+          : (tabId == 'kyiv'
+              ? LinearGradient(
+                  colors: isDark
+                      ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                      : const [Color(0xFF0284C7), Color(0xFF0369A1)],
+                )
+              : (tabId == 'vienna'
+                  ? const LinearGradient(colors: [Color(0xFFA855F7), Color(0xFF7C3AED)])
+                  : const LinearGradient(colors: [Color(0xFF10B981), Color(0xFF059669)])));
+      final Color glowColor = tabId == 'all'
+          ? const Color(0xFF6366F1)
+          : (tabId == 'kyiv'
+              ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+              : (tabId == 'vienna' ? const Color(0xFFA855F7) : const Color(0xFF10B981)));
+
+      return GestureDetector(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          ref.read(tenancyControllerProvider.notifier).switchBranch(tabId);
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          padding: EdgeInsets.symmetric(vertical: 9, horizontal: isScrollable ? 14 : 6),
+          decoration: BoxDecoration(
+            gradient: isSelected ? selectedGradient : null,
+            borderRadius: BorderRadius.circular(14),
+            border: isSelected
+                ? Border.all(color: Colors.white.withValues(alpha: 0.45), width: 1)
+                : Border.all(color: Colors.transparent),
+            boxShadow: isSelected
+                ? [
+                    BoxShadow(
+                      color: glowColor.withValues(alpha: isDark ? 0.38 : 0.24),
+                      blurRadius: 10,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (tabId == 'all')
+                Icon(
+                  LucideIcons.globe,
+                  size: 15,
+                  color: isSelected
+                      ? Colors.white
+                      : (isDark ? const Color(0xFF67E8F9) : const Color(0xFF0284C7)),
+                )
+              else
+                Text(tab['flag']!, style: const TextStyle(fontSize: 14)),
+              const SizedBox(width: 6),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    tab['label']!,
+                    style: TextStyle(
+                      color: isSelected
+                          ? Colors.white
+                          : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
+                      fontSize: 12.5,
+                      fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
+                      letterSpacing: 0.2,
+                    ),
+                    maxLines: 1,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(18),
@@ -596,95 +679,24 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
               ),
             ],
           ),
-          child: Row(
-            children: tabs.map((tab) {
-              final tabId = tab['id']!;
-              final isSelected = (tabId == 'all' && tenancyState.isAllLocations) ||
-                  (!tenancyState.isAllLocations && tenancyState.activeBranch?.id == tabId);
-
-              return Expanded(
-                child: GestureDetector(
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    ref.read(tenancyControllerProvider.notifier).switchBranch(tabId);
-                  },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    decoration: BoxDecoration(
-                      gradient: isSelected
-                          ? (tabId == 'all'
-                              ? const LinearGradient(
-                                  colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
-                                )
-                              : (tabId == 'kyiv'
-                                  ? LinearGradient(
-                                      colors: isDark
-                                          ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
-                                          : const [Color(0xFF0284C7), Color(0xFF0369A1)],
-                                    )
-                                  : const LinearGradient(
-                                      colors: [Color(0xFFA855F7), Color(0xFF7C3AED)],
-                                    )))
-                          : null,
-                      borderRadius: BorderRadius.circular(14),
-                      border: isSelected
-                          ? Border.all(
-                              color: Colors.white.withValues(alpha: 0.45),
-                              width: 1,
-                            )
-                          : Border.all(color: Colors.transparent),
-                      boxShadow: isSelected
-                          ? [
-                              BoxShadow(
-                                color: (tabId == 'all'
-                                        ? const Color(0xFF6366F1)
-                                        : (tabId == 'kyiv'
-                                            ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                                            : const Color(0xFFA855F7)))
-                                    .withValues(alpha: isDark ? 0.38 : 0.24),
-                                blurRadius: 10,
-                                offset: const Offset(0, 2),
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        if (tabId == 'all')
-                          Icon(
-                            LucideIcons.globe,
-                            size: 15,
-                            color: isSelected
-                                ? Colors.white
-                                : (isDark ? const Color(0xFF67E8F9) : const Color(0xFF0284C7)),
-                          )
-                        else
-                          Text(
-                            tab['flag']!,
-                            style: const TextStyle(fontSize: 14),
-                          ),
-                        const SizedBox(width: 6),
-                        Text(
-                          tab['label']!,
-                          style: TextStyle(
-                            color: isSelected
-                                ? Colors.white
-                                : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
-                            fontSize: 12.5,
-                            fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
-                            letterSpacing: 0.2,
-                          ),
-                        ),
+          child: isScrollable
+              ? SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  child: Row(
+                    children: [
+                      for (int i = 0; i < tabs.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 4),
+                        buildTabButton(tabs[i]),
                       ],
-                    ),
+                    ],
                   ),
+                )
+              : Row(
+                  children: tabs
+                      .map((tab) => Expanded(child: buildTabButton(tab)))
+                      .toList(),
                 ),
-              );
-            }).toList(),
-          ),
         ),
       ),
     );
@@ -699,7 +711,27 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
     final tenancyState = ref.watch(tenancyControllerProvider);
     final activeBranchId = tenancyState.activeBranchId;
     final isAllLocations = tenancyState.isAllLocations;
-    final currencySymbol = tenancyState.activeBranch?.id == 'vienna' ? '€' : '₴';
+    final currencySymbol = tenancyState.activeBranch?.currencySymbol ?? '₴';
+    final availableBranches = tenancyState.availableBranches.isNotEmpty
+        ? tenancyState.availableBranches
+        : Branch.defaultBranches;
+
+    final staffAsync = ref.watch(ownerStaffStreamProvider);
+    final allNetworkClasses = ref.watch(ownerClassesProvider);
+    final sharedPayouts = ref.watch(ownerPayoutsProvider);
+
+    final allClasses = (isAllLocations || activeBranchId == null)
+        ? allNetworkClasses
+        : allNetworkClasses
+            .where((c) => c.branchId.toLowerCase() == activeBranchId.toLowerCase())
+            .toList();
+
+    final branchCurrencies = <String, String>{
+      for (final b in availableBranches) b.id.toLowerCase(): b.currencySymbol,
+    };
+    final preferredCurrencies = <String>[
+      for (final b in availableBranches) b.currencySymbol,
+    ];
 
     return Scaffold(
       backgroundColor: widget.isEmbedded ? Colors.transparent : themeConfig.scaffoldBg,
@@ -719,370 +751,246 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
                   child: _buildSegmentedBranchSwitcher(tenancyState, themeConfig),
                 ),
                 Expanded(
-                  child: StreamBuilder<QuerySnapshot>(
-                    stream: FirebaseFirestore.instance
-                        .collection('users')
-                        .where('role', whereIn: ['coach', 'Coach', 'admin', 'Admin', 'administrator'])
-                        .snapshots(),
-                    builder: (context, userSnap) {
-                      if (userSnap.connectionState == ConnectionState.waiting) {
-                        return const Center(child: CircularProgressIndicator(color: Colors.pinkAccent));
-                      }
+                  child: staffAsync.isLoading && !staffAsync.hasValue
+                      ? const Center(child: CircularProgressIndicator(color: Colors.pinkAccent))
+                      : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                          stream: _getHistoryStream(),
+                          builder: (context, payoutHistorySnap) {
+                            final staffDocs = staffAsync.value ?? const <StaffRawDoc>[];
+                            final allHistoryDocs = payoutHistorySnap.data?.docs ?? [];
+                            final mergedPayrollDocsMap = <String, PayoutRecordRawDoc>{
+                              for (final p in sharedPayouts)
+                                p.id: PayoutRecordRawDoc(
+                                  id: p.id,
+                                  data: {
+                                    'staffId': p.staffId,
+                                    'staffName': p.staffName,
+                                    'branchId': p.branchId,
+                                    'currency': p.currency,
+                                    'amount': p.amount,
+                                    'period': p.period,
+                                    if (p.hasExplicitPeriodKey) 'periodKey': p.periodKey,
+                                  },
+                                ),
+                              for (final d in allHistoryDocs)
+                                d.id: PayoutRecordRawDoc(id: d.id, data: d.data()),
+                            };
+                            final payrollSummary = OwnerPayrollCalculator.calculateMonthlyPayroll(
+                              staffDocs: staffDocs,
+                              allClasses: allClasses,
+                              payoutHistoryDocs: mergedPayrollDocsMap.values.toList(),
+                              targetMonth: targetMonth,
+                              isAllLocations: isAllLocations,
+                              activeBranchId: activeBranchId,
+                              branchCurrencies: branchCurrencies,
+                              defaultAdminName: 'owner.role_admin_full'.tr(),
+                              defaultStaffName: 'owner.unnamed_staff'.tr(),
+                              localizedMonthName: periodName,
+                            );
+                            final staffPayouts = payrollSummary.staffPayouts;
+                            final unpaidCount = payrollSummary.unpaidCount;
 
-                      final staffDocs = userSnap.data?.docs ?? [];
-
-                      return StreamBuilder<QuerySnapshot>(
-                        stream: FirebaseFirestore.instance.collection('classes').snapshots(),
-                        builder: (context, classSnap) {
-                          final classDocs = classSnap.data?.docs ?? [];
-                          final List<GroupClass> allClasses = [];
-
-                          for (final d in classDocs) {
-                            try {
-                              final data = Map<String, dynamic>.from(d.data() as Map);
-                              data['id'] = d.id;
-                              final c = GroupClass.fromJson(data);
-                              if (!isAllLocations && activeBranchId != null) {
-                                if (c.branchId.toLowerCase() != activeBranchId) continue;
+                            final historyDocs = allHistoryDocs.where((doc) {
+                              if (isAllLocations) return true;
+                              final d = doc.data();
+                              final bId = (d['branchId'] as String?)?.trim().toLowerCase();
+                              final targetBranch = activeBranchId?.toLowerCase();
+                              if (bId != null && bId.isNotEmpty) return bId == targetBranch;
+                              final cur = (d['currency'] as String?)?.trim() ?? '';
+                              if (targetBranch == 'vienna') {
+                                return cur == '€' || cur.toUpperCase() == 'EUR';
                               }
-                              allClasses.add(c);
-                            } catch (_) {}
-                          }
-
-                          // Compute payouts for the chosen targetMonth separated by currency
-                          int totalPayoutFundUah = 0;
-                          int totalPayoutFundEur = 0;
-                          final List<Map<String, dynamic>> staffPayouts = [];
-
-                          for (final doc in staffDocs) {
-                            final data = doc.data() as Map<String, dynamic>? ?? {};
-                            if (data['aliasOf'] != null) continue;
-                            final roleRaw = (data['role'] as String?)?.toLowerCase() ?? '';
-                            final loginId = (data['loginId'] as String?) ?? '';
-                            final bool isAdmin = roleRaw == 'admin' || roleRaw == 'administrator' || loginId.toLowerCase() == 'admin';
-                            final role = isAdmin ? 'admin' : 'coach';
-                            final name = (data['name'] as String?) ?? (isAdmin ? 'owner.role_admin_full'.tr() : 'owner.unnamed_staff'.tr());
-                            final phone = (data['phone'] as String?) ?? '';
-
-                            final explicitBranchId = (data['branchId'] as String?)?.toLowerCase();
-                            final branchIds = (data['branchIds'] as List?)?.map((e) => e.toString().toLowerCase()).toList() ?? [];
-                            final String staffBranchId = explicitBranchId ??
-                                ((loginId.toLowerCase().contains('vienna') ||
-                                        name.toLowerCase().contains('vienna') ||
-                                        name.toLowerCase().contains('huber') ||
-                                        name.toLowerCase().contains('gruber'))
-                                    ? 'vienna'
-                                    : 'kyiv');
-
-                            if (!isAllLocations) {
-                              final matchesBranch = staffBranchId == activeBranchId ||
-                                  (explicitBranchId != null && explicitBranchId == activeBranchId) ||
-                                  branchIds.contains(activeBranchId);
-                              if (!matchesBranch) continue;
-                            }
-
-                            final isViennaStaff = staffBranchId == 'vienna';
-                            final staffCurrency = (data['currency'] as String?) ?? (isViennaStaff ? '€' : '₴');
-
-                            final avatarUrl = (data['avatarUrl'] as String?) ??
-                                (isAdmin
-                                    ? 'https://ui-avatars.com/api/?name=Admin&background=db2777&color=ffffff'
-                                    : 'https://ui-avatars.com/api/?name=${Uri.encodeComponent(name)}&background=db2777&color=ffffff');
-
-                            final rateGroup = (data['rateGroup'] as num?)?.toInt() ?? (isViennaStaff ? 25 : 400);
-                            final rateIndividual = (data['rateIndividual'] as num?)?.toInt() ?? (isViennaStaff ? 35 : 450);
-                            final rateSplit = (data['rateSplit'] as num?)?.toInt() ?? (isViennaStaff ? 45 : 600);
-                            final adminSalary = (data['adminSalary'] as num?)?.toInt() ?? (isViennaStaff ? 1800 : 20000);
-
-                            if (role == 'admin') {
-                              if (isViennaStaff || staffCurrency == '€') {
-                                totalPayoutFundEur += adminSalary;
-                              } else {
-                                totalPayoutFundUah += adminSalary;
+                              if (targetBranch == 'kyiv') {
+                                return cur.isEmpty || cur == '₴' || cur.toUpperCase() == 'UAH';
                               }
-                              staffPayouts.add({
-                                'id': doc.id,
-                                'name': name,
-                                'role': role,
-                                'phone': phone,
-                                'loginId': loginId,
-                                'avatarUrl': avatarUrl,
-                                'branchId': staffBranchId,
-                                'currency': staffCurrency,
-                                'rateGroup': rateGroup,
-                                'rateIndividual': rateIndividual,
-                                'rateSplit': rateSplit,
-                                'adminSalary': adminSalary,
-                                'earnedSum': adminSalary,
-                                'conductedTotal': 0,
-                                'conductedG': 0,
-                                'conductedI': 0,
-                                'conductedS': 0,
-                              });
-                            } else {
-                              // Coach
-                              final coachClasses = allClasses.where((c) {
-                                final cBranch = (c.branchId.isEmpty ? 'kyiv' : c.branchId).toLowerCase();
-                                if (cBranch != staffBranchId) return false;
-                                final matchesId = c.coachId == doc.id;
-                                final matchesName = c.coachId.isEmpty &&
-                                    c.coachName.isNotEmpty &&
-                                    (c.coachName.toLowerCase().contains(name.toLowerCase()) ||
-                                     name.toLowerCase().contains(c.coachName.toLowerCase()));
-                                return matchesId || matchesName;
-                              }).where((c) => c.branchStartTime.year == targetMonth.year && c.branchStartTime.month == targetMonth.month).toList();
+                              return cur == currencySymbol;
+                            }).toList();
+                            final canLoadMoreHistory = allHistoryDocs.length >= _historyLimit;
+                            final isDark = themeConfig.isDark;
 
-                              int conductedG = 0, conductedI = 0, conductedS = 0;
-
-                              for (final c in coachClasses) {
-                                final isConducted = c.attendedChildIds.isNotEmpty;
-                                if (!isConducted) continue;
-
-                                final tLower = c.title.toLowerCase();
-                                final cLower = c.category.toLowerCase();
-                                final isSplit = tLower.contains('\u0441\u043f\u043b\u0456\u0442') || tLower.contains('split') || (cLower.contains('\u0456\u043d\u0434\u0438\u0432\u0456\u0434\u0443\u0430\u043b') && c.maxCapacity == 2);
-                                final isIndividual = !isSplit && (cLower.contains('\u0456\u043d\u0434\u0438\u0432\u0456\u0434\u0443\u0430\u043b') || tLower.contains('\u0456\u043d\u0434\u0438\u0432\u0456\u0434\u0443\u0430\u043b') || c.maxCapacity == 1);
-
-                                if (isSplit) {
-                                  conductedS++;
-                                } else if (isIndividual) {
-                                  conductedI++;
-                                } else {
-                                  conductedG++;
-                                }
-                              }
-
-                              final conductedTotal = conductedG + conductedI + conductedS;
-                              final earnedSum = (conductedG * rateGroup) + (conductedI * rateIndividual) + (conductedS * rateSplit);
-
-                              if (isViennaStaff || staffCurrency == '€') {
-                                totalPayoutFundEur += earnedSum;
-                              } else {
-                                totalPayoutFundUah += earnedSum;
-                              }
-
-                              staffPayouts.add({
-                                'id': doc.id,
-                                'name': name,
-                                'role': role,
-                                'phone': phone,
-                                'loginId': loginId,
-                                'avatarUrl': avatarUrl,
-                                'branchId': staffBranchId,
-                                'currency': staffCurrency,
-                                'rateGroup': rateGroup,
-                                'rateIndividual': rateIndividual,
-                                'rateSplit': rateSplit,
-                                'adminSalary': adminSalary,
-                                'earnedSum': earnedSum,
-                                'conductedTotal': conductedTotal,
-                                'conductedG': conductedG,
-                                'conductedI': conductedI,
-                                'conductedS': conductedS,
-                              });
-                            }
-                          }
-
-                          return StreamBuilder<QuerySnapshot>(
-                            stream: FirebaseFirestore.instance
-                                .collection('payouts')
-                                .orderBy('createdAt', descending: true)
-                                .limit(100)
-                                .snapshots(),
-                            builder: (context, payoutHistorySnap) {
-                              final allHistoryDocs = payoutHistorySnap.data?.docs ?? [];
-
-                              // Build lookup of paid staff for the selected period
-                              final Map<String, String> paidStaffPayoutDocIds = {};
-                              for (final doc in allHistoryDocs) {
-                                final d = doc.data() as Map<String, dynamic>? ?? {};
-                                final docPeriod = d['period'] as String? ?? '';
-                                if (_matchesPeriod(docPeriod, targetMonth)) {
-                                  final sId = (d['staffId'] as String?)?.trim() ?? '';
-                                  final sName = (d['staffName'] as String?)?.toLowerCase().trim() ?? '';
-                                  final docBranch = ((d['branchId'] as String?)?.trim().toLowerCase() ?? 'kyiv');
-                                  if (sId.isNotEmpty) {
-                                    paidStaffPayoutDocIds['id:$sId'] = doc.id;
-                                  } else if (sName.isNotEmpty) {
-                                    paidStaffPayoutDocIds['name:$docBranch:$sName'] = doc.id;
-                                  }
-                                }
-                              }
-
-                              int remainingFundUah = 0;
-                              int remainingFundEur = 0;
-                              int unpaidCount = 0;
-
-                              for (final item in staffPayouts) {
-                                final sId = (item['id'] as String? ?? '').trim();
-                                final sNameLower = (item['name'] as String? ?? '').toLowerCase().trim();
-                                final sBranch = (item['branchId'] as String? ?? 'kyiv').toLowerCase();
-                                final idKey = 'id:$sId';
-                                final legacyNameKey = 'name:$sBranch:$sNameLower';
-                                final isPaid = (sId.isNotEmpty && paidStaffPayoutDocIds.containsKey(idKey)) ||
-                                    paidStaffPayoutDocIds.containsKey(legacyNameKey);
-                                final payoutDocId = (sId.isNotEmpty ? paidStaffPayoutDocIds[idKey] : null) ??
-                                    paidStaffPayoutDocIds[legacyNameKey];
-                                item['isPaid'] = isPaid;
-                                item['payoutDocId'] = payoutDocId;
-
-                                if (!isPaid) {
-                                  unpaidCount++;
-                                  final amount = item['earnedSum'] as int;
-                                  final cur = item['currency'] as String? ?? (item['branchId'] == 'vienna' ? '€' : '₴');
-                                  if (cur == '€') {
-                                    remainingFundEur += amount;
-                                  } else {
-                                    remainingFundUah += amount;
-                                  }
-                                }
-                              }
-
-                              final historyDocs = allHistoryDocs.where((doc) {
-                                if (isAllLocations) return true;
-                                final d = doc.data() as Map<String, dynamic>? ?? {};
-                                final bId = (d['branchId'] as String?)?.toLowerCase();
-                                if (bId != null) return bId == activeBranchId;
-                                final sName = (d['staffName'] as String?)?.toLowerCase() ?? '';
-                                if (activeBranchId == 'vienna') {
-                                  return sName.contains('vienna') || sName.contains('huber') || sName.contains('gruber');
-                                } else {
-                                  return !sName.contains('vienna') && !sName.contains('huber') && !sName.contains('gruber');
-                                }
-                              }).take(10).toList();
-
-                              final isDark = themeConfig.isDark;
-
-                              return ListView(
-                                physics: const BouncingScrollPhysics(),
-                                padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
-                                children: [
-                                  // Period Switcher
-                                  _buildPeriodSwitcher(now, themeConfig),
-                                  const SizedBox(height: 16),
-
-                                  // Balance Card with real required total & remaining fund
-                                  _buildBalanceCard(
-                                    remainingFundUah: remainingFundUah,
-                                    remainingFundEur: remainingFundEur,
-                                    totalFundUah: totalPayoutFundUah,
-                                    totalFundEur: totalPayoutFundEur,
-                                    unpaidCount: unpaidCount,
-                                    isAllLocations: isAllLocations,
-                                    periodName: periodName,
-                                    staffPayouts: staffPayouts,
-                                    currencySymbol: currencySymbol,
-                                    themeConfig: themeConfig,
-                                  ).animate().fadeIn().slideY(begin: 0.1),
-
-                                  const SizedBox(height: 28),
-
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        'owner.payout_calculation_section'.tr(),
-                                        style: TextStyle(
-                                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF0F172A),
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w900,
-                                          letterSpacing: 1.2,
-                                          shadows: isDark
-                                              ? null
-                                              : [
-                                                  Shadow(
-                                                    color: Colors.white.withValues(alpha: 0.9),
-                                                    blurRadius: 4,
-                                                    offset: const Offset(0, 1),
-                                                  ),
-                                                ],
-                                        ),
-                                      ),
-                                      Text(
-                                        periodName,
-                                        style: TextStyle(
-                                          color: isDark ? const Color(0xFFFB7185) : const Color(0xFFE11D48),
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ],
-                                  ).animate().fadeIn(delay: 150.ms),
-
-                                  const SizedBox(height: 14),
-
-                                  if (staffPayouts.isEmpty)
-                                    _buildEmptyState(themeConfig)
-                                  else
-                                    ...staffPayouts.asMap().entries.map((entry) {
-                                      final index = entry.key;
-                                      final item = entry.value;
-                                      return _buildPayoutItemCard(item, periodName, currencySymbol, index, themeConfig);
-                                    }),
-
-                                  const SizedBox(height: 32),
-
-                                  Row(
-                                    children: [
-                                      Icon(
-                                        LucideIcons.history,
+                            return ListView(
+                              physics: const BouncingScrollPhysics(),
+                              padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
+                              children: [
+                                _buildPeriodSwitcher(now, themeConfig),
+                                const SizedBox(height: 16),
+                                _buildBalanceCard(
+                                  totalsByCurrency: payrollSummary.totalsByCurrency,
+                                  remainingByCurrency: payrollSummary.remainingByCurrency,
+                                  preferredCurrencies: preferredCurrencies,
+                                  unpaidCount: unpaidCount,
+                                  isAllLocations: isAllLocations,
+                                  periodName: periodName,
+                                  staffPayouts: staffPayouts,
+                                  currencySymbol: currencySymbol,
+                                  themeConfig: themeConfig,
+                                ).animate().fadeIn().slideY(begin: 0.1),
+                                const SizedBox(height: 28),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      'owner.payout_calculation_section'.tr(),
+                                      style: TextStyle(
                                         color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF0F172A),
-                                        size: 14,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: 1.2,
+                                        shadows: isDark
+                                            ? null
+                                            : [
+                                                Shadow(
+                                                  color: Colors.white.withValues(alpha: 0.9),
+                                                  blurRadius: 4,
+                                                  offset: const Offset(0, 1),
+                                                ),
+                                              ],
                                       ),
-                                      const SizedBox(width: 8),
-                                      Text(
-                                        'owner.recent_payouts_history_section'.tr(),
-                                        style: TextStyle(
-                                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF0F172A),
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w900,
-                                          letterSpacing: 1.2,
-                                          shadows: isDark
-                                              ? null
-                                              : [
-                                                  Shadow(
-                                                    color: Colors.white.withValues(alpha: 0.9),
-                                                    blurRadius: 4,
-                                                    offset: const Offset(0, 1),
-                                                  ),
-                                                ],
+                                    ),
+                                    Text(
+                                      periodName,
+                                      style: TextStyle(
+                                        color: isDark ? const Color(0xFFFB7185) : const Color(0xFFE11D48),
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ).animate().fadeIn(delay: 150.ms),
+                                const SizedBox(height: 14),
+                                if (staffPayouts.isEmpty)
+                                  OwnerPayoutEmptyState(themeConfig: themeConfig)
+                                else
+                                  ...staffPayouts.map((item) {
+                                    final staffBranchId = item['branchId'] as String? ?? 'kyiv';
+                                    final effectiveCurrency = item['currency'] as String? ??
+                                        OwnerPayrollCalculator.defaultCurrencyForBranch(
+                                          staffBranchId,
+                                          branchCurrencies,
+                                        );
+                                    return OwnerPayoutItemCard(
+                                      item: item,
+                                      periodName: periodName,
+                                      themeConfig: themeConfig,
+                                      onEditSalary: () => _openEditSalarySheet(
+                                        staffId: item['id'],
+                                        name: item['name'],
+                                        role: item['role'],
+                                        phone: item['phone'],
+                                        loginId: item['loginId'],
+                                        rateGroup: item['rateGroup'],
+                                        rateIndividual: item['rateIndividual'],
+                                        rateSplit: item['rateSplit'],
+                                        adminSalary: item['adminSalary'],
+                                        currencySymbol: effectiveCurrency,
+                                      ),
+                                      onRecordPayout: () => _recordPayout(
+                                        staffId: item['id'],
+                                        name: item['name'],
+                                        role: item['role'],
+                                        amount: item['earnedSum'],
+                                        periodName: periodName,
+                                        currencySymbol: effectiveCurrency,
+                                        branchId: staffBranchId,
+                                      ),
+                                      onCancelPayout: (payoutDocId) => _cancelPayoutDialog(
+                                        payoutDocId: payoutDocId,
+                                        name: item['name'],
+                                        amount: item['earnedSum'],
+                                        currencySymbol: effectiveCurrency,
+                                        periodName: periodName,
+                                      ),
+                                    );
+                                  }),
+                                const SizedBox(height: 32),
+                                Row(
+                                  children: [
+                                    Icon(
+                                      LucideIcons.history,
+                                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF0F172A),
+                                      size: 14,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'owner.recent_payouts_history_section'.tr(),
+                                      style: TextStyle(
+                                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF0F172A),
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: 1.2,
+                                        shadows: isDark
+                                            ? null
+                                            : [
+                                                Shadow(
+                                                  color: Colors.white.withValues(alpha: 0.9),
+                                                  blurRadius: 4,
+                                                  offset: const Offset(0, 1),
+                                                ),
+                                              ],
+                                      ),
+                                    ),
+                                  ],
+                                ).animate().fadeIn(delay: 350.ms),
+                                const SizedBox(height: 14),
+                                if (historyDocs.isEmpty)
+                                  OwnerPayoutEmptyHistory(themeConfig: themeConfig)
+                                else ...[
+                                  ...historyDocs.map((doc) {
+                                    final d = doc.data();
+                                    final sName = d['staffName'] ?? 'owner.staff_fallback'.tr();
+                                    final amount = (d['amount'] as num?)?.toInt() ?? 0;
+                                    final period = d['period'] ?? '';
+                                    final itemBranch = (d['branchId'] as String?) ?? 'kyiv';
+                                    final itemCur = (d['currency'] as String?) ??
+                                        OwnerPayrollCalculator.defaultCurrencyForBranch(
+                                          itemBranch,
+                                          branchCurrencies,
+                                        );
+                                    return OwnerPayoutHistoryItem(
+                                      title: 'owner.payout_history_item_title'.tr(namedArgs: {'name': '$sName'}),
+                                      date: period,
+                                      amount: '- ${_formatMoney(amount, itemCur)}',
+                                      themeConfig: themeConfig,
+                                    );
+                                  }),
+                                  if (canLoadMoreHistory) ...[
+                                    const SizedBox(height: 12),
+                                    Center(
+                                      child: OutlinedButton.icon(
+                                        onPressed: () {
+                                          HapticFeedback.selectionClick();
+                                          setState(() => _historyLimit += 20);
+                                        },
+                                        icon: Icon(
+                                          LucideIcons.chevronDown,
+                                          size: 16,
+                                          color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                        ),
+                                        label: Text(
+                                          'owner.load_more_history'.tr(),
+                                          style: TextStyle(
+                                            color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        style: OutlinedButton.styleFrom(
+                                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                                          side: BorderSide(
+                                            color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                                                .withValues(alpha: 0.35),
+                                          ),
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                                         ),
                                       ),
-                                    ],
-                                  ).animate().fadeIn(delay: 350.ms),
-
-                                  const SizedBox(height: 14),
-
-                                  if (historyDocs.isEmpty)
-                                    _buildEmptyHistory(themeConfig)
-                                  else
-                                    ...historyDocs.asMap().entries.map((entry) {
-                                      final index = entry.key;
-                                      final doc = entry.value;
-                                      final d = doc.data() as Map<String, dynamic>? ?? {};
-                                      final sName = d['staffName'] ?? 'owner.staff_fallback'.tr();
-                                      final amount = (d['amount'] as num?)?.toInt() ?? 0;
-                                      final period = d['period'] ?? '';
-                                      final itemCur = (d['currency'] as String?) ?? (d['branchId'] == 'vienna' ? '€' : '₴');
-                                      return _buildHistoryItem(
-                                        'owner.payout_history_item_title'.tr(namedArgs: {'name': '$sName'}),
-                                        period,
-                                        '- ${_formatMoney(amount, itemCur)}',
-                                        const Color(0xFFF43F5E),
-                                        400 + (index * 50),
-                                        themeConfig,
-                                      );
-                                    }),
-
-                                  SizedBox(height: widget.isEmbedded ? 180 : 48),
+                                    ),
+                                  ],
                                 ],
-                              );
-                            },
-                          );
-                        },
-                      );
-                    },
-                  ),
+                                SizedBox(height: widget.isEmbedded ? 180 : 48),
+                              ],
+                            );
+                          },
+                        ),
                 ),
               ],
             ),
@@ -1150,10 +1058,8 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
                           color: isDark ? const Color(0xFFFB7185) : const Color(0xFFE11D48),
                           fontSize: 11,
                           fontWeight: FontWeight.w800,
-                          letterSpacing: 1.5,
+                          letterSpacing: 1.2,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
                       Text(
                         'owner.staff_payouts_title'.tr(),
@@ -1163,8 +1069,6 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
                           fontWeight: FontWeight.w900,
                           letterSpacing: -0.2,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ],
                   ),
@@ -1244,7 +1148,7 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.symmetric(vertical: 9),
+        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
         decoration: BoxDecoration(
           gradient: isSelected
               ? const LinearGradient(
@@ -1277,15 +1181,17 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
             ),
             const SizedBox(width: 5),
             Flexible(
-              child: Text(
-                title,
-                style: TextStyle(
-                  color: isSelected ? Colors.white : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
-                  fontSize: 12,
-                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    color: isSelected ? Colors.white : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
+                    fontSize: 12,
+                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  ),
+                  maxLines: 1,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
             ),
           ],
@@ -1295,10 +1201,9 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
   }
 
   Widget _buildBalanceCard({
-    required int remainingFundUah,
-    required int remainingFundEur,
-    required int totalFundUah,
-    required int totalFundEur,
+    required Map<String, int> totalsByCurrency,
+    required Map<String, int> remainingByCurrency,
+    required List<String> preferredCurrencies,
     required int unpaidCount,
     required bool isAllLocations,
     required String periodName,
@@ -1308,8 +1213,18 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
   }) {
     final isDark = themeConfig.isDark;
     final allPaid = staffPayouts.isNotEmpty && unpaidCount == 0;
-    final hasFund = (isAllLocations && (remainingFundUah > 0 || remainingFundEur > 0)) ||
-        (!isAllLocations && ((currencySymbol == '€' ? remainingFundEur : remainingFundUah) > 0));
+    final singleRemaining = remainingByCurrency[currencySymbol] ?? 0;
+    final singleTotal = totalsByCurrency[currencySymbol] ?? 0;
+    final hasFund = (isAllLocations && remainingByCurrency.values.any((v) => v > 0)) ||
+        (!isAllLocations && singleRemaining > 0);
+    final orderedCurrencies = <String>[
+      for (final c in preferredCurrencies)
+        if (c.trim().isNotEmpty) c.trim(),
+    ];
+    for (final c in {...totalsByCurrency.keys, ...remainingByCurrency.keys}) {
+      if (!orderedCurrencies.contains(c)) orderedCurrencies.add(c);
+    }
+    final uniqueCurrencies = orderedCurrencies.toSet().toList();
 
     final unpaidStaff = staffPayouts.where((item) => item['isPaid'] != true).toList();
 
@@ -1379,11 +1294,9 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
                                     ? const Color(0xFF10B981)
                                     : (isDark ? const Color(0xFFFB7185) : const Color(0xFFE11D48)),
                                 fontSize: 11,
-                                letterSpacing: 1.2,
+                                letterSpacing: 1.0,
                                 fontWeight: FontWeight.w800,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ],
@@ -1419,25 +1332,23 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
                 ),
                 const SizedBox(height: 16),
                 if (allPaid) ...[
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          isAllLocations
-                              ? '${_formatMoney(totalFundUah, '₴')} • ${_formatMoney(totalFundEur, '€')}'
-                              : _formatMoney(currencySymbol == '€' ? totalFundEur : totalFundUah, currencySymbol),
-                          style: const TextStyle(
-                            color: Color(0xFF10B981),
-                            fontSize: 28,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -1,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      isAllLocations
+                          ? OwnerPayrollCalculator.formatMultiCurrencyMap(
+                              totalsByCurrency,
+                              preferredCurrencies: uniqueCurrencies,
+                            )
+                          : _formatMoney(singleTotal, currencySymbol),
+                      style: const TextStyle(
+                        color: Color(0xFF10B981),
+                        fontSize: 28,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -1,
                       ),
-                    ],
+                    ),
                   ),
                   const SizedBox(height: 4),
                   Text(
@@ -1449,43 +1360,31 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
                   ),
                 ] else ...[
                   if (isAllLocations) ...[
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 10,
+                      runSpacing: 6,
                       children: [
-                        Flexible(
-                          child: Text(
-                            _formatMoney(remainingFundUah, '₴'),
+                        for (int i = 0; i < uniqueCurrencies.length; i++) ...[
+                          if (i > 0)
+                            Text('•', style: TextStyle(color: themeConfig.textSecondary, fontSize: 22)),
+                          Text(
+                            _formatMoney(remainingByCurrency[uniqueCurrencies[i]] ?? 0, uniqueCurrencies[i]),
                             style: TextStyle(
-                              color: themeConfig.textPrimary,
-                              fontSize: 28,
+                              color: i == 0
+                                  ? themeConfig.textPrimary
+                                  : (isDark ? const Color(0xFFC084FC) : themeConfig.textPrimary),
+                              fontSize: uniqueCurrencies.length > 2 ? 23 : 28,
                               fontWeight: FontWeight.w900,
                               letterSpacing: -1,
                             ),
-                            overflow: TextOverflow.ellipsis,
                           ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          child: Text('•', style: TextStyle(color: themeConfig.textSecondary, fontSize: 24)),
-                        ),
-                        Flexible(
-                          child: Text(
-                            _formatMoney(remainingFundEur, '€'),
-                            style: TextStyle(
-                              color: isDark ? const Color(0xFFC084FC) : themeConfig.textPrimary,
-                              fontSize: 28,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: -1,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
+                        ],
                       ],
                     ),
                   ] else ...[
                     Text(
-                      _formatMoney(currencySymbol == '€' ? remainingFundEur : remainingFundUah, currencySymbol),
+                      _formatMoney(singleRemaining, currencySymbol),
                       style: TextStyle(
                         color: themeConfig.textPrimary,
                         fontSize: 36,
@@ -1500,8 +1399,11 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
                       'unpaid': '$unpaidCount',
                       'total': '${staffPayouts.length}',
                       'fund': isAllLocations
-                          ? '${_formatMoney(totalFundUah, '₴')} • ${_formatMoney(totalFundEur, '€')}'
-                          : _formatMoney(currencySymbol == '€' ? totalFundEur : totalFundUah, currencySymbol),
+                          ? OwnerPayrollCalculator.formatMultiCurrencyMap(
+                              totalsByCurrency,
+                              preferredCurrencies: uniqueCurrencies,
+                            )
+                          : _formatMoney(singleTotal, currencySymbol),
                     }),
                     style: TextStyle(color: themeConfig.textSecondary, fontSize: 12, fontWeight: FontWeight.w500),
                   ),
@@ -1528,8 +1430,8 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
                     child: ElevatedButton(
                       onPressed: () => _confirmPayoutAll(
                         unpaidStaff: unpaidStaff,
-                        remainingFundUah: remainingFundUah,
-                        remainingFundEur: remainingFundEur,
+                        remainingByCurrency: remainingByCurrency,
+                        preferredCurrencies: uniqueCurrencies,
                         isAllLocations: isAllLocations,
                         periodName: periodName,
                         currencySymbol: currencySymbol,
@@ -1547,14 +1449,17 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
                           const Icon(LucideIcons.checkCheck, size: 18, color: Colors.white),
                           const SizedBox(width: 8),
                           Flexible(
-                            child: Text(
-                              isAllLocations
-                                  ? 'owner.pay_all_btn'.tr(namedArgs: {'value': '$unpaidCount'})
-                                  : 'owner.pay_all_btn'.tr(namedArgs: {
-                                      'value': _formatMoney(currencySymbol == '€' ? remainingFundEur : remainingFundUah, currencySymbol),
-                                    }),
-                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 0.2),
-                              overflow: TextOverflow.ellipsis,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                isAllLocations
+                                    ? 'owner.pay_all_btn'.tr(namedArgs: {'value': '$unpaidCount'})
+                                    : 'owner.pay_all_btn'.tr(namedArgs: {
+                                        'value': _formatMoney(singleRemaining, currencySymbol),
+                                      }),
+                                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 0.2),
+                                maxLines: 1,
+                              ),
                             ),
                           ),
                         ],
@@ -1564,565 +1469,6 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
                 ],
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFallbackAvatar(String name, bool isCoach) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: isCoach
-            ? const LinearGradient(colors: [Color(0xFF06B6D4), Color(0xFF0284C7)])
-            : const LinearGradient(colors: [Color(0xFFA855F7), Color(0xFF7C3AED)]),
-      ),
-      child: Center(
-        child: Text(
-          name.isNotEmpty ? name.characters.first.toUpperCase() : '?',
-          style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white, fontSize: 18),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPayoutItemCard(
-    Map<String, dynamic> item,
-    String periodName,
-    String currencySymbol,
-    int index,
-    AppThemeConfig themeConfig,
-  ) {
-    final isDark = themeConfig.isDark;
-    final isCoach = item['role'] == 'coach';
-    final name = item['name'] as String;
-    final avatarUrl = item['avatarUrl'] as String;
-    final earnedSum = item['earnedSum'] as int;
-    final conductedTotal = item['conductedTotal'] as int;
-    final staffBranchId = item['branchId'] as String? ?? 'kyiv';
-    final isVienna = staffBranchId == 'vienna';
-    final effectiveCurrency = item['currency'] as String? ?? (isVienna ? '€' : '₴');
-    final isPaid = item['isPaid'] == true;
-
-    final accentColor = isPaid
-        ? const Color(0xFF10B981)
-        : (isCoach
-            ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-            : const Color(0xFFA855F7));
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF081C30).withValues(alpha: 0.85) : Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: isPaid
-              ? const Color(0xFF10B981).withValues(alpha: isDark ? 0.45 : 0.6)
-              : (isDark
-                  ? accentColor.withValues(alpha: 0.25)
-                  : (isCoach ? const Color(0xFFBAE6FD) : const Color(0xFFE9D5FF))),
-          width: 1.1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: isDark ? Colors.black.withValues(alpha: 0.35) : const Color(0xFF0F172A).withValues(alpha: 0.05),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-          BoxShadow(
-            color: accentColor.withValues(alpha: isDark ? 0.08 : 0.04),
-            blurRadius: 14,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(22),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: (avatarUrl.isNotEmpty && !avatarUrl.contains('ui-avatars.com') && avatarUrl.startsWith('http'))
-                            ? null
-                            : (isCoach
-                                ? const LinearGradient(
-                                    colors: [Color(0xFF06B6D4), Color(0xFF0284C7)],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  )
-                                : const LinearGradient(
-                                    colors: [Color(0xFFA855F7), Color(0xFF7C3AED)],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  )),
-                        boxShadow: [
-                          BoxShadow(
-                            color: accentColor.withValues(alpha: isDark ? 0.35 : 0.25),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: ClipOval(
-                        child: (avatarUrl.isNotEmpty && !avatarUrl.contains('ui-avatars.com') && avatarUrl.startsWith('http'))
-                            ? Image.network(
-                                avatarUrl,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) => _buildFallbackAvatar(name, isCoach),
-                              )
-                            : Center(
-                                child: Text(
-                                  name.isNotEmpty ? name.characters.first.toUpperCase() : '?',
-                                  style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white, fontSize: 18),
-                                ),
-                              ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Level 1: Full name and big amount side by side (zero truncation!)
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            crossAxisAlignment: CrossAxisAlignment.baseline,
-                            textBaseline: TextBaseline.alphabetic,
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  name,
-                                  style: TextStyle(
-                                    color: themeConfig.textPrimary,
-                                    fontSize: 16.5,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: -0.2,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (isPaid) ...[
-                                    const Icon(LucideIcons.checkCheck, size: 16, color: Color(0xFF10B981)),
-                                    const SizedBox(width: 4),
-                                  ],
-                                  Text(
-                                    _formatMoney(earnedSum, effectiveCurrency),
-                                    style: const TextStyle(
-                                      color: Color(0xFF10B981),
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w900,
-                                      letterSpacing: -0.5,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 5),
-                          // Level 2: Badges and role subtext
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 4,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              if (isPaid)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF10B981).withValues(alpha: isDark ? 0.22 : 0.16),
-                                    borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(
-                                      color: const Color(0xFF10B981).withValues(alpha: 0.55),
-                                      width: 0.8,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(LucideIcons.check, size: 10, color: Color(0xFF10B981)),
-                                      const SizedBox(width: 3),
-                                      Text(
-                                        'owner.paid_badge'.tr().toUpperCase(),
-                                        style: const TextStyle(
-                                          color: Color(0xFF10B981),
-                                          fontSize: 9.5,
-                                          fontWeight: FontWeight.w900,
-                                          letterSpacing: 0.5,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: isCoach
-                                      ? const Color(0xFF06B6D4).withValues(alpha: isDark ? 0.16 : 0.12)
-                                      : const Color(0xFFA855F7).withValues(alpha: isDark ? 0.16 : 0.12),
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(
-                                    color: isCoach
-                                        ? const Color(0xFF06B6D4).withValues(alpha: 0.35)
-                                        : const Color(0xFFA855F7).withValues(alpha: 0.35),
-                                    width: 0.8,
-                                  ),
-                                ),
-                                child: Text(
-                                  isCoach ? 'owner.role_coach'.tr().toUpperCase() : 'owner.role_admin'.tr().toUpperCase(),
-                                  style: TextStyle(
-                                    color: isCoach
-                                        ? (isDark ? const Color(0xFF22D3EE) : const Color(0xFF0284C7))
-                                        : (isDark ? const Color(0xFFC084FC) : const Color(0xFF7C3AED)),
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.5,
-                                  ),
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: isVienna
-                                      ? const Color(0xFFA855F7).withValues(alpha: isDark ? 0.16 : 0.12)
-                                      : (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.16 : 0.10),
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(
-                                    color: isVienna
-                                        ? const Color(0xFFA855F7).withValues(alpha: 0.35)
-                                        : (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.35 : 0.30),
-                                    width: 0.8,
-                                  ),
-                                ),
-                                child: Text(
-                                  isVienna ? '🇦🇹 ${'tenancy.vienna_short'.tr()}' : '🇺🇦 ${'tenancy.kyiv_short'.tr()}',
-                                  style: TextStyle(
-                                    color: isVienna
-                                        ? (isDark ? const Color(0xFFD8B4FE) : const Color(0xFF9333EA))
-                                        : (isDark ? const Color(0xFF67E8F9) : const Color(0xFF0284C7)),
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.3,
-                                  ),
-                                ),
-                              ),
-                              Text(
-                                isCoach
-                                    ? 'owner.coach_lessons_breakdown'.tr(namedArgs: {
-                                        'total': _formatLessonsCount(conductedTotal),
-                                        'g': '${item['conductedG']}',
-                                        'i': '${item['conductedI']}',
-                                        's': '${item['conductedS']}',
-                                      })
-                                    : '${'owner.base_salary_short'.tr()} • ${item['phone'].isNotEmpty ? item['phone'] : (item['loginId'] ?? '')}',
-                                style: TextStyle(
-                                  color: themeConfig.textSecondary,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    // Edit Rate button
-                    Expanded(
-                      flex: 1,
-                      child: OutlinedButton.icon(
-                        onPressed: () => _openEditSalarySheet(
-                          staffId: item['id'],
-                          name: name,
-                          role: item['role'],
-                          phone: item['phone'],
-                          loginId: item['loginId'],
-                          rateGroup: item['rateGroup'],
-                          rateIndividual: item['rateIndividual'],
-                          rateSplit: item['rateSplit'],
-                          adminSalary: item['adminSalary'],
-                          currencySymbol: effectiveCurrency,
-                        ),
-                        icon: Icon(
-                          LucideIcons.sliders,
-                          size: 14,
-                          color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                        ),
-                        label: Text(
-                          'owner.tariff_btn'.tr(),
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w800,
-                            color: themeConfig.textPrimary,
-                          ),
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: isDark ? Colors.white.withValues(alpha: 0.05) : const Color(0xFFF8FAFC),
-                          side: BorderSide(
-                            color: isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFBAE6FD),
-                          ),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    // Payout Action Button: 1-click register if unpaid, undo dialog if paid
-                    Expanded(
-                      flex: 2,
-                      child: isPaid
-                          ? Container(
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF10B981).withValues(alpha: isDark ? 0.15 : 0.12),
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: const Color(0xFF10B981).withValues(alpha: 0.5),
-                                  width: 1,
-                                ),
-                              ),
-                              child: ElevatedButton.icon(
-                                onPressed: () {
-                                  final pId = item['payoutDocId'] as String?;
-                                  if (pId != null && pId.isNotEmpty) {
-                                    _cancelPayoutDialog(
-                                      payoutDocId: pId,
-                                      name: name,
-                                      amount: earnedSum,
-                                      currencySymbol: effectiveCurrency,
-                                      periodName: periodName,
-                                    );
-                                  }
-                                },
-                                icon: const Icon(LucideIcons.checkCheck, size: 15, color: Color(0xFF10B981)),
-                                label: Text(
-                                  '${'owner.paid_badge'.tr()} ${_formatMoney(earnedSum, effectiveCurrency)}',
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF10B981),
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.transparent,
-                                  shadowColor: Colors.transparent,
-                                  elevation: 0,
-                                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                ),
-                              ),
-                            )
-                          : Container(
-                              decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  colors: [Color(0xFFF43F5E), Color(0xFFBE185D)],
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                ),
-                                borderRadius: BorderRadius.circular(14),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: const Color(0xFFF43F5E).withValues(alpha: isDark ? 0.35 : 0.22),
-                                    blurRadius: 10,
-                                    offset: const Offset(0, 3),
-                                  ),
-                                ],
-                              ),
-                              child: ElevatedButton.icon(
-                                onPressed: () => _recordPayout(
-                                  staffId: item['id'],
-                                  name: name,
-                                  role: item['role'],
-                                  amount: earnedSum,
-                                  periodName: periodName,
-                                  currencySymbol: effectiveCurrency,
-                                  branchId: staffBranchId,
-                                ),
-                                icon: const Icon(LucideIcons.check, size: 15, color: Colors.white),
-                                label: Text(
-                                  '${'owner.pay_action_btn'.tr()} ${_formatMoney(earnedSum, effectiveCurrency)}',
-                                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.transparent,
-                                  shadowColor: Colors.transparent,
-                                  elevation: 0,
-                                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                ),
-                              ),
-                            ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHistoryItem(String title, String date, String amount, Color color, int delay, AppThemeConfig themeConfig) {
-    final isDark = themeConfig.isDark;
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF081C30).withValues(alpha: 0.70) : Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: isDark ? Colors.white.withValues(alpha: 0.07) : const Color(0xFFE2E8F0),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: isDark ? Colors.black.withValues(alpha: 0.25) : const Color(0xFF0F172A).withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Expanded(
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF43F5E).withValues(alpha: isDark ? 0.15 : 0.10),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(LucideIcons.arrowUpRight, color: Color(0xFFF43F5E), size: 14),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: themeConfig.textPrimary,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        date,
-                        style: TextStyle(
-                          color: themeConfig.textSecondary,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Text(
-            amount,
-            style: const TextStyle(
-              color: Color(0xFFF43F5E),
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildEmptyState(AppThemeConfig themeConfig) {
-    final isDark = themeConfig.isDark;
-
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 40),
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF1F5F9),
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0),
-                ),
-              ),
-              child: Icon(
-                LucideIcons.users,
-                color: isDark ? Colors.white30 : const Color(0xFF94A3B8),
-                size: 32,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'owner.no_accruals_period'.tr(),
-              style: TextStyle(
-                color: themeConfig.textPrimary,
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildEmptyHistory(AppThemeConfig themeConfig) {
-    final isDark = themeConfig.isDark;
-
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.03) : const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isDark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFE2E8F0),
-        ),
-      ),
-      child: Center(
-        child: Text(
-          'owner.payout_history_empty'.tr(),
-          style: TextStyle(
-            color: themeConfig.textSecondary,
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
           ),
         ),
       ),

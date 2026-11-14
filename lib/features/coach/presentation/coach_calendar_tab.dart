@@ -743,8 +743,6 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.1,
                           ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ],
@@ -887,10 +885,16 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               // Time, lane, free slots, and category
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 6,
+                                runSpacing: 6,
                                 children: [
-                                  Row(
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
                                     children: [
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 8.5, vertical: 4),
@@ -915,7 +919,6 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
                                           ),
                                         ),
                                       ),
-                                      const SizedBox(width: 6),
                                       if (gClass.lane.isNotEmpty)
                                         Container(
                                           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
@@ -939,7 +942,6 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
                                             ),
                                           ),
                                         ),
-                                      const SizedBox(width: 6),
                                       // Free slots badge
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -1042,8 +1044,6 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
                                   fontWeight: FontWeight.w800,
                                   letterSpacing: 0.1,
                                 ),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
                               ),
                               const SizedBox(height: 6),
 
@@ -1060,8 +1060,6 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
                                     child: Text(
                                       gClass.coachName.isNotEmpty ? gClass.coachName : 'coach.no_coach_assigned'.tr(),
                                       style: TextStyle(color: themeConfig.isDark ? themeConfig.textSecondary : const Color(0xFF475569), fontSize: 12),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
                                   Icon(
@@ -1195,17 +1193,19 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
             ),
             const SizedBox(width: 6),
             Flexible(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: isSelected
-                      ? Colors.white
-                      : (themeConfig.isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
-                  fontSize: 12,
-                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                  letterSpacing: 0.1,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: isSelected
+                        ? Colors.white
+                        : (themeConfig.isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
+                    fontSize: 12,
+                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                    letterSpacing: 0.1,
+                  ),
                 ),
               ),
             ),

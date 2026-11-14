@@ -943,15 +943,18 @@ class _ParentHomeTabState extends ConsumerState<ParentHomeTab> {
                                           Icon(iconData, size: 11, color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)),
                                           const SizedBox(width: 4),
                                           Flexible(
-                                            child: Text(
-                                              personName.toUpperCase(),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                                                fontSize: 10,
-                                                fontWeight: FontWeight.w800,
-                                                letterSpacing: 0.5,
+                                            child: FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              alignment: Alignment.centerLeft,
+                                              child: Text(
+                                                personName.toUpperCase(),
+                                                maxLines: 1,
+                                                style: TextStyle(
+                                                  color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w800,
+                                                  letterSpacing: 0.5,
+                                                ),
                                               ),
                                             ),
                                           ),
@@ -970,7 +973,7 @@ class _ParentHomeTabState extends ConsumerState<ParentHomeTab> {
                                       ),
                                       const SizedBox(width: 4),
                                       Text(
-                                        '${DateFormat('HH:mm').format(nextClass.startTime)} – ${DateFormat('HH:mm').format(nextClass.endTime)}',
+                                        '${DateFormat('HH:mm').format(nextClass.branchStartTime)} – ${DateFormat('HH:mm').format(nextClass.branchEndTime)}',
                                         style: TextStyle(
                                           color: textColor,
                                           fontSize: 13.5,
@@ -984,8 +987,6 @@ class _ParentHomeTabState extends ConsumerState<ParentHomeTab> {
                               const SizedBox(height: 7),
                               Text(
                                 nextClass.title,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: textColor,
                                   fontSize: 15.5,

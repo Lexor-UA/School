@@ -9,6 +9,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
 import 'package:swimming_school_app/features/admin/controllers/admin_dashboard_controller.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
+import 'package:swimming_school_app/features/auth/services/auth_gateway_client.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
 
 class AddCoachSheet extends ConsumerStatefulWidget {
@@ -89,7 +90,6 @@ class _AddCoachSheetState extends ConsumerState<AddCoachSheet> {
         'role': 'coach',
         'phone': _phoneController.text.trim(),
         'loginId': generatedLogin,
-        'password': '1',
         'avatarUrl': '',
         'organizationId': organizationId,
         'branchId': activeBranchId,
@@ -103,6 +103,15 @@ class _AddCoachSheetState extends ConsumerState<AddCoachSheet> {
       batch.set(userRef, coachPayload);
       batch.set(coachRef, coachPayload);
       await batch.commit().timeout(const Duration(seconds: 15));
+
+      await AuthGatewayClient.manageCredentials(
+        targetUserId: userRef.id,
+        loginId: generatedLogin,
+        password: '1',
+        role: 'coach',
+        branchId: activeBranchId,
+        branchIds: [activeBranchId],
+      );
 
       if (mounted) {
         final admin = ref.read(authControllerProvider);

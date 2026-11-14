@@ -8,15 +8,17 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/foundation.dart';
 import 'package:local_auth/local_auth.dart';
-import 'package:collection/collection.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
 import 'package:swimming_school_app/features/auth/models/app_user.dart';
 import 'package:swimming_school_app/shared/widgets/premium_loading_indicator.dart';
+import 'package:swimming_school_app/shared/widgets/premium_language_switcher.dart';
 import 'package:swimming_school_app/features/auth/presentation/password_recovery_screen.dart';
 import 'package:swimming_school_app/core/providers/shared_prefs_provider.dart' as swimming_school_app;
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
 import 'package:swimming_school_app/features/tenancy/models/branch.dart';
 import 'package:swimming_school_app/features/schedule/controllers/schedule_controller.dart';
+import 'package:swimming_school_app/features/auth/presentation/widgets/staff_auth_dialogs.dart';
+import 'package:swimming_school_app/features/auth/utils/auth_error_localizer.dart';
 
 class RoleSelectionScreen extends ConsumerStatefulWidget {
   final bool skipSplash;
@@ -26,6 +28,26 @@ class RoleSelectionScreen extends ConsumerStatefulWidget {
     this.skipSplash = false,
     this.initialBranchId,
   });
+
+  /// Determines whether an existing session should auto-login on cold start.
+  ///
+  /// - Requires a real authenticated [user] (`authState != null`).
+  /// - Staff roles (`coach`, `admin`, `owner`, `superAdmin`) never use `/onboarding` and may auto-login.
+  /// - Clients (`parent`) auto-login ONLY when registration was previously completed
+  ///   (`needsOnboardingPref == false`, or `needsOnboardingPref == null` with a non-empty `phone`).
+  static bool shouldAutoLoginOnColdStart({
+    required AppUser? user,
+    required bool? needsOnboardingPref,
+  }) {
+    if (user == null) return false;
+    if (user.role != UserRole.parent) return true;
+    if (needsOnboardingPref == true) return false;
+    if (needsOnboardingPref == null &&
+        (user.phone == null || user.phone!.trim().isEmpty)) {
+      return false;
+    }
+    return true;
+  }
 
   @override
   ConsumerState<RoleSelectionScreen> createState() =>
@@ -107,12 +129,22 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
   void initState() {
     super.initState();
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       // Pre-warm schedule controller in background so coach and parent tabs load instantly
       ref.read(scheduleControllerProvider);
 
       if (widget.initialBranchId != null) {
+        final normalizedBranch = widget.initialBranchId!.trim().toLowerCase();
+        if (normalizedBranch == 'vienna') {
+          final prefs = ref.read(swimming_school_app.sharedPrefsProvider);
+          final manuallyChosen =
+              prefs.getBool(AuthErrorLocalizer.manualLanguagePrefKey) == true;
+          if (!manuallyChosen && context.locale.languageCode != 'de') {
+            await context.setLocale(const Locale('de'));
+          }
+        }
+        if (!mounted) return;
         _showClientAuthModal(context, ref, initialTab: 1);
       }
     });
@@ -127,20 +159,22 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
 
       final prefs = ref.read(swimming_school_app.sharedPrefsProvider);
       final authState = ref.read(authControllerProvider);
-      final savedRole = prefs.getString('userRole');
-      final clientId = prefs.getString('clientId');
+      final needsOnboardingPref = prefs.getBool('needsOnboarding');
 
-      // Check if user was already authorized
-      UserRole? targetRole;
-      if (authState != null) {
-        targetRole = authState.role;
-      } else if (savedRole != null && (clientId != null || savedRole == 'admin' || savedRole == 'owner')) {
-        targetRole = UserRole.values.firstWhereOrNull((e) => e.name == savedRole);
-      }
-
-      if (targetRole != null) {
-        // User WAS authorized! Trigger Face ID automatically as requested
-        await _authenticateWithBiometrics(targetRole: targetRole, user: authState);
+      if (RoleSelectionScreen.shouldAutoLoginOnColdStart(
+        user: authState,
+        needsOnboardingPref: needsOnboardingPref,
+      )) {
+        // User WAS fully registered & authorized! Trigger Face ID / biometrics automatically
+        await _authenticateWithBiometrics(
+          targetRole: authState!.role,
+          user: authState,
+        );
+      } else if (authState != null ||
+          prefs.getString('userRole') != null ||
+          needsOnboardingPref == true) {
+        // Clean up any unfinished registration draft so Login screen stays clean
+        await ref.read(authControllerProvider.notifier).logout();
       }
     });
   }
@@ -316,12 +350,12 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                   ignoring: !_splashFinished,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 24.0,
-                      vertical: 16.0,
+                      horizontal: 20.0,
+                      vertical: 12.0,
                     ),
-                    child: Align(
+                    child: const Align(
                       alignment: Alignment.topRight,
-                      child: _buildLanguageButton(context),
+                      child: PremiumLanguageSwitcher(),
                     ),
                   )
                       .animate()
@@ -439,7 +473,12 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                       ),
                       onPressed: () {
                         HapticFeedback.lightImpact();
-                        _showStaffLoginModal(context, ref);
+                        showStaffLoginModal(
+                          context: context,
+                          ref: ref,
+                          showModalToast: _showModalToast,
+                          clearModalToast: _clearModalToast,
+                        );
                       },
                       icon: const Icon(LucideIcons.shieldCheck, size: 16, color: Color(0xFFFFB300)),
                       label: Text(
@@ -507,76 +546,6 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
     );
   }
 
-  Widget _buildLanguageButton(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF00284D).withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(
-          color: const Color(0xFF00E5FF).withValues(alpha: 0.35),
-          width: 1.0,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF001F3F).withValues(alpha: 0.30),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
-          ),
-          BoxShadow(
-            color: const Color(0xFF00E5FF).withValues(alpha: 0.10),
-            blurRadius: 8,
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(30),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(30),
-              onTap: () => _showLanguageSelector(context),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14.0,
-                  vertical: 8.0,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      LucideIcons.globe,
-                      color: Color(0xFF00E5FF),
-                      size: 16,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      context.locale.languageCode.toUpperCase(),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Icon(
-                      LucideIcons.chevronDown,
-                      color: Colors.white.withValues(alpha: 0.75),
-                      size: 15,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-
   Widget _buildStandardLoginView(BuildContext context) {
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -602,7 +571,11 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
               if (errStr.contains('canceled') || errStr.contains('cancelled') || errStr.contains('sign_in_canceled')) {
                 return;
               }
-              String friendlyMsg = 'auth.google_signin_error'.tr(args: ['$e']);
+              final localizedErr = AuthErrorLocalizer.localize(
+                e,
+                languageCode: context.locale.languageCode,
+              );
+              String friendlyMsg = 'auth.google_signin_error'.tr(args: [localizedErr]);
               if (errStr.contains('-1017') ||
                   errStr.contains('Connection error') ||
                   errStr.contains('org.openid.appauth.general: -5') ||
@@ -680,7 +653,14 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          'auth.apple_signin_error'.tr(args: ['$e']),
+                          'auth.apple_signin_error'.tr(
+                            args: [
+                              AuthErrorLocalizer.localize(
+                                e,
+                                languageCode: context.locale.languageCode,
+                              ),
+                            ],
+                          ),
                           style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.3),
                         ),
                       ),
@@ -843,159 +823,6 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
     );
   }
 
-  void _showLanguageSelector(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (context) {
-        final currentLocale = context.locale.languageCode;
-        return ClipRRect(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-            child: Container(
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(
-                  alpha: 0.05,
-                ), // Lighter frosted glass
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(30),
-                ),
-                border: Border(
-                  top: BorderSide(
-                    color: Colors.white.withValues(alpha: 0.3),
-                    width: 1.5,
-                  ),
-                  left: BorderSide(
-                    color: Colors.white.withValues(alpha: 0.3),
-                    width: 1.5,
-                  ),
-                  right: BorderSide(
-                    color: Colors.white.withValues(alpha: 0.3),
-                    width: 1.5,
-                  ),
-                ),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 40,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 24),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.3),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  Text(
-                    'auth.choose_language'.tr(),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 2,
-                      shadows: [Shadow(color: Colors.black, blurRadius: 10)],
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  _buildLangItem(
-                    context,
-                    'Українська',
-                    '🇺🇦 UKR',
-                    const Locale('uk'),
-                    currentLocale == 'uk',
-                  ),
-                  _buildLangItem(
-                    context,
-                    'Русский',
-                    '🇷🇺 RUS',
-                    const Locale('ru'),
-                    currentLocale == 'ru',
-                  ),
-                  _buildLangItem(
-                    context,
-                    'English',
-                    '🇬🇧 ENG',
-                    const Locale('en'),
-                    currentLocale == 'en',
-                  ),
-                  _buildLangItem(
-                    context,
-                    'Deutsch',
-                    '🇩🇪 DEU',
-                    const Locale('de'),
-                    currentLocale == 'de',
-                  ),
-                  const SizedBox(height: 24),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildLangItem(
-    BuildContext context,
-    String title,
-    String code,
-    Locale locale,
-    bool isActive,
-  ) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: isActive
-            ? Colors.white.withValues(alpha: 0.1)
-            : Colors.black.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isActive
-              ? Colors.white.withValues(alpha: 0.6)
-              : Colors.white.withValues(alpha: 0.2),
-          width: 1.5,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 10,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: ListTile(
-          onTap: () {
-            context.setLocale(locale);
-            Navigator.pop(context);
-          },
-          leading: Text(
-            code,
-            style: TextStyle(
-              color: isActive ? Colors.white : Colors.white54,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          title: Text(
-            title,
-            style: TextStyle(
-              color: isActive ? Colors.white : Colors.white70,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          trailing: isActive
-              ? const Icon(LucideIcons.checkCircle2, color: Colors.white)
-              : null,
-        ),
-      ),
-    );
-  }
-
   void _showClientAuthModal(BuildContext context, WidgetRef ref, {int initialTab = 0}) {
     final loginController = TextEditingController();
     final loginPasswordController = TextEditingController();
@@ -1033,7 +860,14 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
               } catch (e) {
                 if (modalContext.mounted) {
                   setModalState(() => isModalLoading = false);
-                  _showModalToast(modalContext, 'auth.login_error'.tr(args: ['$e']));
+                  final localizedErr = AuthErrorLocalizer.localize(
+                    e,
+                    languageCode: modalContext.locale.languageCode,
+                  );
+                  _showModalToast(
+                    modalContext,
+                    'auth.login_error'.tr(args: [localizedErr]),
+                  );
                 }
               }
             }
@@ -1070,7 +904,14 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
               } catch (e) {
                 if (modalContext.mounted) {
                   setModalState(() => isModalLoading = false);
-                  _showModalToast(modalContext, 'auth.register_error'.tr(args: ['$e']));
+                  final localizedErr = AuthErrorLocalizer.localize(
+                    e,
+                    languageCode: modalContext.locale.languageCode,
+                  );
+                  _showModalToast(
+                    modalContext,
+                    'auth.register_error'.tr(args: [localizedErr]),
+                  );
                 }
               }
             }
@@ -1189,25 +1030,31 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                                                     : null,
                                               ),
                                               alignment: Alignment.center,
-                                              child: Row(
-                                                mainAxisAlignment: MainAxisAlignment.center,
-                                                children: [
-                                                  Icon(
-                                                    LucideIcons.logIn,
-                                                    size: 15,
-                                                    color: activeTab == 0 ? Colors.white : Colors.white60,
+                                              child: Padding(
+                                                padding: const EdgeInsets.symmetric(horizontal: 8),
+                                                child: FittedBox(
+                                                  fit: BoxFit.scaleDown,
+                                                  child: Row(
+                                                    mainAxisSize: MainAxisSize.min,
+                                                    children: [
+                                                      Icon(
+                                                        LucideIcons.logIn,
+                                                        size: 15,
+                                                        color: activeTab == 0 ? Colors.white : Colors.white60,
+                                                      ),
+                                                      const SizedBox(width: 5),
+                                                      Text(
+                                                        'auth.tab_login'.tr(),
+                                                        style: TextStyle(
+                                                          color: activeTab == 0 ? Colors.white : Colors.white60,
+                                                          fontSize: 13.5,
+                                                          fontWeight: activeTab == 0 ? FontWeight.bold : FontWeight.w600,
+                                                          letterSpacing: 0.2,
+                                                        ),
+                                                      ),
+                                                    ],
                                                   ),
-                                                  const SizedBox(width: 6),
-                                                  Text(
-                                                    'auth.tab_login'.tr(),
-                                                    style: TextStyle(
-                                                      color: activeTab == 0 ? Colors.white : Colors.white60,
-                                                      fontSize: 13.5,
-                                                      fontWeight: activeTab == 0 ? FontWeight.bold : FontWeight.w600,
-                                                      letterSpacing: 0.3,
-                                                    ),
-                                                  ),
-                                                ],
+                                                ),
                                               ),
                                             ),
                                           ),
@@ -1239,25 +1086,31 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                                                     : null,
                                               ),
                                               alignment: Alignment.center,
-                                              child: Row(
-                                                mainAxisAlignment: MainAxisAlignment.center,
-                                                children: [
-                                                  Icon(
-                                                    LucideIcons.userPlus,
-                                                    size: 15,
-                                                    color: activeTab == 1 ? Colors.white : Colors.white60,
+                                              child: Padding(
+                                                padding: const EdgeInsets.symmetric(horizontal: 8),
+                                                child: FittedBox(
+                                                  fit: BoxFit.scaleDown,
+                                                  child: Row(
+                                                    mainAxisSize: MainAxisSize.min,
+                                                    children: [
+                                                      Icon(
+                                                        LucideIcons.userPlus,
+                                                        size: 15,
+                                                        color: activeTab == 1 ? Colors.white : Colors.white60,
+                                                      ),
+                                                      const SizedBox(width: 5),
+                                                      Text(
+                                                        'auth.tab_register'.tr(),
+                                                        style: TextStyle(
+                                                          color: activeTab == 1 ? Colors.white : Colors.white60,
+                                                          fontSize: 13.5,
+                                                          fontWeight: activeTab == 1 ? FontWeight.bold : FontWeight.w600,
+                                                          letterSpacing: 0.2,
+                                                        ),
+                                                      ),
+                                                    ],
                                                   ),
-                                                  const SizedBox(width: 6),
-                                                  Text(
-                                                    'auth.tab_register'.tr(),
-                                                    style: TextStyle(
-                                                      color: activeTab == 1 ? Colors.white : Colors.white60,
-                                                      fontSize: 13.5,
-                                                      fontWeight: activeTab == 1 ? FontWeight.bold : FontWeight.w600,
-                                                      letterSpacing: 0.3,
-                                                    ),
-                                                  ),
-                                                ],
+                                                ),
                                               ),
                                             ),
                                           ),
@@ -1471,15 +1324,22 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                                                 Padding(
                                                   padding: const EdgeInsets.only(left: 4, bottom: 6),
                                                   child: Row(
+                                                    crossAxisAlignment: CrossAxisAlignment.start,
                                                     children: [
-                                                      const Icon(LucideIcons.mapPin, size: 13, color: Color(0xFF00E5FF)),
+                                                      const Padding(
+                                                        padding: EdgeInsets.only(top: 2),
+                                                        child: Icon(LucideIcons.mapPin, size: 13, color: Color(0xFF00E5FF)),
+                                                      ),
                                                       const SizedBox(width: 5),
-                                                      Text(
-                                                        'auth.select_training_branch'.tr(),
-                                                        style: TextStyle(
-                                                          color: Colors.white.withValues(alpha: 0.85),
-                                                          fontSize: 12.5,
-                                                          fontWeight: FontWeight.w600,
+                                                      Expanded(
+                                                        child: Text(
+                                                          'auth.select_training_branch'.tr(),
+                                                          style: TextStyle(
+                                                            color: Colors.white.withValues(alpha: 0.85),
+                                                            fontSize: 12.5,
+                                                            fontWeight: FontWeight.w600,
+                                                            height: 1.25,
+                                                          ),
                                                         ),
                                                       ),
                                                     ],
@@ -1513,21 +1373,24 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                                                                   ]
                                                                 : null,
                                                           ),
-                                                          child: Row(
-                                                            mainAxisAlignment: MainAxisAlignment.center,
-                                                            mainAxisSize: MainAxisSize.min,
-                                                            children: [
-                                                              Text(b.flagEmoji, style: const TextStyle(fontSize: 15)),
-                                                              const SizedBox(width: 6),
-                                                              Text(
-                                                                b.localizedCity(context.locale.languageCode),
-                                                                style: const TextStyle(
-                                                                  color: Colors.white,
-                                                                  fontSize: 13,
-                                                                  fontWeight: FontWeight.w700,
+                                                          child: FittedBox(
+                                                            fit: BoxFit.scaleDown,
+                                                            child: Row(
+                                                              mainAxisAlignment: MainAxisAlignment.center,
+                                                              mainAxisSize: MainAxisSize.min,
+                                                              children: [
+                                                                Text(b.flagEmoji, style: const TextStyle(fontSize: 15)),
+                                                                const SizedBox(width: 6),
+                                                                Text(
+                                                                  b.localizedCity(context.locale.languageCode),
+                                                                  style: const TextStyle(
+                                                                    color: Colors.white,
+                                                                    fontSize: 13,
+                                                                    fontWeight: FontWeight.w700,
+                                                                  ),
                                                                 ),
-                                                              ),
-                                                            ],
+                                                              ],
+                                                            ),
                                                           ),
                                                         ),
                                                       );
@@ -1657,299 +1520,17 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
     ).whenComplete(_clearModalToast);
   }
 
-  void _showStaffLoginModal(BuildContext context, WidgetRef ref) {
-    final staffLoginController = TextEditingController();
-    final staffPasswordController = TextEditingController();
-
-    bool isStaffLoading = false;
-    bool obscureStaffPassword = true;
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.78),
-      isScrollControlled: true,
-      builder: (modalContext) {
-        return StatefulBuilder(
-          builder: (BuildContext builderContext, StateSetter setModalState) {
-            Future<void> submitStaffLogin() async {
-              final login = staffLoginController.text.trim();
-              final password = staffPasswordController.text.trim();
-              if (login.isEmpty || password.isEmpty) {
-                _showModalToast(modalContext, 'auth.staff_fill_all_fields'.tr(), color: Colors.amber.shade800);
-                return;
-              }
-
-              try {
-                setModalState(() => isStaffLoading = true);
-                final notifier = ref.read(authControllerProvider.notifier);
-
-                await notifier.signInStaffWithPassword(login: login, password: password);
-              } catch (e) {
-                if (modalContext.mounted) {
-                  setModalState(() => isStaffLoading = false);
-                  final cleanError = e.toString().replaceFirst('Exception: ', '');
-                  _showModalToast(modalContext, 'auth.staff_login_error'.tr(args: [cleanError]));
-                }
-              }
-            }
-
-            return AnimatedPadding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(modalContext).viewInsets.bottom,
-              ),
-              duration: const Duration(milliseconds: 260),
-              curve: Curves.easeOutCubic,
-              child: ClipRRect(
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(34),
-                ),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          const Color(0xFF141F32).withValues(alpha: 0.98),
-                          const Color(0xFF090E18).withValues(alpha: 0.99),
-                        ],
-                      ),
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(34),
-                      ),
-                      border: Border(
-                        top: BorderSide(
-                          color: Colors.amber.withValues(alpha: 0.5),
-                          width: 1.5,
-                        ),
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.amber.withValues(alpha: 0.12),
-                          blurRadius: 36,
-                          offset: const Offset(0, -10),
-                        ),
-                      ],
-                    ),
-                    child: SafeArea(
-                      top: false,
-                      child: SingleChildScrollView(
-                        physics: const BouncingScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(22, 14, 22, 32),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // Glowing Amber Handle
-                            Center(
-                              child: Container(
-                                width: 40,
-                                height: 4,
-                                margin: const EdgeInsets.only(bottom: 16),
-                                decoration: BoxDecoration(
-                                  gradient: const LinearGradient(
-                                    colors: [Color(0xFFFFB300), Color(0xFFE65100)],
-                                  ),
-                                  borderRadius: BorderRadius.circular(2),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.amber.withValues(alpha: 0.45),
-                                      blurRadius: 10,
-                                      offset: const Offset(0, 1),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-
-                            // Header row
-                            Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(9),
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: Colors.amber.withValues(alpha: 0.15),
-                                    border: Border.all(
-                                      color: Colors.amber.withValues(alpha: 0.5),
-                                      width: 1.2,
-                                    ),
-                                  ),
-                                  child: const Icon(
-                                    LucideIcons.shieldCheck,
-                                    color: Color(0xFFFFB300),
-                                    size: 22,
-                                  ),
-                                ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'auth.staff_portal_title'.tr(),
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 16.5,
-                                          fontWeight: FontWeight.w800,
-                                          letterSpacing: 1.5,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        'auth.staff_portal_subtitle'.tr(),
-                                        style: const TextStyle(
-                                          color: Colors.white70,
-                                          fontSize: 12,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                IconButton(
-                                  icon: const Icon(LucideIcons.x, size: 20, color: Colors.white70),
-                                  style: IconButton.styleFrom(
-                                    backgroundColor: Colors.white.withValues(alpha: 0.08),
-                                    shape: const CircleBorder(),
-                                    padding: const EdgeInsets.all(7),
-                                  ),
-                                  onPressed: () => Navigator.of(modalContext).pop(),
-                                ),
-                              ],
-                            ),
-
-                            const SizedBox(height: 20),
-
-                            // Staff Login Input
-                            TextField(
-                              controller: staffLoginController,
-                              style: const TextStyle(color: Colors.white, fontSize: 14.5),
-                              autocorrect: false,
-                              textInputAction: TextInputAction.next,
-                              decoration: _modalInputDecoration(
-                                hintText: 'auth.staff_login_hint'.tr(),
-                                prefixIcon: LucideIcons.badgeCheck,
-                                accentColor: const Color(0xFFFFB300),
-                              ),
-                            ),
-
-                            const SizedBox(height: 12),
-
-                            // Staff Password Input
-                            TextField(
-                              controller: staffPasswordController,
-                              obscureText: obscureStaffPassword,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 14.5,
-                              ),
-                              textInputAction: TextInputAction.done,
-                              onSubmitted: (_) => submitStaffLogin(),
-                              decoration: _modalInputDecoration(
-                                hintText: 'auth.staff_password_hint'.tr(),
-                                prefixIcon: LucideIcons.keyRound,
-                                accentColor: const Color(0xFFFFB300),
-                                suffixIcon: IconButton(
-                                  icon: Icon(
-                                    obscureStaffPassword ? LucideIcons.eyeOff : LucideIcons.eye,
-                                    color: Colors.white54,
-                                    size: 19,
-                                  ),
-                                  onPressed: () => setModalState(() {
-                                    obscureStaffPassword = !obscureStaffPassword;
-                                  }),
-                                ),
-                              ),
-                            ),
-
-                            const SizedBox(height: 14),
-
-                            // Notice
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.04),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(LucideIcons.shieldCheck, size: 14, color: Colors.amber.withValues(alpha: 0.85)),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      'auth.staff_password_notice'.tr(),
-                                      style: const TextStyle(color: Colors.white60, fontSize: 11.5),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-
-                            const SizedBox(height: 18),
-
-                            // Staff Submit Button
-                            _buildSubmitButton(
-                              title: 'auth.staff_submit_btn'.tr(),
-                              icon: LucideIcons.logIn,
-                              isLoading: isStaffLoading,
-                              accentColors: const [Color(0xFFFFB300), Color(0xFFE65100)],
-                              onPressed: submitStaffLogin,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
-    ).whenComplete(_clearModalToast);
-  }
-
   InputDecoration _modalInputDecoration({
     required String hintText,
     required IconData prefixIcon,
     Widget? suffixIcon,
     Color accentColor = const Color(0xFF00E5FF),
   }) {
-    return InputDecoration(
+    return buildAuthModalInputDecoration(
       hintText: hintText,
-      hintStyle: TextStyle(
-        color: Colors.white.withValues(alpha: 0.38),
-        fontSize: 14,
-      ),
-      isDense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-      filled: true,
-      fillColor: Colors.white.withValues(alpha: 0.06),
-      prefixIcon: Padding(
-        padding: const EdgeInsets.only(left: 14, right: 10),
-        child: Icon(
-          prefixIcon,
-          color: accentColor,
-          size: 19,
-        ),
-      ),
-      prefixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+      prefixIcon: prefixIcon,
       suffixIcon: suffixIcon,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: accentColor, width: 1.6),
-      ),
+      accentColor: accentColor,
     );
   }
 
@@ -1960,85 +1541,12 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
     required VoidCallback onPressed,
     List<Color> accentColors = const [Color(0xFF00E5FF), Color(0xFF0072FF)],
   }) {
-    final bool isStaff = accentColors.isNotEmpty &&
-        (accentColors.first == const Color(0xFFFFB300) ||
-         accentColors.first.toARGB32() == 0xFFFFB300);
-
-    final gradientColors = isStaff
-        ? const [Color(0xFF382305), Color(0xFF1F1302)]
-        : const [Color(0xFF0E3D64), Color(0xFF082038)];
-
-    final borderColor = isStaff
-        ? const Color(0xFFFFB300).withValues(alpha: 0.70)
-        : const Color(0xFF00E5FF).withValues(alpha: 0.65);
-
-    final glowColor = isStaff
-        ? const Color(0xFFFFB300).withValues(alpha: 0.35)
-        : const Color(0xFF00E5FF).withValues(alpha: 0.30);
-
-    final iconColor = isStaff
-        ? const Color(0xFFFFB300)
-        : const Color(0xFF00E5FF);
-
-    return Container(
-      width: double.infinity,
-      height: 56,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        gradient: LinearGradient(
-          colors: gradientColors,
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        border: Border.all(
-          color: borderColor,
-          width: 1.4,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: glowColor,
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: ElevatedButton(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: Colors.transparent,
-          shadowColor: Colors.transparent,
-          padding: EdgeInsets.zero,
-          minimumSize: Size.zero,
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-        ),
-        onPressed: isLoading
-            ? null
-            : () {
-                HapticFeedback.lightImpact();
-                onPressed();
-              },
-        child: isLoading
-            ? PremiumLoadingIndicator(size: 24, color: iconColor)
-            : Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(icon, color: iconColor, size: 19),
-                  const SizedBox(width: 8),
-                  Text(
-                    title,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: isStaff ? 1.0 : 0.6,
-                      height: 1.2,
-                    ),
-                  ),
-                ],
-              ),
-      ),
+    return buildAuthModalSubmitButton(
+      title: title,
+      icon: icon,
+      isLoading: isLoading,
+      onPressed: onPressed,
+      accentColors: accentColors,
     );
   }
 }

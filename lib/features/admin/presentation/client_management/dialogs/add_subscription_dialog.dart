@@ -6,8 +6,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
 import 'package:swimming_school_app/features/admin/controllers/admin_dashboard_controller.dart';
-import 'package:swimming_school_app/features/subscription/controllers/subscription_controller.dart';
 import 'package:swimming_school_app/features/subscription/models/subscription.dart';
+import 'package:swimming_school_app/features/subscription/models/subscription_discount.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
 
 void showAddSubscriptionDialog({
@@ -19,19 +19,36 @@ void showAddSubscriptionDialog({
   required List<String> availableOwners,
   String? preselectedOwner,
   List<Map<String, dynamic>>? familyMembers,
+  List<String> parentIds = const [],
 }) {
   final isDark = ref.read(appThemeControllerProvider).isDark;
+  final effectiveParentIds = parentIds.isNotEmpty
+      ? parentIds.toSet().toList()
+      : <String>[clientId];
   String selectedOwner = (preselectedOwner != null && availableOwners.contains(preselectedOwner))
       ? preselectedOwner
       : (availableOwners.isNotEmpty ? availableOwners.first : initialName);
 
+  Map<String, dynamic>? findMember(String name) {
+    final norm = name.trim().toLowerCase();
+    return familyMembers
+        ?.where((m) => (m['name']?.toString().trim().toLowerCase() ?? '') == norm)
+        .firstOrNull;
+  }
+
   int? getOwnerAge(String name) {
-    final m = familyMembers?.where((m) => m['name'] == name).firstOrNull;
-    return m?['age'] as int?;
+    final m = findMember(name);
+    return (m?['age'] as num?)?.toInt();
+  }
+
+  bool isOwnerAdult(String name) {
+    final m = findMember(name);
+    if (m != null) return m['isParent'] == true;
+    return name.trim().toLowerCase() == initialName.trim().toLowerCase();
   }
 
   List<Map<String, dynamic>> getFilteredServices(String owner) {
-    final isAdult = owner == initialName;
+    final isAdult = isOwnerAdult(owner);
     final childAge = getOwnerAge(owner);
 
     return services.where((s) {
@@ -55,6 +72,33 @@ void showAddSubscriptionDialog({
     }).toList();
   }
 
+  int extractServiceBasePrice(Map<String, dynamic> s) {
+    if (s['priceNum'] is num) return (s['priceNum'] as num).toInt();
+    if (s['price'] is num) return (s['price'] as num).toInt();
+    if (s['price'] is String) {
+      return int.tryParse((s['price'] as String).replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+    }
+    return 0;
+  }
+
+  List<SubscriptionDiscount> loadCachedClientDiscounts() {
+    final userDocs = ref.read(adminAllUsersDocsProvider).value;
+    if (userDocs == null) return const [];
+    final results = <SubscriptionDiscount>[];
+    for (final doc in userDocs) {
+      if (!effectiveParentIds.contains(doc.id)) continue;
+      final raw = doc.data()['subscriptionDiscounts'];
+      if (raw is List) {
+        results.addAll(
+          raw
+              .whereType<Map>()
+              .map((m) => SubscriptionDiscount.fromJson(Map<String, dynamic>.from(m))),
+        );
+      }
+    }
+    return results;
+  }
+
   final initialServices = getFilteredServices(selectedOwner);
   String selectedService = initialServices.isNotEmpty ? initialServices.first['name'] : services.first['name'];
 
@@ -68,14 +112,22 @@ void showAddSubscriptionDialog({
             selectedService = availableServices.first['name'];
           }
           final ownerAge = getOwnerAge(selectedOwner);
-
-          final allSubs = ref.read(subscriptionControllerProvider).where((s) => s.userId == clientId).toList();
-          final activeForOwner = allSubs.where((s) {
-            final owner = (s.ownerName == null || s.ownerName!.isEmpty) ? initialName : s.ownerName!;
-            return owner.trim() == selectedOwner.trim() && s.isActive && s.remainingClasses > 0;
-          }).toList();
-          final hasActiveSub = activeForOwner.isNotEmpty;
-          final existingSub = hasActiveSub ? activeForOwner.first : null;
+          final effectiveBranchPreview = ref.read(effectiveBranchProvider);
+          final selectedServiceMap = availableServices.firstWhere(
+            (s) => s['name'] == selectedService,
+            orElse: () => services.first,
+          );
+          final previewBasePrice = extractServiceBasePrice(selectedServiceMap);
+          final cachedDiscounts = loadCachedClientDiscounts();
+          final previewBestDiscount = SubscriptionDiscount.findBestDiscount(
+            cachedDiscounts,
+            service: selectedService,
+            owner: selectedOwner,
+            basePrice: previewBasePrice,
+          );
+          final previewFinalPrice = previewBestDiscount != null
+              ? previewBestDiscount.calculatePrice(previewBasePrice)
+              : previewBasePrice;
 
           return AlertDialog(
             backgroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
@@ -207,35 +259,29 @@ void showAddSubscriptionDialog({
                       ),
                     ),
                   ),
-                if (hasActiveSub)
+                if (previewBestDiscount != null && previewFinalPrice < previewBasePrice)
                   Container(
                     margin: const EdgeInsets.only(top: 14),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFD97706).withValues(alpha: isDark ? 0.18 : 0.12),
+                      color: const Color(0xFF10B981).withValues(alpha: isDark ? 0.16 : 0.10),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: const Color(0xFFD97706).withValues(alpha: 0.40),
+                        color: const Color(0xFF10B981).withValues(alpha: 0.40),
                         width: 1,
                       ),
                     ),
                     child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(LucideIcons.alertTriangle, color: Color(0xFFD97706), size: 18),
+                        const Icon(LucideIcons.tag, color: Color(0xFF10B981), size: 17),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'admin.active_sub_replace_warning'.tr(namedArgs: {
-                              'owner': selectedOwner,
-                              'service': existingSub?.serviceName ?? 'admin.cat_subscriptions'.tr(),
-                              'remaining': '${existingSub?.remainingClasses ?? 0}',
-                            }),
+                            '$previewBasePrice ${effectiveBranchPreview.currencySymbol} → $previewFinalPrice ${effectiveBranchPreview.currencySymbol}',
                             style: TextStyle(
-                              color: isDark ? const Color(0xFFFDE68A) : const Color(0xFF92400E),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              height: 1.3,
+                              color: isDark ? const Color(0xFF6EE7B7) : const Color(0xFF047857),
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
@@ -258,38 +304,75 @@ void showAddSubscriptionDialog({
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
                 onPressed: () async {
+                  final messenger = ScaffoldMessenger.maybeOf(context);
                   Navigator.pop(context);
-                  
+
                   final serviceDetails = services.firstWhere((s) => s['name'] == selectedService);
-                  final classes = serviceDetails['classes'] as int;
-                  final validityDays = serviceDetails['validityDays'] as int;
-                  final price = (serviceDetails['price'] as num?)?.toDouble() ?? 0.0;
+                  final classes = (serviceDetails['classes'] as num).toInt();
+                  final validityDays = (serviceDetails['validityDays'] as num).toInt();
+                  final basePrice = extractServiceBasePrice(serviceDetails);
                   final isChildService = serviceDetails['isAdult'] == false;
                   final expiry = DateTime.now().add(Duration(days: validityDays));
-                  
+
                   final db = FirebaseFirestore.instance;
                   final batch = db.batch();
 
                   try {
                     await ref.read(authControllerProvider.notifier).syncCurrentAuthUserDoc();
 
-                    // Deactivate any previous active subscription for selectedOwner
-                    final currentSubs = ref.read(subscriptionControllerProvider).where((s) => s.userId == clientId).toList();
-                    for (final oldSub in currentSubs.where((s) {
-                      final owner = (s.ownerName == null || s.ownerName!.isEmpty) ? initialName : s.ownerName!;
-                      return owner.trim() == selectedOwner.trim() && s.isActive;
-                    })) {
-                      batch.set(db.collection('subscriptions').doc(oldSub.id), {'isActive': false}, SetOptions(merge: true));
+                    // Resolve personal discounts across linked family members
+                    var discounts = loadCachedClientDiscounts();
+                    if (discounts.isEmpty) {
+                      final usersSnap = await db
+                          .collection('users')
+                          .where(FieldPath.documentId, whereIn: effectiveParentIds)
+                          .get();
+                      final loaded = <SubscriptionDiscount>[];
+                      for (final uDoc in usersSnap.docs) {
+                        final rawDiscounts = uDoc.data()['subscriptionDiscounts'];
+                        if (rawDiscounts is List) {
+                          loaded.addAll(
+                            rawDiscounts
+                                .whereType<Map>()
+                                .map((m) => SubscriptionDiscount.fromJson(Map<String, dynamic>.from(m))),
+                          );
+                        }
+                      }
+                      discounts = loaded;
                     }
+
+                    final bestDiscount = SubscriptionDiscount.findBestDiscount(
+                      discounts,
+                      service: selectedService,
+                      owner: selectedOwner,
+                      basePrice: basePrice,
+                    );
+                    final finalPrice = (bestDiscount != null
+                            ? bestDiscount.calculatePrice(basePrice)
+                            : basePrice)
+                        .toDouble();
 
                     final effectiveBranch = ref.read(effectiveBranchProvider);
                     final paymentDocRef = db.collection('payments').doc();
                     final now = DateTime.now();
-                    final isChildOwner = selectedOwner.trim() != initialName.trim() || isChildService;
+                    final selectedMember = findMember(selectedOwner);
+                    final isAdultMember = selectedMember != null
+                        ? selectedMember['isParent'] == true
+                        : selectedOwner.trim().toLowerCase() == initialName.trim().toLowerCase();
+                    final isChildOwner = !isAdultMember || isChildService;
+                    final targetClientId = (isAdultMember &&
+                            (selectedMember?['id']?.toString().trim().isNotEmpty ?? false))
+                        ? selectedMember!['id'].toString().trim()
+                        : clientId;
+                    final resolvedChildId = isChildOwner
+                        ? ((selectedMember?['id']?.toString().trim().isNotEmpty ?? false)
+                            ? selectedMember!['id'].toString().trim()
+                            : selectedOwner)
+                        : null;
 
                     final newSub = Subscription(
-                      id: 'sub_${now.microsecondsSinceEpoch}_${selectedOwner.hashCode}',
-                      userId: clientId,
+                      id: 'sub_${now.microsecondsSinceEpoch}_${selectedOwner.hashCode.abs()}',
+                      userId: targetClientId,
                       totalClasses: classes,
                       remainingClasses: classes,
                       isActive: true,
@@ -302,7 +385,7 @@ void showAddSubscriptionDialog({
                       currencySymbol: effectiveBranch.currencySymbol,
                       paymentDocId: paymentDocRef.id,
                     );
-                    
+
                     batch.set(db.collection('subscriptions').doc(newSub.id), newSub.toJson());
                     batch.set(paymentDocRef, {
                       'id': paymentDocRef.id,
@@ -310,38 +393,47 @@ void showAddSubscriptionDialog({
                       'organizationId': effectiveBranch.organizationId,
                       'branch_id': effectiveBranch.id,
                       'branchId': effectiveBranch.id,
-                      'client_id': clientId,
-                      'clientId': clientId,
-                      'client_name': initialName,
-                      'clientName': initialName,
-                      if (isChildOwner) 'child_id': selectedOwner,
-                      if (isChildOwner) 'childId': selectedOwner,
+                      'client_id': targetClientId,
+                      'clientId': targetClientId,
+                      'client_name': isAdultMember ? selectedOwner : initialName,
+                      'clientName': isAdultMember ? selectedOwner : initialName,
+                      if (isChildOwner && resolvedChildId != null) 'child_id': resolvedChildId,
+                      if (isChildOwner && resolvedChildId != null) 'childId': resolvedChildId,
                       if (isChildOwner) 'child_name': selectedOwner,
                       if (isChildOwner) 'childName': selectedOwner,
-                      'package_id': isChildOwner ? 'admin_child_pkg' : 'admin_adult_pkg',
-                      'packageId': isChildOwner ? 'admin_child_pkg' : 'admin_adult_pkg',
+                      'package_id': (serviceDetails['id'] as String?) ?? (isChildOwner ? 'admin_child_pkg' : 'admin_adult_pkg'),
+                      'packageId': (serviceDetails['id'] as String?) ?? (isChildOwner ? 'admin_child_pkg' : 'admin_adult_pkg'),
                       'package_name': selectedService,
                       'packageName': selectedService,
-                      'amount': price,
+                      'amount': finalPrice,
                       'currency': effectiveBranch.currencyCode,
                       'currency_symbol': effectiveBranch.currencySymbol,
                       'currencySymbol': effectiveBranch.currencySymbol,
-                      'payment_gateway': effectiveBranch.id == 'vienna' ? 'stripe' : 'liqpay',
+                      'payment_gateway': effectiveBranch.id == 'kyiv'
+                          ? 'liqpay'
+                          : 'bank_transfer',
                       'status': 'completed',
                       'transaction_id': 'ADM-${now.millisecondsSinceEpoch}',
                       'receipt_number': 'ADM-REC-${now.millisecondsSinceEpoch}',
                       'payment_method': 'admin_pos',
                       'created_at': Timestamp.fromDate(now),
                       'createdAt': Timestamp.fromDate(now),
+                      'timestamp': Timestamp.fromDate(now),
                     });
                     await batch.commit();
-                    
+
                     final admin = ref.read(authControllerProvider);
                     if (admin != null) {
                       await logAdminAction('admin.log_sub_assigned'.tr(namedArgs: {'service': '${serviceDetails['name']}', 'owner': selectedOwner}), admin.id);
                     }
                   } catch (e) {
                     debugPrint('Error assigning sub: $e');
+                    messenger?.showSnackBar(
+                      SnackBar(
+                        content: Text('$e'),
+                        backgroundColor: Colors.redAccent,
+                      ),
+                    );
                   }
                 },
                 child: Text(

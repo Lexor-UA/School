@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
+import 'package:swimming_school_app/features/auth/services/auth_gateway_client.dart';
 import 'package:swimming_school_app/features/parent/models/family.dart';
 
 final familyStreamProvider = StreamProvider<Family?>((ref) {
@@ -139,6 +140,11 @@ class FamilyController {
     );
 
     await docRef.set(newFamily.toJson());
+    await FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.id)
+        .set({'familyId': docRef.id}, SetOptions(merge: true))
+        .catchError((_) {});
     return newFamily;
   }
 
@@ -226,6 +232,11 @@ class FamilyController {
         'parentNames': updatedParentNames,
         'parentPhones': updatedParentPhones,
       });
+      batch.set(
+        db.collection('users').doc(user.id),
+        {'familyId': family.id},
+        SetOptions(merge: true),
+      );
 
       // Synchronize existing children of both parents
       final childrenSnap = await db
@@ -278,6 +289,13 @@ class FamilyController {
         'parentPhones': updatedParentPhones,
       });
     }
+    if (idToRemove == user.id) {
+      batch.set(
+        db.collection('users').doc(user.id),
+        {'familyId': FieldValue.delete()},
+        SetOptions(merge: true),
+      );
+    }
 
     // Remove the leaving parent from the family's children
     final childrenSnap = await db
@@ -311,10 +329,6 @@ class FamilyController {
       return (error: 'family.invalid_phone_err'.tr(), targetUserName: null);
     }
 
-    final last9 = cleanDigits.length >= 9 
-        ? cleanDigits.substring(cleanDigits.length - 9)
-        : cleanDigits;
-
     try {
       // 1. Ensure current user has a family code to invite to
       final myFamily = await getOrCreateFamily();
@@ -322,60 +336,14 @@ class FamilyController {
         return (error: 'family.already_linked_err'.tr(), targetUserName: null);
       }
 
-      // 2. Find target partner in users
-      final usersSnap = await FirebaseFirestore.instance.collection('users').get();
-      DocumentSnapshot? targetDoc;
-      for (final doc in usersSnap.docs) {
-        final data = doc.data();
-        final phone = (data['phone'] as String? ?? '').replaceAll(RegExp(r'\D'), '');
-        if (phone.endsWith(last9)) {
-          targetDoc = doc;
-          break;
-        }
-      }
-
-      if (targetDoc == null) {
-        return (error: 'family.user_phone_not_found_err'.tr(), targetUserName: null);
-      }
-
-      final targetUserId = targetDoc.id;
-      final targetData = targetDoc.data() as Map<String, dynamic>;
-      final targetUserName = targetData['name'] as String? ?? 'parent.client_fallback'.tr();
-
-      if (targetUserId == user.id) {
-        return (error: 'family.cannot_invite_self_err'.tr(), targetUserName: null);
-      }
-
-      // 3. Check if target user is already in another paired family
-      final partnerFamilySnap = await FirebaseFirestore.instance
-          .collection('families')
-          .where('parentIds', arrayContains: targetUserId)
-          .limit(1)
-          .get();
-
-      if (partnerFamilySnap.docs.isNotEmpty) {
-        final pFam = Family.fromJson({'id': partnerFamilySnap.docs.first.id, ...partnerFamilySnap.docs.first.data()});
-        if (pFam.isPaired) {
-          return (error: 'family.user_already_in_family_err'.tr(args: [targetUserName]), targetUserName: null);
-        }
-      }
-
-      // 4. Create an interactive notification in target user's notifications collection
-      await FirebaseFirestore.instance.collection('notifications').add({
-        'userId': targetUserId,
-        'title': 'family.invite_notif_title'.tr(),
-        'message': 'family.invite_notif_msg'.tr(args: [user.name]),
-        'timestamp': FieldValue.serverTimestamp(),
-        'icon': 'heartHandshake',
-        'iconColor': 0xFF10B981,
-        'actionType': 'family_invite',
-        'inviteCode': myFamily.inviteCode,
-        'senderId': user.id,
-        'senderName': user.name,
-        'status': 'pending',
-      });
-
-      return (error: null, targetUserName: targetUserName);
+      // 2. Invite partner via Zero-Trust server lookup (no client-side `/users` dump)
+      return await AuthGatewayClient.inviteFamilyPartner(
+        rawPhone: rawPhone,
+        inviteCode: myFamily.inviteCode,
+        senderName: user.name,
+        title: 'family.invite_notif_title'.tr(),
+        message: 'family.invite_notif_msg'.tr(args: [user.name]),
+      );
     } catch (e) {
       debugPrint('Error inviting partner by phone: $e');
       return (error: 'family.send_invite_error'.tr(args: [e.toString()]), targetUserName: null);
@@ -472,6 +440,16 @@ class FamilyController {
       );
 
       batch.set(docRef, family.toJson());
+      batch.set(
+        db.collection('users').doc(parentAId),
+        {'familyId': docRef.id},
+        SetOptions(merge: true),
+      );
+      batch.set(
+        db.collection('users').doc(parentBId),
+        {'familyId': docRef.id},
+        SetOptions(merge: true),
+      );
 
       // 3. Update all children of both parents
       final childrenSnap = await db
@@ -498,7 +476,22 @@ class FamilyController {
   Future<void> adminUnlinkFamily(String familyId) async {
     try {
       final db = FirebaseFirestore.instance;
+      final familySnap = await db.collection('families').doc(familyId).get();
+      final familyParentIds = familySnap.exists
+          ? List<String>.from(familySnap.data()?['parentIds'] ?? const [])
+          : const <String>[];
+
       final batch = db.batch();
+
+      for (final pId in familyParentIds) {
+        if (pId.trim().isNotEmpty) {
+          batch.set(
+            db.collection('users').doc(pId),
+            {'familyId': FieldValue.delete()},
+            SetOptions(merge: true),
+          );
+        }
+      }
 
       final childrenSnap = await db
           .collection('children')

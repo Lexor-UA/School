@@ -1,0 +1,5 @@
+"CFBundleDisplayName" = "CitySwim";
+"NSCameraUsageDescription" = "Нам потрібен доступ до камери для створення фото профілю та сканування QR-кодів рецепції чи сім'ї.";
+"NSPhotoLibraryUsageDescription" = "Нам потрібен доступ до фотогалереї, щоб ви могли обрати фото профілю.";
+"NSFaceIDUsageDescription" = "CitySwim використовує Face ID для швидкого та безпечного входу в акаунт.";
+

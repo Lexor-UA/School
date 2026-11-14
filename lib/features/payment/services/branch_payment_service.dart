@@ -1,5 +1,8 @@
+import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:swimming_school_app/features/payment/models/branch_payment_config.dart';
@@ -7,6 +10,7 @@ import 'package:swimming_school_app/features/payment/models/payment_receipt.dart
 import 'package:swimming_school_app/features/payment/models/payment_transaction.dart';
 import 'package:swimming_school_app/features/subscription/models/subscription.dart';
 import 'package:swimming_school_app/features/subscription/models/subscription_package.dart';
+import 'package:swimming_school_app/features/tenancy/services/branch_invitation_service.dart';
 
 final branchPaymentServiceProvider = Provider<BranchPaymentService>((ref) {
   return BranchPaymentService();
@@ -33,7 +37,25 @@ class BranchPaymentService {
 
   BranchPaymentService({this.firestore});
 
+  bool get _hasActiveFirestoreBackend => firestore != null || Firebase.apps.isNotEmpty;
+
   FirebaseFirestore get _db => firestore ?? FirebaseFirestore.instance;
+
+  static String _trPaymentOrFallback(
+    String key,
+    Map<String, String> namedArgs,
+    String fallback,
+  ) {
+    try {
+      final translated = key.tr(namedArgs: namedArgs);
+      if (translated.isEmpty || translated == key || translated.contains('{')) {
+        return fallback;
+      }
+      return translated;
+    } catch (_) {
+      return fallback;
+    }
+  }
 
   /// Отримати конфігурацію платіжного шлюзу для філії (синхронний фолбек)
   BranchPaymentConfig getPaymentConfig(String branchId) {
@@ -102,10 +124,23 @@ class BranchPaymentService {
     // 3. Генерація унікальних ідентифікаторів
     final timestamp = DateTime.now();
     final epoch = timestamp.millisecondsSinceEpoch;
-    final txPrefix = branchId == 'vienna' ? 'TX-VIE-STRIPE' : 'TX-KYIV-LIQPAY';
+    final cleanCode = branchId.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
+    final branchShort = cleanCode.isEmpty
+        ? 'BR'
+        : cleanCode.substring(0, math.min(6, cleanCode.length));
+    final txPrefix = branchId == 'vienna'
+        ? 'TX-VIE-STRIPE'
+        : (branchId == 'kyiv'
+            ? 'TX-KYIV-LIQPAY'
+            : 'TX-$branchShort-${config.provider.toUpperCase()}');
     final txId = '$txPrefix-${epoch.toString().substring(epoch.toString().length - 6)}';
-    
-    final recPrefix = branchId == 'vienna' ? 'REC-CS-AT' : 'REC-CS-UA';
+
+    final registeredCountry = BranchInvitationService.getRegisteredBranch(branchId)?.country.toUpperCase();
+    final recPrefix = branchId == 'vienna'
+        ? 'REC-CS-AT'
+        : (branchId == 'kyiv'
+            ? 'REC-CS-UA'
+            : 'REC-CS-${(registeredCountry != null && registeredCountry.isNotEmpty) ? registeredCountry : branchShort}');
     final recNumber = '$recPrefix-${epoch.toString().substring(epoch.toString().length - 5)}';
 
     final paymentDocId = 'pay_${epoch}_${package.id}';
@@ -137,32 +172,20 @@ class BranchPaymentService {
       },
     );
 
-    // Ensure authenticated session if available
-    try {
-      if (FirebaseAuth.instance.currentUser == null) {
-        final safeId = clientId.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
-        final clientEmail = 'client.${safeId.isEmpty ? "parent" : safeId}@cityswim.app';
-        try {
-          await FirebaseAuth.instance.signInWithEmailAndPassword(
-            email: clientEmail,
-            password: 'client123456',
-          );
-        } catch (_) {
-          try {
-            await FirebaseAuth.instance.createUserWithEmailAndPassword(
-              email: clientEmail,
-              password: 'client123456',
-            );
-          } catch (_) {
-            try {
-              await FirebaseAuth.instance.signInAnonymously();
-            } catch (_) {}
-          }
-        }
-      }
-    } catch (_) {}
+    // Require genuine authenticated session (never synthesize @cityswim.app accounts)
+    if (_hasActiveFirestoreBackend &&
+        (FirebaseAuth.instance.currentUser == null ||
+            FirebaseAuth.instance.currentUser!.isAnonymous)) {
+      throw StateError(
+        _trPaymentOrFallback(
+          'payment.err_auth_required',
+          const {},
+          'Необхідна активна авторизована сесія користувача для проведення оплати.',
+        ),
+      );
+    }
 
-    try {
+    if (_hasActiveFirestoreBackend) {
       final batch = _db.batch();
 
       // 4. Збереження транзакції в Firestore
@@ -196,6 +219,7 @@ class BranchPaymentService {
         'branchId': branchId,
         'organization_id': config.organizationId,
         'organizationId': config.organizationId,
+        'validityDays': package.validityDays,
         'createdAt': FieldValue.serverTimestamp(),
       };
 
@@ -204,8 +228,6 @@ class BranchPaymentService {
 
       await batch.commit();
       debugPrint('BranchPaymentService: Payment ${transaction.id} and Subscription $subId successfully created atomically.');
-    } catch (e) {
-      debugPrint('Notice: Firestore batch commit error (offline/test mode): $e');
     }
 
     // 6. Формування та повернення електронної квитанції
@@ -231,16 +253,56 @@ class BranchPaymentService {
   }) async {
     final config = customConfig ?? await getPaymentConfigAsync(branchId);
 
+    if (package.branchId != branchId) {
+      throw ArgumentError(
+        'Cross-branch payment attempt blocked: Package belongs to ${package.branchId}, target branch is $branchId.',
+      );
+    }
+    if (package.currency != config.currency) {
+      throw ArgumentError(
+        'Currency mismatch blocked: Package uses ${package.currency}, gateway configured for ${config.currency}.',
+      );
+    }
+
+    final effectiveOwner = (childName ?? clientName).trim();
+    if (_hasActiveFirestoreBackend) {
+      final pendingSnap = await _db
+          .collection('subscriptions')
+          .where('userId', isEqualTo: clientId)
+          .where('pendingApproval', isEqualTo: true)
+          .get();
+
+      final hasDuplicatePending = pendingSnap.docs.any((doc) {
+        final d = doc.data();
+        final docBranch = (d['branchId'] as String? ?? d['branch_id'] as String? ?? branchId).trim();
+        final docOwner = (d['ownerName'] as String? ?? '').trim();
+        return docBranch == branchId &&
+            docOwner.toLowerCase() == effectiveOwner.toLowerCase();
+      });
+
+      if (hasDuplicatePending) {
+        throw StateError('payment.duplicate_pending_iban_err');
+      }
+    }
+
     final timestamp = DateTime.now();
     final epoch = timestamp.millisecondsSinceEpoch;
-    final txPrefix = branchId == 'vienna' ? 'TX-VIE-BANK' : 'TX-KYIV-BANK';
+    final cleanCode = branchId.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
+    final branchShort = cleanCode.isEmpty
+        ? 'BR'
+        : cleanCode.substring(0, math.min(6, cleanCode.length));
+    final txPrefix = branchId == 'vienna'
+        ? 'TX-VIE-BANK'
+        : (branchId == 'kyiv' ? 'TX-KYIV-BANK' : 'TX-$branchShort-BANK');
     final txId = '$txPrefix-${epoch.toString().substring(epoch.toString().length - 6)}';
 
-    final recPrefix = branchId == 'vienna' ? 'REC-VIE-REQ' : 'REC-KYIV-REQ';
+    final recPrefix = branchId == 'vienna'
+        ? 'REC-VIE-REQ'
+        : (branchId == 'kyiv' ? 'REC-KYIV-REQ' : 'REC-$branchShort-REQ');
     final recNumber = '$recPrefix-${epoch.toString().substring(epoch.toString().length - 5)}';
 
     final paymentDocId = 'pay_${epoch}_${package.id}';
-    final subId = 'sub_${epoch}_${(childName ?? clientName).hashCode}';
+    final subId = 'sub_${epoch}_${(childName ?? clientName).hashCode.abs()}';
     final expiryDate = timestamp.add(Duration(days: package.validityDays));
 
     final transaction = PaymentTransaction(
@@ -265,7 +327,7 @@ class BranchPaymentService {
       metadata: {
         'classesCount': package.classes,
         'validityDays': package.validityDays,
-        'isMockPayment': true,
+        'isMockPayment': false,
         'isTestMode': config.isTestMode,
         'pendingApproval': true,
         'subscriptionId': subId,
@@ -274,7 +336,7 @@ class BranchPaymentService {
       },
     );
 
-    try {
+    if (_hasActiveFirestoreBackend) {
       final batch = _db.batch();
 
       final paymentRef = _db.collection('payments').doc(transaction.id);
@@ -286,6 +348,8 @@ class BranchPaymentService {
         totalClasses: package.classes,
         remainingClasses: package.classes,
         isActive: false, // inactive until approved!
+        pendingApproval: true,
+        paymentDocId: paymentDocId,
         serviceName: package.name,
         expiryDate: expiryDate,
         ownerName: childName ?? clientName,
@@ -303,6 +367,7 @@ class BranchPaymentService {
         'branchId': branchId,
         'organization_id': config.organizationId,
         'organizationId': config.organizationId,
+        'validityDays': package.validityDays,
         'pendingApproval': true,
         'paymentMethod': 'bank_transfer',
         'paymentDocId': paymentDocId,
@@ -314,8 +379,6 @@ class BranchPaymentService {
 
       await batch.commit();
       debugPrint('BranchPaymentService: Bank transfer payment $paymentDocId and Subscription $subId queued for approval.');
-    } catch (e) {
-      debugPrint('Notice: Firestore batch commit error for bank transfer: $e');
     }
 
     return PaymentReceipt.fromTransaction(
@@ -327,7 +390,11 @@ class BranchPaymentService {
   }
 
   /// Підтвердження оплати за реквізитами адміністратором або власником
-  Future<void> confirmPendingSubscription(String subId, {String? paymentId}) async {
+  Future<void> confirmPendingSubscription(
+    String subId, {
+    String? paymentId,
+    DateTime? now,
+  }) async {
     try {
       final subRef = _db.collection('subscriptions').doc(subId);
       final subSnap = await subRef.get();
@@ -339,11 +406,31 @@ class BranchPaymentService {
       final String serviceName = data['serviceName'] as String? ?? 'Абонемент';
       final String branchId = data['branchId'] as String? ?? data['branch_id'] as String? ?? 'kyiv';
 
+      int validityDays = (data['validityDays'] as num?)?.toInt() ?? 0;
+      if (validityDays <= 0 && effectivePaymentId != null && effectivePaymentId.isNotEmpty) {
+        final paySnap = await _db.collection('payments').doc(effectivePaymentId).get();
+        final meta = paySnap.data()?['metadata'];
+        if (meta is Map && meta['validityDays'] is num) {
+          validityDays = (meta['validityDays'] as num).toInt();
+        }
+      }
+      if (validityDays <= 0) {
+        final matchedPkg = SubscriptionPackageCatalog.matchByServiceName(
+          serviceName,
+          branchId: branchId,
+        );
+        validityDays = matchedPkg?.validityDays ?? 30;
+      }
+
+      final confirmedNow = now ?? DateTime.now();
+      final refreshedExpiry = confirmedNow.add(Duration(days: validityDays));
+
       final batch = _db.batch();
 
       batch.update(subRef, {
         'isActive': true,
         'pendingApproval': false,
+        'expiryDate': refreshedExpiry.toIso8601String(),
         'confirmedAt': FieldValue.serverTimestamp(),
       });
 
@@ -357,12 +444,56 @@ class BranchPaymentService {
 
       if (clientId != null && clientId.isNotEmpty) {
         final notifRef = _db.collection('notifications').doc();
+        String? clientLang;
+        try {
+          final clientSnap = await _db.collection('users').doc(clientId).get();
+          final rawLang = (clientSnap.data()?['language'] as String? ??
+                  clientSnap.data()?['preferredLanguage'] as String?)
+              ?.trim()
+              .toLowerCase();
+          if (rawLang == 'uk' ||
+              rawLang == 'de' ||
+              rawLang == 'en' ||
+              rawLang == 'ru') {
+            clientLang = rawLang;
+          }
+        } catch (_) {}
+
+        final branchLang = BranchInvitationService.getRegisteredBranch(branchId)
+                ?.defaultLanguage
+                .toLowerCase() ??
+            (branchId == 'vienna' ? 'de' : 'uk');
+        final notifLang = clientLang ??
+            (branchId == 'vienna' || branchLang == 'de'
+                ? 'de'
+                : (branchLang == 'en'
+                    ? 'en'
+                    : (branchLang == 'ru' ? 'ru' : 'uk')));
+        final localizedService = SubscriptionPackageCatalog.localizeServiceName(
+          serviceName,
+          notifLang,
+        );
+        final notifTitle = switch (notifLang) {
+          'de' => 'Abonnement aktiviert',
+          'en' => 'Subscription activated',
+          'ru' => 'Абонемент активирован',
+          _ => 'Абонемент активовано',
+        };
+        final notifMessage = switch (notifLang) {
+          'de' =>
+            'Ihre Überweisung für „$localizedService“ wurde bestätigt. Viel Erfolg beim Schwimmtraining!',
+          'en' =>
+            'Your bank transfer for "$localizedService" has been confirmed. Enjoy your swim training!',
+          'ru' =>
+            'Оплата по реквизитам для абонемента «$localizedService» подтверждена. Желаем отличных тренировок!',
+          _ =>
+            'Оплату за реквізитами для абонемента «$localizedService» підтверджено. Бажаємо чудових тренувань!',
+        };
+
         batch.set(notifRef, {
           'userId': clientId,
-          'title': branchId == 'vienna' ? 'Abonnement aktiviert' : 'Абонемент активовано',
-          'message': branchId == 'vienna'
-              ? 'Ihre Überweisung für "$serviceName" wurde bestätigt. Viel Erfolg beim Schwimmtraining!'
-              : 'Оплату за реквізитами для абонемента "$serviceName" підтверджено. Бажаємо чудових тренувань!',
+          'title': notifTitle,
+          'message': notifMessage,
           'timestamp': FieldValue.serverTimestamp(),
           'icon': 'creditCard',
           'iconColor': 0xFF10B981,
@@ -406,30 +537,17 @@ class BranchPaymentService {
       );
     }
 
-    // Ensure authenticated session so Firestore security rules allow order creation
-    try {
-      if (FirebaseAuth.instance.currentUser == null) {
-        final safeId = clientId.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '');
-        final clientEmail = 'client.${safeId.isEmpty ? "parent" : safeId}@cityswim.app';
-        try {
-          await FirebaseAuth.instance.signInWithEmailAndPassword(
-            email: clientEmail,
-            password: 'client123456',
-          );
-        } catch (_) {
-          try {
-            await FirebaseAuth.instance.createUserWithEmailAndPassword(
-              email: clientEmail,
-              password: 'client123456',
-            );
-          } catch (_) {
-            try {
-              await FirebaseAuth.instance.signInAnonymously();
-            } catch (_) {}
-          }
-        }
-      }
-    } catch (_) {}
+    // Require genuine authenticated session so Firestore security rules verify ownership
+    if (FirebaseAuth.instance.currentUser == null ||
+        FirebaseAuth.instance.currentUser!.isAnonymous) {
+      throw StateError(
+        _trPaymentOrFallback(
+          'payment.err_auth_required',
+          const {},
+          'Необхідна авторизована сесія клієнта для створення платежу LiqPay.',
+        ),
+      );
+    }
 
     final timestamp = DateTime.now();
     final epoch = timestamp.millisecondsSinceEpoch;
@@ -454,7 +572,9 @@ class BranchPaymentService {
       'currencySymbol': '₴',
       'classesCount': package.classes,
       'validityDays': package.validityDays,
-      'language': language == 'en' ? 'en' : 'uk',
+      'language': const {'uk', 'en', 'de', 'ru'}.contains(language.trim().toLowerCase())
+          ? language.trim().toLowerCase()
+          : 'uk',
       'description': 'Оплата абонемента: ${package.name} ($ownerLabel) — CitySwim Kyiv',
       'receiptNumber': recNumber,
       'paymentDocId': paymentDocId,
@@ -498,6 +618,8 @@ class BranchPaymentService {
     final recNumber = (orderData['receiptNumber'] as String?) ??
         'REC-CS-UA-${epoch.toString().substring(epoch.toString().length - 5)}';
     final payMethod = (orderData['paymentMethod'] as String?) ?? 'liqpay';
+    final isSandbox = (orderData['liqpayStatus'] as String?)?.toLowerCase() == 'sandbox' ||
+        (orderData['isSandbox'] == true);
 
     final transaction = PaymentTransaction(
       id: (orderData['paymentDocId'] as String?) ?? 'pay_${epoch}_${package.id}',
@@ -508,8 +630,8 @@ class BranchPaymentService {
       childId: orderData['childId'] as String?,
       childName: orderData['childName'] as String?,
       packageId: package.id,
-      packageName: package.name,
-      amount: package.price.toDouble(),
+      packageName: (orderData['packageName'] as String?) ?? package.name,
+      amount: (orderData['amount'] as num?)?.toDouble() ?? package.price.toDouble(),
       currency: 'UAH',
       currencySymbol: '₴',
       paymentGateway: 'LiqPay',
@@ -518,6 +640,10 @@ class BranchPaymentService {
       receiptNumber: recNumber,
       paymentMethod: payMethod,
       createdAt: now,
+      metadata: {
+        'isMockPayment': isSandbox,
+        'isTestMode': isSandbox,
+      },
     );
 
     return PaymentReceipt.fromTransaction(

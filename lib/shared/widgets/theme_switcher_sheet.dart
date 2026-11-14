@@ -365,8 +365,6 @@ class _ThemeCardState extends State<_ThemeCard> {
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: -0.1,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                           const SizedBox(width: 6),
@@ -400,8 +398,6 @@ class _ThemeCardState extends State<_ThemeCard> {
                           fontWeight: FontWeight.w500,
                           height: 1.25,
                         ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 8),
                       // Swatch dots

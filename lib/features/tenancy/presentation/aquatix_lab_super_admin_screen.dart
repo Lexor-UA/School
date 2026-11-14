@@ -267,8 +267,6 @@ class _AquatixLabSuperAdminScreenState
                                   color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
                                   fontSize: 12,
                                 ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
                               ),
                             ],
                           ),

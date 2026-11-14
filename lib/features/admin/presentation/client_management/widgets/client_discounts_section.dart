@@ -502,8 +502,6 @@ class _ClientDiscountsSectionState
                                     fontWeight: FontWeight.w700,
                                     fontSize: 13,
                                   ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
                                 ),
                                 const SizedBox(height: 3),
                                 if (discount.discountType == 'fixedPrice') ...[

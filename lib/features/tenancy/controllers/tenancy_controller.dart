@@ -1,17 +1,25 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:collection/collection.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/config/app_environment.dart';
 import '../../../core/providers/shared_prefs_provider.dart';
 import '../../auth/controllers/auth_controller.dart';
 import '../../auth/models/app_user.dart';
+import '../../auth/services/auth_gateway_client.dart';
+import '../../payment/models/branch_payment_config.dart';
 import '../models/organization.dart';
 import '../models/branch.dart';
 import '../models/branch_config.dart';
 import '../services/branch_invitation_service.dart';
 import '../utils/branch_timezone_helper.dart';
 import '../../subscription/models/subscription_package.dart';
+import '../../../shared/utils/currency_formatter.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:easy_localization/easy_localization.dart';
+import 'package:firebase_core/firebase_core.dart';
 
 /// Провайдер філії поточного авторизованого користувача (якщо не Owner/SuperAdmin)
 final currentUserBranchIdProvider = Provider<String?>((ref) {
@@ -60,15 +68,27 @@ class TenancyState {
       availableBranches.firstWhereOrNull((b) => b.id == 'kyiv') ??
       (availableBranches.isNotEmpty ? availableBranches.first : Branch.kyiv);
 
-  /// Поточний символ валюти: ₴, € або ₴ / €
+  /// Поточний символ валюти: ₴, € або комбінація всіх активних локацій (₴ / € / zł)
   String get currencySymbol {
-    if (isAllLocations) return '₴ / €';
+    if (isAllLocations) {
+      final symbols = availableBranches
+          .map((b) => b.currencySymbol.trim())
+          .where((s) => s.isNotEmpty)
+          .toSet();
+      return symbols.isNotEmpty ? symbols.join(' / ') : '₴ / €';
+    }
     return activeBranch?.currencySymbol ?? '₴';
   }
 
-  /// Поточний код валюти: UAH, EUR або UAH / EUR
+  /// Поточний код валюти: UAH, EUR або комбінація всіх активних локацій (UAH / EUR / PLN)
   String get currencyCode {
-    if (isAllLocations) return 'UAH / EUR';
+    if (isAllLocations) {
+      final codes = availableBranches
+          .map((b) => b.currency.trim().toUpperCase())
+          .where((c) => c.isNotEmpty)
+          .toSet();
+      return codes.isNotEmpty ? codes.join(' / ') : 'UAH / EUR';
+    }
     return activeBranch?.currency ?? 'UAH';
   }
 
@@ -94,10 +114,112 @@ class TenancyState {
 /// Контролер управління мультитенантністю (Riverpod 3 Notifier)
 class TenancyNotifier extends Notifier<TenancyState> {
   static const String _prefBranchKey = 'selected_branch_id';
+  static const String _prefCustomBranchesKey = 'cached_custom_branches_v1';
   static const String _prefBrandingAppNameKey = 'white_label_app_name';
   static const String _prefBrandingColorKey = 'white_label_primary_color';
   StreamSubscription? _branchesSub;
   StreamSubscription? _orgSub;
+  String? _pendingRequestedBranchId;
+
+  void _registerBranchSubsystems(Branch b) {
+    BranchConfig.forBranch(b.id, b.name, b.city);
+    BranchInvitationService.registerBranch(b);
+    BranchTimezoneHelper.registerBranchTimezone(b.id, b.timezone);
+    CurrencyFormatter.registerBranchCurrency(
+      b.id,
+      currencyCode: b.currency,
+      currencySymbol: b.currencySymbol,
+    );
+    BranchPaymentConfig.registerBranchConfig(
+      branchId: b.id,
+      organizationId: b.organizationId,
+      branchName: b.name,
+      city: b.city,
+      country: b.country,
+      currency: b.currency,
+      currencySymbol: b.currencySymbol,
+      provider: b.paymentProvider,
+    );
+    SubscriptionPackageCatalog.getPackagesForBranch(
+      b.id,
+      b.currency,
+      b.currencySymbol,
+    );
+  }
+
+  List<Branch> _loadInitialAvailableBranches(SharedPreferences prefs) {
+    final Map<String, Branch> branchMap = {
+      for (final b in Branch.defaultBranches) b.id: b,
+    };
+    final rawCustom = prefs.getString(_prefCustomBranchesKey);
+    if (rawCustom != null && rawCustom.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawCustom);
+        if (decoded is List) {
+          for (final item in decoded) {
+            if (item is Map) {
+              final b = Branch.fromJson(Map<String, dynamic>.from(item));
+              branchMap[b.id] = b;
+            }
+          }
+        }
+      } catch (e) {
+        debugPrint('[TenancyNotifier] Помилка читання кешу кастомних філій: $e');
+      }
+    }
+    final list = branchMap.values.toList();
+    for (final b in list) {
+      _registerBranchSubsystems(b);
+    }
+    return list;
+  }
+
+  void _persistCustomBranchesCache(List<Branch> branches) {
+    try {
+      final prefs = ref.read(sharedPrefsProvider);
+      final customList = branches
+          .where((b) => !b.isSystemDefault)
+          .map((b) => b.toJson())
+          .toList();
+      prefs.setString(_prefCustomBranchesKey, jsonEncode(customList));
+    } catch (_) {}
+  }
+
+  static Branch _buildProvisionalBranch(String branchId, {String? currencyHint}) {
+    final cleanId = branchId.trim();
+    final title = cleanId.isEmpty
+        ? 'Branch'
+        : '${cleanId[0].toUpperCase()}${cleanId.substring(1)}';
+    final hint = (currencyHint ?? '').trim();
+    String currency = 'EUR';
+    String symbol = '€';
+    if (hint == '₴' || hint.toUpperCase() == 'UAH') {
+      currency = 'UAH';
+      symbol = '₴';
+    } else if (hint == 'zł' || hint.toUpperCase() == 'PLN') {
+      currency = 'PLN';
+      symbol = 'zł';
+    } else if (hint == '\$' || hint.toUpperCase() == 'USD') {
+      currency = 'USD';
+      symbol = '\$';
+    } else if (hint == '£' || hint.toUpperCase() == 'GBP') {
+      currency = 'GBP';
+      symbol = '£';
+    }
+    return Branch(
+      id: cleanId,
+      organizationId: 'cityswim',
+      name: title,
+      country: 'EU',
+      city: title,
+      timezone: 'Europe/Vienna',
+      currency: currency,
+      currencySymbol: symbol,
+      defaultLanguage: 'en',
+      paymentProvider: 'bank_transfer',
+      createdAt: DateTime(2026, 1, 1),
+    );
+  }
 
   @override
   TenancyState build() {
@@ -105,17 +227,14 @@ class TenancyNotifier extends Notifier<TenancyState> {
       _branchesSub?.cancel();
       _orgSub?.cancel();
     });
+    _pendingRequestedBranchId = null;
 
-    for (final b in Branch.defaultBranches) {
-      BranchInvitationService.registerBranch(b);
-      BranchTimezoneHelper.registerBranchTimezone(b.id, b.timezone);
-    }
+    final prefs = ref.watch(sharedPrefsProvider);
+    final initialBranches = _loadInitialAvailableBranches(prefs);
+    final savedBranchId = prefs.getString(_prefBranchKey);
 
     _initFirestoreBranches();
     _initFirestoreOrganization();
-
-    final prefs = ref.watch(sharedPrefsProvider);
-    final savedBranchId = prefs.getString(_prefBranchKey);
 
     Organization initialOrg = Organization.cityswim;
     final savedAppName = prefs.getString(_prefBrandingAppNameKey);
@@ -137,24 +256,37 @@ class TenancyNotifier extends Notifier<TenancyState> {
 
     // Пряма перевірка філії користувача для уникнення каскадного invalidateSelf під час білду віджетів
     String? userBranchId;
+    String? userCurrencyHint;
     try {
       final user = ref.watch(authControllerProvider);
       if (user != null && !user.isOwnerOrSuperAdmin) {
         userBranchId = user.branchId;
-      } else {
+        userCurrencyHint = prefs.getString('userCurrency');
+      } else if (user == null) {
         final cachedBranchId = prefs.getString('userBranchId');
         final cachedRole = prefs.getString('userRole');
-        if (cachedBranchId != null && cachedRole != 'owner' && cachedRole != 'superAdmin') {
-          userBranchId = cachedBranchId;
+        if (cachedBranchId != null &&
+            cachedBranchId.trim().isNotEmpty &&
+            cachedRole != null &&
+            cachedRole != 'owner' &&
+            cachedRole != 'superAdmin') {
+          userBranchId = cachedBranchId.trim();
         }
       }
     } catch (_) {}
 
-    if (userBranchId != null) {
-      final userBranch = Branch.defaultBranches.firstWhereOrNull((b) => b.id == userBranchId) ?? Branch.kyiv;
+    if (userBranchId != null && userBranchId.trim().isNotEmpty) {
+      var userBranch = initialBranches.firstWhereOrNull((b) => b.id == userBranchId);
+      final branchesForState = List<Branch>.from(initialBranches);
+      if (userBranch == null) {
+        userBranch = _buildProvisionalBranch(userBranchId, currencyHint: userCurrencyHint);
+        _registerBranchSubsystems(userBranch);
+        branchesForState.add(userBranch);
+        _pendingRequestedBranchId = userBranchId;
+      }
       return TenancyState(
         organization: initialOrg,
-        availableBranches: Branch.defaultBranches,
+        availableBranches: branchesForState,
         activeBranch: userBranch,
         isAllLocations: false,
       );
@@ -164,27 +296,29 @@ class TenancyNotifier extends Notifier<TenancyState> {
     if (savedBranchId == 'all') {
       return TenancyState(
         organization: initialOrg,
-        availableBranches: Branch.defaultBranches,
+        availableBranches: initialBranches,
         activeBranch: null,
         isAllLocations: true,
       );
-    } else if (savedBranchId != null) {
-      final target = Branch.defaultBranches.firstWhereOrNull((b) => b.id == savedBranchId);
+    } else if (savedBranchId != null && savedBranchId.trim().isNotEmpty) {
+      final target = initialBranches.firstWhereOrNull((b) => b.id == savedBranchId);
       if (target != null) {
         return TenancyState(
           organization: initialOrg,
-          availableBranches: Branch.defaultBranches,
+          availableBranches: initialBranches,
           activeBranch: target,
           isAllLocations: false,
         );
       }
+      // Філія збережена у SharedPreferences, але ще не гідрована з Firestore — чекаємо стрім без скидання вибору
+      _pendingRequestedBranchId = savedBranchId.trim();
     }
 
     // За замовчуванням стартуємо з Kyiv
     return TenancyState(
       organization: initialOrg,
-      availableBranches: Branch.defaultBranches,
-      activeBranch: Branch.kyiv,
+      availableBranches: initialBranches,
+      activeBranch: initialBranches.firstWhereOrNull((b) => b.id == 'kyiv') ?? Branch.kyiv,
       isAllLocations: false,
     );
   }
@@ -237,20 +371,21 @@ class TenancyNotifier extends Notifier<TenancyState> {
             data['id'] = doc.id;
             final branch = Branch.fromJson(data);
             branchMap[branch.id] = branch;
-
-            // Реєстрація конфігурацій басейнів, таймзони, QR-запрошень та абонементів
-            BranchConfig.forBranch(branch.id, branch.name, branch.city);
-            BranchInvitationService.registerBranch(branch);
-            BranchTimezoneHelper.registerBranchTimezone(branch.id, branch.timezone);
-            SubscriptionPackageCatalog.getPackagesForBranch(branch.id, branch.currency, branch.currencySymbol);
+            _registerBranchSubsystems(branch);
           } catch (e) {
             debugPrint('[TenancyNotifier] Помилка парсингу філії: $e');
           }
         }
 
         final updatedList = branchMap.values.toList();
+        _persistCustomBranchesCache(updatedList);
+
         Branch? nextActive = state.activeBranch;
-        if (state.activeBranch != null) {
+        if (_pendingRequestedBranchId != null &&
+            branchMap.containsKey(_pendingRequestedBranchId)) {
+          nextActive = branchMap[_pendingRequestedBranchId];
+          _pendingRequestedBranchId = null;
+        } else if (state.activeBranch != null) {
           nextActive = branchMap[state.activeBranch!.id] ?? state.activeBranch;
         }
 
@@ -277,6 +412,7 @@ class TenancyNotifier extends Notifier<TenancyState> {
     } catch (_) {}
 
     final prefs = ref.read(sharedPrefsProvider);
+    _pendingRequestedBranchId = null;
 
     if (branchId == 'all') {
       await prefs.setString(_prefBranchKey, 'all');
@@ -302,27 +438,45 @@ class TenancyNotifier extends Notifier<TenancyState> {
 
   /// Додавання нової філії (для масштабування майбутнього AquatixLab)
   void registerBranch(Branch branch) {
-    BranchInvitationService.registerBranch(branch);
-    BranchTimezoneHelper.registerBranchTimezone(branch.id, branch.timezone);
+    _registerBranchSubsystems(branch);
     if (state.availableBranches.any((b) => b.id == branch.id)) {
       updateBranchInMemory(branch);
       return;
     }
     final updatedList = [...state.availableBranches, branch];
-    state = state.copyWith(availableBranches: updatedList);
+    _persistCustomBranchesCache(updatedList);
+    Branch? nextActive = state.activeBranch;
+    if (_pendingRequestedBranchId == branch.id) {
+      nextActive = branch;
+      _pendingRequestedBranchId = null;
+    }
+    state = state.copyWith(
+      availableBranches: updatedList,
+      activeBranch: nextActive,
+    );
   }
 
   /// Оновлення філії в локальному стані
   void updateBranchInMemory(Branch branch) {
-    BranchInvitationService.registerBranch(branch);
-    BranchTimezoneHelper.registerBranchTimezone(branch.id, branch.timezone);
+    _registerBranchSubsystems(branch);
     final updatedList = state.availableBranches
         .map((b) => b.id == branch.id ? branch : b)
         .toList();
     if (!updatedList.any((b) => b.id == branch.id)) {
       updatedList.add(branch);
     }
-    state = state.copyWith(availableBranches: updatedList);
+    _persistCustomBranchesCache(updatedList);
+    Branch? nextActive = state.activeBranch;
+    if (_pendingRequestedBranchId == branch.id || state.activeBranch?.id == branch.id) {
+      nextActive = branch;
+      if (_pendingRequestedBranchId == branch.id) {
+        _pendingRequestedBranchId = null;
+      }
+    }
+    state = state.copyWith(
+      availableBranches: updatedList,
+      activeBranch: nextActive,
+    );
   }
 
   /// Створення нової філії та автоматичне створення її адміністратора та конфігурації басейнів у Firestore
@@ -332,55 +486,74 @@ class TenancyNotifier extends Notifier<TenancyState> {
     String? adminName,
   }) async {
     try {
-      final firestore = FirebaseFirestore.instance;
-
-      // 1. Запис філії у Firestore
-      await firestore
-          .collection('branches')
-          .doc(branch.id)
-          .set(branch.toJson());
-
-      // 2. Автоматичне створення окремої конфігурації басейну та локації для філії
       final branchConfig = BranchConfig.createDefault(
         branchId: branch.id,
         branchName: branch.name,
         city: branch.city,
       );
-      await firestore
-          .collection('branch_configs')
-          .doc(branch.id)
-          .set(branchConfig.toJson(), SetOptions(merge: true));
       BranchConfig.registerConfig(branchConfig);
+      _registerBranchSubsystems(branch);
 
-      // 3. Ініціалізація каталогу абонементів для валюти філії
-      SubscriptionPackageCatalog.getPackagesForBranch(branch.id, branch.currency, branch.currencySymbol);
+      if (Firebase.apps.isNotEmpty) {
+        final firestore = FirebaseFirestore.instance;
 
-      // 4. Автоматичне створення адміністратора нової філії у колекції 'users'
-      final adminDocId = 'admin_${branch.id}';
-      final isEuro = branch.currency == 'EUR';
-      final defaultSalary = branch.currency == 'UAH' ? 20000 : 1800;
+        // 1. Запис філії у Firestore
+        await firestore
+            .collection('branches')
+            .doc(branch.id)
+            .set(branch.toJson());
 
-      await firestore.collection('users').doc(adminDocId).set({
-        'id': adminDocId,
-        'name': (adminName != null && adminName.trim().isNotEmpty)
-            ? adminName.trim()
-            : 'Адміністратор ${branch.name}',
-        'role': 'admin',
-        'branchId': branch.id,
-        'branchIds': [branch.id],
-        'phone': '',
-        'loginId': 'admin.${branch.id}@cityswim.at',
-        'currency': branch.currencySymbol,
-        'adminSalary': adminSalary ?? defaultSalary,
-        'salaryType': 'monthly',
-        'rateGroup': isEuro ? 25 : 400,
-        'rateIndividual': isEuro ? 35 : 450,
-        'rateSplit': isEuro ? 45 : 600,
-        'avatarUrl': 'https://ui-avatars.com/api/?name=Admin+${Uri.encodeComponent(branch.name)}&background=8b5cf6&color=ffffff',
-        'createdAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+        // 2. Автоматичне створення окремої конфігурації басейну та локації для філії
+        await firestore
+            .collection('branch_configs')
+            .doc(branch.id)
+            .set(branchConfig.toJson(), SetOptions(merge: true));
 
-      // 5. Оновлення локального стану
+        // 3. Ініціалізація дефолтних реквізитів IBAN для нової не-київської філії
+        if (branch.id != 'kyiv') {
+          final paymentCfg = BranchPaymentConfig.forBranch(branch.id);
+          await firestore
+              .collection('branch_payment_configs')
+              .doc(branch.id)
+              .set(paymentCfg.toMap(), SetOptions(merge: true));
+        }
+
+        // 4. Автоматичне створення адміністратора нової філії у колекції 'users'
+        final adminDocId = 'admin_${branch.id}';
+        final isUah = branch.currency.toUpperCase() == 'UAH';
+        final defaultSalary = isUah ? 20000 : (branch.currency.toUpperCase() == 'PLN' ? 6500 : 1800);
+
+        await firestore.collection('users').doc(adminDocId).set({
+          'id': adminDocId,
+          'name': (adminName != null && adminName.trim().isNotEmpty)
+              ? adminName.trim()
+              : 'Адміністратор ${branch.name}',
+          'role': 'admin',
+          'branchId': branch.id,
+          'branchIds': [branch.id],
+          'phone': '',
+          'loginId': 'admin.${branch.id}@cityswim.at',
+          'currency': branch.currencySymbol,
+          'adminSalary': adminSalary ?? defaultSalary,
+          'salaryType': 'monthly',
+          'rateGroup': isUah ? 400 : (branch.currency.toUpperCase() == 'PLN' ? 90 : 25),
+          'rateIndividual': isUah ? 450 : (branch.currency.toUpperCase() == 'PLN' ? 130 : 35),
+          'rateSplit': isUah ? 600 : (branch.currency.toUpperCase() == 'PLN' ? 160 : 45),
+          'avatarUrl': 'https://ui-avatars.com/api/?name=Admin+${Uri.encodeComponent(branch.name)}&background=8b5cf6&color=ffffff',
+          'createdAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+
+        await AuthGatewayClient.manageCredentials(
+          targetUserId: adminDocId,
+          loginId: 'admin.${branch.id}@cityswim.at',
+          password: '1',
+          role: 'admin',
+          branchId: branch.id,
+          branchIds: [branch.id],
+        ).catchError((_) {});
+      }
+
+      // 5. Оновлення локального стану та кешування у SharedPreferences
       registerBranch(branch);
     } catch (e) {
       rethrow;
@@ -394,38 +567,37 @@ class TenancyNotifier extends Notifier<TenancyState> {
     String? adminName,
   }) async {
     try {
-      final firestore = FirebaseFirestore.instance;
+      if (Firebase.apps.isNotEmpty) {
+        final firestore = FirebaseFirestore.instance;
 
-      // 1. Оновлення документа філії у Firestore
-      await firestore
-          .collection('branches')
-          .doc(branch.id)
-          .set(branch.toJson(), SetOptions(merge: true));
+        // 1. Оновлення документа філії у Firestore
+        await firestore
+            .collection('branches')
+            .doc(branch.id)
+            .set(branch.toJson(), SetOptions(merge: true));
 
-      // 2. Оновлення даних адміністратора (якщо змінювалися)
-      final adminDocId = 'admin_${branch.id}';
-      var adminRef = firestore.collection('users').doc(adminDocId);
-      var adminSnap = await adminRef.get();
-      if (!adminSnap.exists && branch.id == 'kyiv') {
-        adminRef = firestore.collection('users').doc('admin');
-        adminSnap = await adminRef.get();
-      }
-      if (adminSnap.exists) {
-        final updates = <String, dynamic>{
-          'currency': branch.currencySymbol,
-        };
-        if (adminSalary != null) updates['adminSalary'] = adminSalary;
-        if (adminName != null && adminName.trim().isNotEmpty) {
-          updates['name'] = adminName.trim();
+        // 2. Оновлення даних адміністратора (якщо змінювалися)
+        final adminDocId = 'admin_${branch.id}';
+        var adminRef = firestore.collection('users').doc(adminDocId);
+        var adminSnap = await adminRef.get();
+        if (!adminSnap.exists && branch.id == 'kyiv') {
+          adminRef = firestore.collection('users').doc('admin');
+          adminSnap = await adminRef.get();
         }
-        await adminRef.set(updates, SetOptions(merge: true));
+        if (adminSnap.exists) {
+          final updates = <String, dynamic>{
+            'currency': branch.currencySymbol,
+          };
+          if (adminSalary != null) updates['adminSalary'] = adminSalary;
+          if (adminName != null && adminName.trim().isNotEmpty) {
+            updates['name'] = adminName.trim();
+          }
+          await adminRef.set(updates, SetOptions(merge: true));
+        }
       }
 
       // 3. Оновлення конфігурацій
-      BranchConfig.forBranch(branch.id, branch.name, branch.city);
-      BranchInvitationService.registerBranch(branch);
-      BranchTimezoneHelper.registerBranchTimezone(branch.id, branch.timezone);
-      SubscriptionPackageCatalog.getPackagesForBranch(branch.id, branch.currency, branch.currencySymbol);
+      _registerBranchSubsystems(branch);
 
       // 4. Оновлення локального списку філій
       final updatedList = state.availableBranches
@@ -434,6 +606,7 @@ class TenancyNotifier extends Notifier<TenancyState> {
       if (!updatedList.any((b) => b.id == branch.id)) {
         updatedList.add(branch);
       }
+      _persistCustomBranchesCache(updatedList);
 
       Branch? nextActive = state.activeBranch;
       if (state.activeBranch?.id == branch.id) {
@@ -482,16 +655,44 @@ class TenancyNotifier extends Notifier<TenancyState> {
     }
   }
 
+  static String _trTenancyOrFallback(
+    String key,
+    Map<String, String> namedArgs,
+    String fallback,
+  ) {
+    try {
+      final translated = key.tr(namedArgs: namedArgs);
+      if (translated.isEmpty || translated == key || translated.contains('{')) {
+        return fallback;
+      }
+      return translated;
+    } catch (_) {
+      return fallback;
+    }
+  }
+
   /// Видалення філії зі всіма її налаштуваннями
   Future<void> deleteBranch(String branchId) async {
     // 1. Захист системних базових філій
     if (branchId == 'kyiv' || branchId == 'vienna') {
-      throw Exception('Неможливо видалити базову системну філію ($branchId). Вона є кореневою для додатку.');
+      throw Exception(
+        _trTenancyOrFallback(
+          'tenancy.err_cannot_delete_core_branch',
+          {'branchId': branchId},
+          'Неможливо видалити базову системну філію ($branchId). Вона є кореневою для додатку.',
+        ),
+      );
     }
 
     final target = state.availableBranches.firstWhereOrNull((b) => b.id == branchId);
     if (target != null && target.isProtected) {
-      throw Exception('Філія "${target.name}" захищена від видалення. Щоб видалити, спочатку вимкніть захист у картці філії.');
+      throw Exception(
+        _trTenancyOrFallback(
+          'tenancy.err_branch_protected',
+          {'name': target.name},
+          'Філія "${target.name}" захищена від видалення. Щоб видалити, спочатку вимкніть захист у картці філії.',
+        ),
+      );
     }
 
     try {
@@ -510,10 +711,19 @@ class TenancyNotifier extends Notifier<TenancyState> {
       BranchConfig.removeConfig(branchId);
       BranchInvitationService.removeBranch(branchId);
       BranchTimezoneHelper.removeBranchTimezone(branchId);
+      CurrencyFormatter.removeBranchCurrency(branchId);
+      BranchPaymentConfig.removeBranchConfig(branchId);
       SubscriptionPackageCatalog.removeCustomPackages(branchId);
 
       // 4. Оновлення локального стану
       final updatedList = state.availableBranches.where((b) => b.id != branchId).toList();
+      _persistCustomBranchesCache(updatedList);
+      try {
+        final prefs = ref.read(sharedPrefsProvider);
+        if (prefs.getString(_prefBranchKey) == branchId) {
+          await prefs.setString(_prefBranchKey, 'kyiv');
+        }
+      } catch (_) {}
       Branch? nextActive = state.activeBranch;
       if (state.activeBranch?.id == branchId) {
         nextActive = updatedList.firstWhereOrNull((b) => b.id == 'kyiv') ??
@@ -533,28 +743,31 @@ class TenancyNotifier extends Notifier<TenancyState> {
   Future<void> ensureDefaultBranchAdminsExist() async {
     try {
       final firestore = FirebaseFirestore.instance;
+      final allowDemoSeed = !AppEnvironmentConfig.current.isProduction;
 
       // 1. Адміністратор Києва
       final kyivAdminRef = firestore.collection('users').doc('admin');
       final kyivSnap = await kyivAdminRef.get();
       if (!kyivSnap.exists) {
-        await kyivAdminRef.set({
-          'id': 'admin',
-          'name': 'Адміністратор',
-          'role': 'admin',
-          'branchId': 'kyiv',
-          'branchIds': ['kyiv'],
-          'phone': '+380 (99) 000-00-01',
-          'loginId': 'Admin',
-          'currency': '₴',
-          'adminSalary': 20000,
-          'salaryType': 'monthly',
-          'rateGroup': 400,
-          'rateIndividual': 450,
-          'rateSplit': 600,
-          'avatarUrl': 'https://ui-avatars.com/api/?name=Admin&background=db2777&color=ffffff',
-          'createdAt': FieldValue.serverTimestamp(),
-        });
+        if (allowDemoSeed) {
+          await kyivAdminRef.set({
+            'id': 'admin',
+            'name': 'Адміністратор',
+            'role': 'admin',
+            'branchId': 'kyiv',
+            'branchIds': ['kyiv'],
+            'phone': '+380 (99) 000-00-01',
+            'loginId': 'Admin',
+            'currency': '₴',
+            'adminSalary': 20000,
+            'salaryType': 'monthly',
+            'rateGroup': 400,
+            'rateIndividual': 450,
+            'rateSplit': 600,
+            'avatarUrl': 'https://ui-avatars.com/api/?name=Admin&background=db2777&color=ffffff',
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+        }
       } else {
         final data = kyivSnap.data() ?? {};
         final role = (data['role'] as String?)?.toLowerCase();
@@ -572,23 +785,25 @@ class TenancyNotifier extends Notifier<TenancyState> {
       final viennaAdminRef = firestore.collection('users').doc('admin_vienna');
       final viennaSnap = await viennaAdminRef.get();
       if (!viennaSnap.exists) {
-        await viennaAdminRef.set({
-          'id': 'admin_vienna',
-          'name': 'Admin Vienna',
-          'role': 'admin',
-          'branchId': 'vienna',
-          'branchIds': ['vienna'],
-          'phone': '+43 1 234 5678',
-          'loginId': 'vienna.admin@cityswim.at',
-          'currency': '€',
-          'adminSalary': 1900,
-          'salaryType': 'monthly',
-          'rateGroup': 25,
-          'rateIndividual': 35,
-          'rateSplit': 45,
-          'avatarUrl': 'https://ui-avatars.com/api/?name=Vienna+Admin&background=8b5cf6&color=ffffff',
-          'createdAt': FieldValue.serverTimestamp(),
-        });
+        if (allowDemoSeed) {
+          await viennaAdminRef.set({
+            'id': 'admin_vienna',
+            'name': 'Admin Vienna',
+            'role': 'admin',
+            'branchId': 'vienna',
+            'branchIds': ['vienna'],
+            'phone': '+43 1 234 5678',
+            'loginId': 'vienna.admin@cityswim.at',
+            'currency': '€',
+            'adminSalary': 1900,
+            'salaryType': 'monthly',
+            'rateGroup': 25,
+            'rateIndividual': 35,
+            'rateSplit': 45,
+            'avatarUrl': 'https://ui-avatars.com/api/?name=Vienna+Admin&background=8b5cf6&color=ffffff',
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+        }
       } else {
         final data = viennaSnap.data() ?? {};
         final role = (data['role'] as String?)?.toLowerCase();

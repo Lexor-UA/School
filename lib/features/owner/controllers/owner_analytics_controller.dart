@@ -2,8 +2,25 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../../tenancy/controllers/tenancy_controller.dart';
+import '../../tenancy/models/branch.dart';
 import '../../payment/models/payment_transaction.dart';
+import '../../schedule/models/group_class.dart';
+import '../../subscription/models/subscription.dart';
 import '../../admin/controllers/admin_dashboard_controller.dart';
+import '../services/owner_payroll_calculator.dart';
+
+/// Точка реального часового кошика для графіка динаміки виручки філії
+class AnalyticsChartBucket {
+  final String label;
+  final double bucketRevenue;
+  final double cumulativeRevenue;
+
+  const AnalyticsChartBucket({
+    required this.label,
+    required this.bucketRevenue,
+    required this.cumulativeRevenue,
+  });
+}
 
 /// Фінансові та операційні показники для конкретної філії
 class BranchFinancialSummary {
@@ -17,7 +34,7 @@ class BranchFinancialSummary {
   final double netProfit;
   final double childRevenue;
   final double adultRevenue;
-  final double revenueGrowth; // у відсотках, напр. 12.5
+  final double revenueGrowth; // у відсотках порівняно з попереднім аналогічним періодом
   final int clientCount;
   final int coachCount;
   final int occupancyPercent;
@@ -25,6 +42,13 @@ class BranchFinancialSummary {
   final double averageCheck;
   final int newSubscriptions;
   final double churnPercent;
+  final int groupSharePercent;
+  final int individualSharePercent;
+  final int singleVisitSharePercent;
+  final int groupTxCount;
+  final int individualTxCount;
+  final int singleVisitTxCount;
+  final List<AnalyticsChartBucket> chartBuckets;
 
   const BranchFinancialSummary({
     required this.branchId,
@@ -45,9 +69,16 @@ class BranchFinancialSummary {
     required this.averageCheck,
     required this.newSubscriptions,
     required this.churnPercent,
+    this.groupSharePercent = 0,
+    this.individualSharePercent = 0,
+    this.singleVisitSharePercent = 0,
+    this.groupTxCount = 0,
+    this.individualTxCount = 0,
+    this.singleVisitTxCount = 0,
+    this.chartBuckets = const [],
   });
 
-  /// Форматування суми з символом валюти (наприклад: "124 500 ₴" або "€ 14,850")
+  /// Форматування суми з символом валюти (наприклад: "124 500 ₴", "€ 14 850", "4 200 zł")
   String formatRevenue() => formatMoney(totalRevenue);
   String formatExpenses() => formatMoney(expenses);
   String formatNetProfit() => formatMoney(netProfit);
@@ -64,23 +95,37 @@ class BranchFinancialSummary {
   }
 }
 
-/// Стан аналітики для Власника з підтримкою ізоляції філій та мультивалютності (ТЗ п. 8, 26)
+/// Стан аналітики для Власника з підтримкою ізоляції 2..N філій та мультивалютності (ТЗ п. 8, 26)
 class OwnerAnalyticsState {
   final BranchFinancialSummary kyiv;
   final BranchFinancialSummary vienna;
+  final Map<String, BranchFinancialSummary> summariesByBranch;
   final String? activeBranchId;
   final bool isAllLocations;
   final String selectedTimeframe; // 'day', 'week', 'month', 'quarter', 'year'
   final List<PaymentTransaction> recentTransactions;
 
-  const OwnerAnalyticsState({
+  OwnerAnalyticsState({
     required this.kyiv,
     required this.vienna,
     required this.activeBranchId,
     required this.isAllLocations,
     required this.recentTransactions,
     this.selectedTimeframe = 'month',
-  });
+    Map<String, BranchFinancialSummary>? summariesByBranch,
+  }) : summariesByBranch = Map.unmodifiable(
+          summariesByBranch ?? <String, BranchFinancialSummary>{
+            'kyiv': kyiv,
+            'vienna': vienna,
+          },
+        );
+
+  /// Список підсумків по всіх зареєстрованих філіях мережі (2, 3 і більше локацій)
+  List<BranchFinancialSummary> get branchSummaries => summariesByBranch.values.toList(growable: false);
+
+  /// Отримати фінансовий підсумок для конкретної філії за її ID
+  BranchFinancialSummary? summaryForBranch(String branchId) =>
+      summariesByBranch[branchId.trim().toLowerCase()];
 
   /// Чи активний Відень
   bool get isViennaSelected => !isAllLocations && activeBranchId == 'vienna';
@@ -88,35 +133,88 @@ class OwnerAnalyticsState {
   /// Чи активний Київ
   bool get isKyivSelected => !isAllLocations && (activeBranchId == 'kyiv' || activeBranchId == null);
 
-  /// Метрики обраної філії (для одноголокаційного режиму)
+  /// Метрики обраної філії (для одноголокаційного режиму з підтримкою 3+ філій)
   BranchFinancialSummary get currentBranchSummary {
+    if (!isAllLocations && activeBranchId != null) {
+      final match = summariesByBranch[activeBranchId!.trim().toLowerCase()];
+      if (match != null) return match;
+    }
     if (isViennaSelected) return vienna;
     return kyiv;
   }
 
-  /// Загальна кількість клієнтів (сумування дозволено згідно з ТЗ п. 8)
-  int get totalClients => kyiv.clientCount + vienna.clientCount;
+  /// Загальна кількість клієнтів по всіх локаціях мережі (сумування дозволено згідно з ТЗ п. 8)
+  int get totalClients => summariesByBranch.values.fold(0, (acc, s) => acc + s.clientCount);
 
-  /// Загальна кількість тренерів
-  int get totalCoaches => kyiv.coachCount + vienna.coachCount;
+  /// Загальна кількість тренерів по всіх локаціях мережі
+  int get totalCoaches => summariesByBranch.values.fold(0, (acc, s) => acc + s.coachCount);
 
-  /// Середня заповнюваність басейнів
-  int get averageOccupancy => ((kyiv.occupancyPercent + vienna.occupancyPercent) / 2).round();
+  /// Середня заповнюваність басейнів по всіх локаціях
+  int get averageOccupancy {
+    if (summariesByBranch.isEmpty) return 0;
+    final sum = summariesByBranch.values.fold(0, (acc, s) => acc + s.occupancyPercent);
+    return (sum / summariesByBranch.length).round();
+  }
+
+  /// Середній ріст виручки по мережі (у %, без додавання різних валют)
+  double get averageRevenueGrowth {
+    final activeBranches = summariesByBranch.values
+        .where((s) => s.totalRevenue > 0 || s.revenueGrowth != 0)
+        .toList();
+    if (activeBranches.isEmpty) return 0.0;
+    final avg = activeBranches.fold(0.0, (acc, s) => acc + s.revenueGrowth) / activeBranches.length;
+    return double.parse(avg.toStringAsFixed(1));
+  }
 
   /// Загальна кількість нових абонементів
-  int get totalNewSubscriptions => kyiv.newSubscriptions + vienna.newSubscriptions;
+  int get totalNewSubscriptions => summariesByBranch.values.fold(0, (acc, s) => acc + s.newSubscriptions);
+
+  /// Розподіл типів занять (Групові / Індивідуальні / Разові) для поточного режиму перегляду
+  ({int groupPercent, int individualPercent, int singleVisitPercent}) get revenueCategoryShares {
+    if (!isAllLocations) {
+      final current = currentBranchSummary;
+      return (
+        groupPercent: current.groupSharePercent,
+        individualPercent: current.individualSharePercent,
+        singleVisitPercent: current.singleVisitSharePercent,
+      );
+    }
+    // У мультивалютному режимі «Всі локації» зважуємо за кількістю транзакцій (щоб не змішувати ₴, € та zł)
+    final totalGroup = summariesByBranch.values.fold(0, (acc, s) => acc + s.groupTxCount);
+    final totalIndiv = summariesByBranch.values.fold(0, (acc, s) => acc + s.individualTxCount);
+    final totalSingle = summariesByBranch.values.fold(0, (acc, s) => acc + s.singleVisitTxCount);
+    final totalTx = totalGroup + totalIndiv + totalSingle;
+    if (totalTx <= 0) {
+      return (groupPercent: 0, individualPercent: 0, singleVisitPercent: 0);
+    }
+    return OwnerAnalyticsNotifier.normalizeThreeShares(
+      totalGroup.toDouble(),
+      totalIndiv.toDouble(),
+      totalSingle.toDouble(),
+    );
+  }
 
   OwnerAnalyticsState copyWith({
     BranchFinancialSummary? kyiv,
     BranchFinancialSummary? vienna,
+    Map<String, BranchFinancialSummary>? summariesByBranch,
     String? activeBranchId,
     bool? isAllLocations,
     String? selectedTimeframe,
     List<PaymentTransaction>? recentTransactions,
   }) {
+    final nextKyiv = kyiv ?? this.kyiv;
+    final nextVienna = vienna ?? this.vienna;
+    final nextMap = Map<String, BranchFinancialSummary>.from(
+      summariesByBranch ?? this.summariesByBranch,
+    );
+    if (kyiv != null) nextMap['kyiv'] = kyiv;
+    if (vienna != null) nextMap['vienna'] = vienna;
+
     return OwnerAnalyticsState(
-      kyiv: kyiv ?? this.kyiv,
-      vienna: vienna ?? this.vienna,
+      kyiv: nextKyiv,
+      vienna: nextVienna,
+      summariesByBranch: nextMap,
       activeBranchId: activeBranchId ?? this.activeBranchId,
       isAllLocations: isAllLocations ?? this.isAllLocations,
       selectedTimeframe: selectedTimeframe ?? this.selectedTimeframe,
@@ -134,9 +232,11 @@ class PayoutRecord {
   final String currency;
   final double amount;
   final String period;
+  final String periodKey;
+  final bool hasExplicitPeriodKey;
   final DateTime createdAt;
 
-  const PayoutRecord({
+  PayoutRecord({
     required this.id,
     required this.staffId,
     required this.staffName,
@@ -145,7 +245,13 @@ class PayoutRecord {
     required this.amount,
     required this.period,
     required this.createdAt,
-  });
+    String? periodKey,
+    bool? hasExplicitPeriodKey,
+  })  : hasExplicitPeriodKey = hasExplicitPeriodKey ??
+            (periodKey != null && periodKey.trim().isNotEmpty),
+        periodKey = (periodKey != null && periodKey.trim().isNotEmpty)
+            ? periodKey.trim()
+            : '${createdAt.year}-${createdAt.month.toString().padLeft(2, '0')}';
 
   factory PayoutRecord.fromMap(Map<String, dynamic> map, {String id = ''}) {
     DateTime parsedDate = DateTime.now();
@@ -161,28 +267,67 @@ class PayoutRecord {
         ? rawBranch
         : (rawCurrency == '€' || rawCurrency.toUpperCase() == 'EUR' ? 'vienna' : 'kyiv');
 
+    final rawPeriodKey = (map['periodKey'] as String?)?.trim() ?? '';
+    final derivedPeriodKey = '${parsedDate.year}-${parsedDate.month.toString().padLeft(2, '0')}';
+
     return PayoutRecord(
       id: id,
       staffId: (map['staffId'] as String?) ?? '',
       staffName: (map['staffName'] as String?) ?? '',
       branchId: resolvedBranch,
-      currency: rawCurrency.isNotEmpty ? rawCurrency : (resolvedBranch == 'vienna' ? '€' : '₴'),
+      currency: rawCurrency.isNotEmpty
+          ? rawCurrency
+          : OwnerPayrollCalculator.defaultCurrencyForBranch(resolvedBranch, const {}),
       amount: (map['amount'] as num?)?.toDouble() ?? 0.0,
       period: (map['period'] as String?) ?? '',
+      periodKey: rawPeriodKey.isNotEmpty ? rawPeriodKey : derivedPeriodKey,
+      hasExplicitPeriodKey: rawPeriodKey.isNotEmpty,
       createdAt: parsedDate,
     );
   }
 }
 
-/// Потік платежів з Firestore з підтримкою оффлайн-кешу
+/// Горизонт реалтайм-завантаження фінансової історії для дашборду Власника (400 днів)
+const Duration kOwnerRealtimeHistoryWindow = Duration(days: 400);
+
+/// Спільний дедуплікований потік персоналу мережі для всіх вкладок OwnerMain
+final ownerStaffStreamProvider = StreamProvider<List<StaffRawDoc>>((ref) {
+  try {
+    return FirebaseFirestore.instance
+        .collection('users')
+        .where('role', whereIn: ['coach', 'Coach', 'admin', 'Admin', 'administrator'])
+        .snapshots()
+        .map((snapshot) {
+      return snapshot.docs
+          .map((doc) => StaffRawDoc(id: doc.id, data: doc.data()))
+          .toList();
+    });
+  } catch (_) {
+    return Stream.value(const <StaffRawDoc>[]);
+  }
+});
+
+/// Провайдер штату співробітників мережі (безпечно повертає [] у тестах без Firebase)
+final ownerStaffProvider = Provider<List<StaffRawDoc>>((ref) {
+  return ref.watch(ownerStaffStreamProvider).value ?? const <StaffRawDoc>[];
+});
+
+/// Потік платежів з Firestore з підтримкою оффлайн-кешу та вікном 400 днів
 final ownerPaymentsStreamProvider = StreamProvider<List<PaymentTransaction>>((ref) {
   try {
+    final cutoffTs = Timestamp.fromDate(
+      DateTime.now().subtract(kOwnerRealtimeHistoryWindow),
+    );
     return FirebaseFirestore.instance
         .collection('payments')
         .where('status', isEqualTo: 'completed')
+        .where('createdAt', isGreaterThanOrEqualTo: cutoffTs)
+        .orderBy('createdAt', descending: true)
         .snapshots()
         .map((snapshot) {
-      return snapshot.docs.map((doc) => PaymentTransaction.fromMap(doc.data(), id: doc.id)).toList();
+      return snapshot.docs
+          .map((doc) => PaymentTransaction.fromMap(doc.data(), id: doc.id))
+          .toList();
     });
   } catch (_) {
     return Stream.value(const <PaymentTransaction>[]);
@@ -194,11 +339,16 @@ final ownerPaymentsProvider = Provider<List<PaymentTransaction>>((ref) {
   return ref.watch(ownerPaymentsStreamProvider).value ?? [];
 });
 
-/// Потік фактичних виплат (витрат) з колекції `payouts` у Firestore
+/// Потік фактичних виплат (витрат) з колекції `payouts` у Firestore (вікно 400 днів)
 final ownerPayoutsStreamProvider = StreamProvider<List<PayoutRecord>>((ref) {
   try {
+    final cutoffTs = Timestamp.fromDate(
+      DateTime.now().subtract(kOwnerRealtimeHistoryWindow),
+    );
     return FirebaseFirestore.instance
         .collection('payouts')
+        .where('createdAt', isGreaterThanOrEqualTo: cutoffTs)
+        .orderBy('createdAt', descending: true)
         .snapshots()
         .map((snapshot) {
       return snapshot.docs
@@ -219,6 +369,66 @@ final ownerPayoutsProvider = Provider<List<PayoutRecord>>((ref) {
   return ref.watch(ownerPayoutsStreamProvider).value ?? [];
 });
 
+/// Потік занять мережі для чесного розрахунку завантаженості басейнів по філіях
+final ownerClassesStreamProvider = StreamProvider<List<GroupClass>>((ref) {
+  try {
+    final cutoff = DateTime.now().toUtc().subtract(const Duration(days: 370)).toIso8601String();
+    return FirebaseFirestore.instance
+        .collection('classes')
+        .where('startTime', isGreaterThanOrEqualTo: cutoff)
+        .snapshots()
+        .map((snapshot) {
+      final list = <GroupClass>[];
+      for (final doc in snapshot.docs) {
+        try {
+          final data = Map<String, dynamic>.from(doc.data());
+          data['id'] = doc.id;
+          list.add(GroupClass.fromJson(data));
+        } catch (_) {}
+      }
+      return list;
+    });
+  } catch (_) {
+    return Stream.value(const <GroupClass>[]);
+  }
+});
+
+/// Провайдер занять мережі (безпечно повертає [] у тестах без Firebase)
+final ownerClassesProvider = Provider<List<GroupClass>>((ref) {
+  return ref.watch(ownerClassesStreamProvider).value ?? const <GroupClass>[];
+});
+
+/// Потік усіх абонементів мережі для чесного розрахунку відтоку (churn) по кожній філії
+final ownerSubscriptionsStreamProvider = StreamProvider<List<Subscription>>((ref) {
+  try {
+    return FirebaseFirestore.instance
+        .collection('subscriptions')
+        .snapshots()
+        .map((snapshot) {
+      final list = <Subscription>[];
+      for (final doc in snapshot.docs) {
+        if (doc.id == 'demo_sub_1') continue;
+        try {
+          final data = Map<String, dynamic>.from(doc.data());
+          data['id'] = doc.id;
+          if (data['expiryDate'] is Timestamp) {
+            data['expiryDate'] = (data['expiryDate'] as Timestamp).toDate().toIso8601String();
+          }
+          list.add(Subscription.fromJson(data));
+        } catch (_) {}
+      }
+      return list;
+    });
+  } catch (_) {
+    return Stream.value(const <Subscription>[]);
+  }
+});
+
+/// Провайдер абонементів мережі (безпечно повертає [] у тестах без Firebase)
+final ownerSubscriptionsProvider = Provider<List<Subscription>>((ref) {
+  return ref.watch(ownerSubscriptionsStreamProvider).value ?? const <Subscription>[];
+});
+
 /// Контролер аналітики Власника
 class OwnerAnalyticsNotifier extends Notifier<OwnerAnalyticsState> {
   String _currentTimeframe = 'month';
@@ -229,9 +439,124 @@ class OwnerAnalyticsNotifier extends Notifier<OwnerAnalyticsState> {
     return _calculateState(_currentTimeframe);
   }
 
+  /// Нормалізація трьох часток у цілі відсотки із сумою рівно 100% (якщо total > 0).
+  static ({int groupPercent, int individualPercent, int singleVisitPercent}) normalizeThreeShares(
+    double groupVal,
+    double indivVal,
+    double singleVal,
+  ) {
+    final total = groupVal + indivVal + singleVal;
+    if (total <= 0) {
+      return (groupPercent: 0, individualPercent: 0, singleVisitPercent: 0);
+    }
+    int g = ((groupVal / total) * 100).round().clamp(0, 100);
+    int i = ((indivVal / total) * 100).round().clamp(0, 100);
+    int s = ((singleVal / total) * 100).round().clamp(0, 100);
+    final diff = 100 - (g + i + s);
+    if (diff != 0) {
+      if (groupVal >= indivVal && groupVal >= singleVal) {
+        g = (g + diff).clamp(0, 100);
+      } else if (indivVal >= singleVal) {
+        i = (i + diff).clamp(0, 100);
+      } else {
+        s = (s + diff).clamp(0, 100);
+      }
+    }
+    return (groupPercent: g, individualPercent: i, singleVisitPercent: s);
+  }
+
+  static bool _isSingleVisitPayment(PaymentTransaction p) {
+    final text = '${p.packageId} ${p.packageName}'.toLowerCase();
+    return text.contains('single') ||
+        text.contains('разов') ||
+        text.contains('einzelkarte') ||
+        text.contains('einzeltraining') ||
+        text.contains('1 трен') ||
+        text.contains('1 зан') ||
+        text.contains('1 einheit') ||
+        text.contains('1 session');
+  }
+
+  static bool _isIndividualOrSplitPayment(PaymentTransaction p) {
+    if (_isSingleVisitPayment(p)) return false;
+    final text = '${p.packageId} ${p.packageName}'.toLowerCase();
+    return text.contains('indiv') ||
+        text.contains('індивід') ||
+        text.contains('индивид') ||
+        text.contains('персон') ||
+        text.contains('split') ||
+        text.contains('спліт') ||
+        text.contains('сплит') ||
+        text.contains('personal') ||
+        text.contains('einzelunterricht');
+  }
+
+  static List<AnalyticsChartBucket> _buildChartBuckets({
+    required String timeframe,
+    required DateTime startDate,
+    required List<PaymentTransaction> branchPayments,
+  }) {
+    late final List<String> labels;
+    late final int Function(DateTime dt) bucketIndexFor;
+
+    if (timeframe == 'day') {
+      labels = const ['09:00', '13:00', '17:00', '21:00'];
+      bucketIndexFor = (dt) {
+        if (dt.hour < 11) return 0;
+        if (dt.hour < 15) return 1;
+        if (dt.hour < 19) return 2;
+        return 3;
+      };
+    } else if (timeframe == 'week') {
+      labels = const ['1', '2', '3', '4', '5', '6', '7'];
+      bucketIndexFor = (dt) => (dt.weekday - 1).clamp(0, 6);
+    } else if (timeframe == 'quarter') {
+      final m1 = startDate.month;
+      final m2 = DateTime(startDate.year, startDate.month + 1, 1).month;
+      final m3 = DateTime(startDate.year, startDate.month + 2, 1).month;
+      labels = ['M$m1', 'M$m2', 'M$m3'];
+      bucketIndexFor = (dt) {
+        final diffMonths = (dt.year - startDate.year) * 12 + (dt.month - startDate.month);
+        return diffMonths.clamp(0, 2);
+      };
+    } else if (timeframe == 'year') {
+      labels = const ['Q1', 'Q2', 'Q3', 'Q4'];
+      bucketIndexFor = (dt) => ((dt.month - 1) ~/ 3).clamp(0, 3);
+    } else {
+      // 'month' -> 4 тижневі кошики (1..7, 8..14, 15..21, 22..31)
+      labels = const ['W1', 'W2', 'W3', 'W4'];
+      bucketIndexFor = (dt) => ((dt.day - 1) ~/ 7).clamp(0, 3);
+    }
+
+    final sums = List<double>.filled(labels.length, 0.0);
+    for (final tx in branchPayments) {
+      final idx = bucketIndexFor(tx.createdAt);
+      sums[idx] += tx.amount;
+    }
+
+    final buckets = <AnalyticsChartBucket>[];
+    double running = 0.0;
+    for (int i = 0; i < labels.length; i++) {
+      running += sums[i];
+      buckets.add(
+        AnalyticsChartBucket(
+          label: labels[i],
+          bucketRevenue: sums[i],
+          cumulativeRevenue: running,
+        ),
+      );
+    }
+    return buckets;
+  }
+
   OwnerAnalyticsState _calculateState(String timeframe) {
     final tenancyState = ref.watch(tenancyControllerProvider);
-    final adminDashboard = ref.watch(adminDashboardProvider);
+    AdminDashboardState adminDashboard;
+    try {
+      adminDashboard = ref.watch(adminDashboardProvider);
+    } catch (_) {
+      adminDashboard = AdminDashboardState();
+    }
     final streamAsync = ref.watch(ownerPaymentsStreamProvider);
 
     // Офлайн-збереження: якщо зник зв'язок/помилка мережі (hasError), але у нас вже є раніше обчислений стан
@@ -245,128 +570,289 @@ class OwnerAnalyticsNotifier extends Notifier<OwnerAnalyticsState> {
 
     final allPayments = ref.watch(ownerPaymentsProvider);
     final allPayouts = ref.watch(ownerPayoutsProvider);
+    final allClasses = ref.watch(ownerClassesProvider);
+    final allSubscriptions = ref.watch(ownerSubscriptionsProvider);
+    final allStaff = ref.watch(ownerStaffProvider);
 
     final now = DateTime.now();
-    DateTime startDate;
+    late final DateTime startDate;
+    late final DateTime prevStartDate;
+    late final DateTime periodEnd;
+
     if (timeframe == 'day') {
       startDate = DateTime(now.year, now.month, now.day);
+      prevStartDate = startDate.subtract(const Duration(days: 1));
+      periodEnd = startDate.add(const Duration(days: 1));
     } else if (timeframe == 'week') {
-      var d = now.subtract(Duration(days: now.weekday - 1));
+      final d = now.subtract(Duration(days: now.weekday - 1));
       startDate = DateTime(d.year, d.month, d.day);
+      prevStartDate = startDate.subtract(const Duration(days: 7));
+      periodEnd = startDate.add(const Duration(days: 7));
     } else if (timeframe == 'quarter') {
       final quarterStartMonth = ((now.month - 1) ~/ 3) * 3 + 1;
       startDate = DateTime(now.year, quarterStartMonth, 1);
+      prevStartDate = DateTime(startDate.year, startDate.month - 3, 1);
+      periodEnd = DateTime(startDate.year, startDate.month + 3, 1);
     } else if (timeframe == 'year') {
       startDate = DateTime(now.year, 1, 1);
-    } else { // 'month'
+      prevStartDate = DateTime(now.year - 1, 1, 1);
+      periodEnd = DateTime(now.year + 1, 1, 1);
+    } else {
       startDate = DateTime(now.year, now.month, 1);
+      prevStartDate = DateTime(now.year, now.month - 1, 1);
+      periodEnd = DateTime(now.year, now.month + 1, 1);
     }
 
     final currentMonthPeriod = '${'common.month_${now.month}'.tr()} ${now.year}';
+    final currentMonthKey = '${now.year}-${now.month.toString().padLeft(2, '0')}';
 
-    final payments = allPayments.where((p) {
-      return p.createdAt.isAfter(startDate) || p.createdAt.isAtSameMomentAs(startDate);
+    final Set<String> activeMonthKeys = switch (timeframe) {
+      'quarter' => {
+          for (int offset = 0; offset < 3; offset++)
+            () {
+              final dt = DateTime(startDate.year, startDate.month + offset, 1);
+              return '${dt.year}-${dt.month.toString().padLeft(2, '0')}';
+            }(),
+        },
+      'year' => {
+          for (int m = 1; m <= 12; m++)
+            '${now.year}-${m.toString().padLeft(2, '0')}',
+        },
+      _ => {currentMonthKey},
+    };
+
+    final paymentsInPeriod = allPayments.where((p) {
+      return !p.createdAt.isBefore(startDate) && p.createdAt.isBefore(periodEnd);
     }).toList();
 
-    final payouts = allPayouts.where((p) {
+    final prevPeriodPayments = allPayments.where((p) {
+      return !p.createdAt.isBefore(prevStartDate) && p.createdAt.isBefore(startDate);
+    }).toList();
+
+    final payoutsInPeriod = allPayouts.where((p) {
+      if (timeframe == 'day' || timeframe == 'week') {
+        return !p.createdAt.isBefore(startDate) && p.createdAt.isBefore(periodEnd);
+      }
+      if (p.hasExplicitPeriodKey) {
+        return activeMonthKeys.contains(p.periodKey);
+      }
       if (timeframe == 'month' && p.period == currentMonthPeriod) {
         return true;
       }
-      return p.createdAt.isAfter(startDate) || p.createdAt.isAtSameMomentAs(startDate);
+      return !p.createdAt.isBefore(startDate) && p.createdAt.isBefore(periodEnd);
     }).toList();
 
-    // Calculate Kyiv Revenue & Real Expenses from `payouts`
-    final kyivPayments = payments.where((p) => p.branchId == 'kyiv').toList();
-    final kyivPayouts = payouts.where((p) => p.branchId == 'kyiv' && p.currency != '€').toList();
-    final double kyivRevenue = kyivPayments.fold(0.0, (acc, p) => acc + p.amount);
-    final double kyivChildRevenue = kyivPayments
-        .where((p) => p.packageId.contains('child') || (p.childId != null && p.childId!.isNotEmpty))
-        .fold(0.0, (acc, p) => acc + p.amount);
-    final double kyivAdultRevenue = kyivRevenue - kyivChildRevenue;
-    final int kyivClients = adminDashboard.branchMetrics['kyiv']?.activeClientsCount ?? 0;
-    final double kyivExpenses = kyivPayouts.fold(0.0, (acc, p) => acc + p.amount);
-    final double kyivProfit = kyivRevenue - kyivExpenses;
-    final double kyivLtv = kyivClients > 0 ? (kyivRevenue / kyivClients) : 0.0;
+    // Гарантуємо наявність усіх доступних філій (включно з базовими kyiv та vienna + 3-тя+ локації)
+    final branchMapById = <String, Branch>{
+      for (final b in Branch.defaultBranches) b.id: b,
+      for (final b in tenancyState.availableBranches) b.id: b,
+    };
 
-    final double kyivAvgCheck = kyivPayments.isNotEmpty ? kyivRevenue / kyivPayments.length : 0.0;
-    final int kyivNewSubs = kyivPayments.length;
+    final summaries = <String, BranchFinancialSummary>{};
 
-    final kyivSummary = BranchFinancialSummary(
-      branchId: 'kyiv',
-      branchName: 'CitySwim Kyiv',
-      flagEmoji: '🇺🇦',
-      currencySymbol: '₴',
-      currencyCode: 'UAH',
-      totalRevenue: kyivRevenue,
-      expenses: kyivExpenses,
-      netProfit: kyivProfit,
-      childRevenue: kyivChildRevenue,
-      adultRevenue: kyivAdultRevenue,
-      revenueGrowth: 0.0, // Baseline growth rate
-      clientCount: kyivClients,
-      coachCount: adminDashboard.branchMetrics['kyiv']?.totalCoachesCount ?? 0,
-      occupancyPercent: kyivClients > 0 ? 84 : 0,
-      ltv: kyivLtv,
-      averageCheck: kyivAvgCheck,
-      newSubscriptions: kyivNewSubs,
-      churnPercent: kyivClients > 0 ? 2.4 : 0.0,
-    );
+    for (final branch in branchMapById.values) {
+      final bId = branch.id.toLowerCase().trim();
 
-    // Calculate Vienna Revenue & Real Expenses from `payouts`
-    final viennaPayments = payments.where((p) => p.branchId == 'vienna').toList();
-    final viennaPayouts = payouts.where((p) => p.branchId == 'vienna' || p.currency == '€').toList();
-    final double viennaRevenue = viennaPayments.fold(0.0, (acc, p) => acc + p.amount);
-    final double viennaChildRevenue = viennaPayments
-        .where((p) => p.packageId.contains('child') || (p.childId != null && p.childId!.isNotEmpty))
-        .fold(0.0, (acc, p) => acc + p.amount);
-    final double viennaAdultRevenue = viennaRevenue - viennaChildRevenue;
-    final int viennaClients = adminDashboard.branchMetrics['vienna']?.activeClientsCount ?? 0;
-    final double viennaExpenses = viennaPayouts.fold(0.0, (acc, p) => acc + p.amount);
-    final double viennaProfit = viennaRevenue - viennaExpenses;
-    final double viennaLtv = viennaClients > 0 ? (viennaRevenue / viennaClients) : 0.0;
+      final allTimeBranchPayments = allPayments
+          .where((p) => p.branchId.toLowerCase().trim() == bId)
+          .toList();
+      final branchPayments = paymentsInPeriod
+          .where((p) => p.branchId.toLowerCase().trim() == bId)
+          .toList();
+      final branchPrevPayments = prevPeriodPayments
+          .where((p) => p.branchId.toLowerCase().trim() == bId)
+          .toList();
 
-    final double viennaAvgCheck = viennaPayments.isNotEmpty ? viennaRevenue / viennaPayments.length : 0.0;
-    final int viennaNewSubs = viennaPayments.length;
+      final branchPayouts = payoutsInPeriod.where((p) {
+        final pBranch = p.branchId.toLowerCase().trim();
+        if (bId == 'vienna') {
+          return pBranch == 'vienna' || (pBranch.isEmpty && p.currency == '€');
+        }
+        if (bId == 'kyiv') {
+          return pBranch == 'kyiv' &&
+              (p.currency.isEmpty ||
+                  p.currency == '₴' ||
+                  p.currency.toUpperCase() == 'UAH');
+        }
+        return pBranch == bId;
+      }).toList();
 
-    final viennaSummary = BranchFinancialSummary(
-      branchId: 'vienna',
-      branchName: 'CitySwim Vienna',
-      flagEmoji: '🇦🇹',
-      currencySymbol: '€',
-      currencyCode: 'EUR',
-      totalRevenue: viennaRevenue,
-      expenses: viennaExpenses,
-      netProfit: viennaProfit,
-      childRevenue: viennaChildRevenue,
-      adultRevenue: viennaAdultRevenue,
-      revenueGrowth: 0.0,
-      clientCount: viennaClients,
-      coachCount: adminDashboard.branchMetrics['vienna']?.totalCoachesCount ?? 0,
-      occupancyPercent: viennaClients > 0 ? 76 : 0,
-      ltv: viennaLtv,
-      averageCheck: viennaAvgCheck,
-      newSubscriptions: viennaNewSubs,
-      churnPercent: viennaClients > 0 ? 1.8 : 0.0,
-    );
+      final double revenue = branchPayments.fold(0.0, (acc, p) => acc + p.amount);
+      final double prevRevenue = branchPrevPayments.fold(0.0, (acc, p) => acc + p.amount);
+      final double revenueGrowth = prevRevenue > 0
+          ? double.parse((((revenue - prevRevenue) / prevRevenue) * 100).toStringAsFixed(1))
+          : (revenue > 0 ? 100.0 : 0.0);
+
+      final double childRev = branchPayments
+          .where((p) => p.packageId.contains('child') || (p.childId != null && p.childId!.isNotEmpty))
+          .fold(0.0, (acc, p) => acc + p.amount);
+      final double adultRev = revenue - childRev;
+
+      // Кількість активних клієнтів: беремо з adminDashboard.branchMetrics, а якщо там 0 (напр. фільтр іншої філії), рахуємо з allSubscriptions
+      final dashMetric = adminDashboard.branchMetrics[bId];
+      final branchSubs = allSubscriptions
+          .where((s) => s.branchId.toLowerCase().trim() == bId && !s.pendingApproval)
+          .toList();
+
+      final activeClientIdsFromSubs = <String>{};
+      final allSubOwnerKeys = <String>{};
+      final activeSubOwnerKeys = <String>{};
+      for (final sub in branchSubs) {
+        final ownerKey = '${sub.userId}_${(sub.ownerName ?? '').trim().toLowerCase()}';
+        allSubOwnerKeys.add(ownerKey);
+        final isCurrentlyActive = sub.isActive &&
+            sub.remainingClasses > 0 &&
+            (sub.expiryDate == null || !now.isAfter(sub.expiryDate!));
+        if (isCurrentlyActive) {
+          activeClientIdsFromSubs.add(sub.userId);
+          activeSubOwnerKeys.add(ownerKey);
+        }
+      }
+
+      final int clientsCount = (dashMetric != null && dashMetric.activeClientsCount > 0)
+          ? dashMetric.activeClientsCount
+          : activeClientIdsFromSubs.length;
+      final int fallbackCoachesCount = allStaff.where((s) {
+        final d = s.data;
+        if (d['aliasOf'] != null) return false;
+        final role = (d['role'] as String?)?.toLowerCase() ?? '';
+        if (role != 'coach') return false;
+        final sbId = OwnerPayrollCalculator.resolveStaffBranchId(
+          explicitBranchId: (d['branchId'] as String?)?.toLowerCase(),
+          loginId: (d['loginId'] as String?) ?? '',
+          name: (d['name'] as String?) ?? '',
+        );
+        final sbIds = (d['branchIds'] as List?)
+                ?.map((e) => e.toString().toLowerCase())
+                .toList() ??
+            const <String>[];
+        return sbId == bId || sbIds.contains(bId);
+      }).length;
+      final int coachesCount = (dashMetric != null && dashMetric.totalCoachesCount > 0)
+          ? dashMetric.totalCoachesCount
+          : fallbackCoachesCount;
+
+      // Чесний розрахунок завантаженості басейнів із фактичних занять філії за період
+      final branchClassesInPeriod = allClasses.where((c) {
+        if (c.branchId.toLowerCase().trim() != bId) return false;
+        final bStart = c.branchStartTime;
+        return !bStart.isBefore(startDate) && bStart.isBefore(periodEnd);
+      }).toList();
+
+      int totalCapacity = 0;
+      int totalEnrolled = 0;
+      for (final gc in branchClassesInPeriod) {
+        if (gc.maxCapacity > 0) {
+          totalCapacity += gc.maxCapacity;
+          totalEnrolled += gc.enrolledChildIds.length.clamp(0, gc.maxCapacity);
+        }
+      }
+      final int occupancyPercent = totalCapacity > 0
+          ? ((totalEnrolled / totalCapacity) * 100).round().clamp(0, 100)
+          : 0;
+
+      // Чесний розрахунок відтоку клієнтів (churnPercent) із фактичних абонементів філії
+      final int churnedOwners = allSubOwnerKeys
+          .where((key) => !activeSubOwnerKeys.contains(key))
+          .length;
+      final double churnPercent = allSubOwnerKeys.isNotEmpty
+          ? double.parse(((churnedOwners / allSubOwnerKeys.length) * 100).toStringAsFixed(1))
+          : 0.0;
+
+      // Реальний розподіл доходів за типами тренувань (Групові / Індивідуальні+Спліт / Разові)
+      double groupRev = 0.0;
+      double indivRev = 0.0;
+      double singleRev = 0.0;
+      int groupCount = 0;
+      int indivCount = 0;
+      int singleCount = 0;
+      for (final tx in branchPayments) {
+        if (_isSingleVisitPayment(tx)) {
+          singleRev += tx.amount;
+          singleCount++;
+        } else if (_isIndividualOrSplitPayment(tx)) {
+          indivRev += tx.amount;
+          indivCount++;
+        } else {
+          groupRev += tx.amount;
+          groupCount++;
+        }
+      }
+      final shares = normalizeThreeShares(groupRev, indivRev, singleRev);
+
+      final double expenses = branchPayouts.fold(0.0, (acc, p) => acc + p.amount);
+      final double profit = revenue - expenses;
+      final double allTimeBranchRevenue = allTimeBranchPayments.fold(0.0, (acc, p) => acc + p.amount);
+      final uniquePayingClientIds = allTimeBranchPayments
+          .map((p) => p.clientId.trim())
+          .where((id) => id.isNotEmpty)
+          .toSet();
+      final int ltvDenominator = clientsCount > 0 ? clientsCount : uniquePayingClientIds.length;
+      final double ltv = ltvDenominator > 0 ? (allTimeBranchRevenue / ltvDenominator) : 0.0;
+      final double avgCheck = branchPayments.isNotEmpty ? (revenue / branchPayments.length) : 0.0;
+
+      final chartBuckets = _buildChartBuckets(
+        timeframe: timeframe,
+        startDate: startDate,
+        branchPayments: branchPayments,
+      );
+
+      final displayName = bId == 'kyiv'
+          ? 'CitySwim Kyiv'
+          : (bId == 'vienna' ? 'CitySwim Vienna' : branch.name);
+
+      summaries[bId] = BranchFinancialSummary(
+        branchId: bId,
+        branchName: displayName,
+        flagEmoji: branch.flagEmoji,
+        currencySymbol: branch.currencySymbol,
+        currencyCode: branch.currency,
+        totalRevenue: revenue,
+        expenses: expenses,
+        netProfit: profit,
+        childRevenue: childRev,
+        adultRevenue: adultRev,
+        revenueGrowth: revenueGrowth,
+        clientCount: clientsCount,
+        coachCount: coachesCount,
+        occupancyPercent: occupancyPercent,
+        ltv: ltv,
+        averageCheck: avgCheck,
+        newSubscriptions: branchPayments.length,
+        churnPercent: churnPercent,
+        groupSharePercent: shares.groupPercent,
+        individualSharePercent: shares.individualPercent,
+        singleVisitSharePercent: shares.singleVisitPercent,
+        groupTxCount: groupCount,
+        individualTxCount: indivCount,
+        singleVisitTxCount: singleCount,
+        chartBuckets: chartBuckets,
+      );
+    }
+
+    final kyivSummary = summaries['kyiv']!;
+    final viennaSummary = summaries['vienna']!;
 
     // Prepare recent transactions sorted by date
     var sortedPayments = List<PaymentTransaction>.from(allPayments);
     if (!tenancyState.isAllLocationsSelected && tenancyState.activeBranchId != null) {
-      sortedPayments = sortedPayments.where((p) => p.branchId == tenancyState.activeBranchId).toList();
+      sortedPayments = sortedPayments
+          .where((p) => p.branchId.toLowerCase().trim() == tenancyState.activeBranchId!.toLowerCase().trim())
+          .toList();
     }
     sortedPayments.sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
     final newState = OwnerAnalyticsState(
       kyiv: kyivSummary,
       vienna: viennaSummary,
+      summariesByBranch: summaries,
       activeBranchId: tenancyState.activeBranchId,
       isAllLocations: tenancyState.isAllLocationsSelected,
       recentTransactions: sortedPayments,
       selectedTimeframe: timeframe,
     );
 
-    // Зберігаємо останній відомий стан для офлайн-режиму, якщо були дані
-    if (allPayments.isNotEmpty || kyivClients > 0 || viennaClients > 0) {
+    if (allPayments.isNotEmpty || newState.totalClients > 0) {
       _lastKnownState = newState;
     }
 

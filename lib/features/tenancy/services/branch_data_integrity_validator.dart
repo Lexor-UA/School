@@ -3,6 +3,7 @@ import 'package:swimming_school_app/features/auth/models/app_user.dart';
 import 'package:swimming_school_app/features/schedule/models/group_class.dart';
 import 'package:swimming_school_app/features/subscription/models/subscription.dart';
 import 'package:swimming_school_app/features/tenancy/models/branch_config.dart';
+import 'package:swimming_school_app/features/tenancy/services/branch_invitation_service.dart';
 
 /// Result of a data integrity or cross-branch validation check.
 class ValidationResult {
@@ -37,7 +38,8 @@ class BranchDataIntegrityValidator {
   BranchDataIntegrityValidator._();
 
   static String _formatBranchName(String branchId) {
-    switch (branchId.toLowerCase().trim()) {
+    final normalized = branchId.toLowerCase().trim();
+    switch (normalized) {
       case 'vienna':
       case 'wien':
         return 'CitySwim Vienna 🇦🇹';
@@ -45,6 +47,10 @@ class BranchDataIntegrityValidator {
       case 'kiev':
         return 'CitySwim Kyiv 🇺🇦';
       default:
+        final registered = BranchInvitationService.getRegisteredBranch(normalized);
+        if (registered != null && registered.name.trim().isNotEmpty) {
+          return registered.name;
+        }
         return 'Філія ($branchId)';
     }
   }

@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
+import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
+import 'package:swimming_school_app/features/auth/models/app_user.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
 import 'package:swimming_school_app/features/tenancy/services/branch_invitation_service.dart';
 
@@ -225,44 +227,49 @@ class _BranchInvitationQrDialogState extends ConsumerState<BranchInvitationQrDia
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.15 : 0.12),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              LucideIcons.qrCode,
-                              color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                              size: 20,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'admin.qr_reception'.tr(),
-                                style: TextStyle(
-                                  color: currentTheme.textPrimary,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.15 : 0.12),
+                                shape: BoxShape.circle,
                               ),
-                              Text(
-                                'admin.qr_reception_subtitle'.tr(),
-                                style: TextStyle(
-                                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w500,
-                                ),
+                              child: Icon(
+                                LucideIcons.qrCode,
+                                color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                size: 20,
                               ),
-                            ],
-                          ),
-                        ],
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'admin.qr_reception'.tr(),
+                                    style: TextStyle(
+                                      color: currentTheme.textPrimary,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  Text(
+                                    'admin.qr_reception_subtitle'.tr(),
+                                    style: TextStyle(
+                                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
+                      const SizedBox(width: 8),
                       Container(
                         width: 36,
                         height: 36,
@@ -303,145 +310,135 @@ class _BranchInvitationQrDialogState extends ConsumerState<BranchInvitationQrDia
 
                   const SizedBox(height: 16),
 
-                  // Branch Toggle Pills (Kyiv / Vienna)
-                  Container(
-                    padding: const EdgeInsets.all(3.5),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.06)
-                          : const Color(0xFFF0F9FF),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: isDark
-                            ? Colors.white.withValues(alpha: 0.12)
-                            : const Color(0xFFBAE6FD),
-                        width: 1.2,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        // Kyiv Button
-                        Expanded(
-                          child: GestureDetector(
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              setState(() => _selectedBranchId = 'kyiv');
-                            },
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 200),
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              decoration: BoxDecoration(
-                                gradient: _selectedBranchId == 'kyiv'
-                                    ? LinearGradient(
-                                        colors: isDark
-                                            ? const [Color(0xFF0E3D64), Color(0xFF082038)]
-                                            : const [Color(0xFF0284C7), Color(0xFF0369A1)],
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                      )
-                                    : null,
-                                borderRadius: BorderRadius.circular(13),
-                                border: Border.all(
-                                  color: _selectedBranchId == 'kyiv'
-                                      ? (isDark
-                                          ? const Color(0xFF00E5FF).withValues(alpha: 0.70)
-                                          : Colors.white.withValues(alpha: 0.45))
-                                      : Colors.transparent,
-                                  width: 1.2,
-                                ),
-                                boxShadow: _selectedBranchId == 'kyiv'
-                                    ? [
-                                        BoxShadow(
-                                          color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.25 : 0.22),
-                                          blurRadius: 8,
-                                          offset: const Offset(0, 2),
-                                        ),
-                                      ]
-                                    : null,
+                  // Dynamic Branch Toggle Pills (supports 2, 3, or N SaaS branches)
+                  Builder(
+                    builder: (context) {
+                      final tenancyState = ref.watch(tenancyControllerProvider);
+                      final currentUser = ref.watch(authControllerProvider);
+                      final isLocked = currentUser != null &&
+                          !currentUser.isOwnerOrSuperAdmin &&
+                          currentUser.branchId.trim().isNotEmpty;
+                      final branches = isLocked
+                          ? tenancyState.availableBranches
+                              .where((b) => b.id == currentUser.branchId)
+                              .toList()
+                          : tenancyState.availableBranches;
+                      final lang = context.locale.languageCode;
+
+                      if (branches.isEmpty) return const SizedBox.shrink();
+
+                      Widget buildPill(dynamic b) {
+                        final String bId = b.id as String;
+                        final bool selected = _selectedBranchId == bId;
+                        final String cityLabel = bId == 'kyiv'
+                            ? 'branches.city_kyiv'.tr()
+                            : (bId == 'vienna'
+                                ? 'branches.city_vienna'.tr()
+                                : b.localizedCity(lang) as String);
+                        return GestureDetector(
+                          onTap: () {
+                            HapticFeedback.selectionClick();
+                            setState(() => _selectedBranchId = bId);
+                          },
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                            decoration: BoxDecoration(
+                              gradient: selected
+                                  ? LinearGradient(
+                                      colors: isDark
+                                          ? const [Color(0xFF0E3D64), Color(0xFF082038)]
+                                          : const [Color(0xFF0284C7), Color(0xFF0369A1)],
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                    )
+                                  : null,
+                              borderRadius: BorderRadius.circular(13),
+                              border: Border.all(
+                                color: selected
+                                    ? (isDark
+                                        ? const Color(0xFF00E5FF).withValues(alpha: 0.70)
+                                        : Colors.white.withValues(alpha: 0.45))
+                                    : Colors.transparent,
+                                width: 1.2,
                               ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Text('🇺🇦', style: TextStyle(fontSize: 14)),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    'branches.city_kyiv'.tr(),
-                                    style: TextStyle(
-                                      color: _selectedBranchId == 'kyiv'
-                                          ? Colors.white
-                                          : (isDark ? Colors.white60 : const Color(0xFF475569)),
-                                      fontSize: 13,
-                                      fontWeight: _selectedBranchId == 'kyiv' ? FontWeight.w900 : FontWeight.w700,
-                                      letterSpacing: 0.2,
+                              boxShadow: selected
+                                  ? [
+                                      BoxShadow(
+                                        color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                                            .withValues(alpha: isDark ? 0.25 : 0.22),
+                                        blurRadius: 8,
+                                        offset: const Offset(0, 2),
+                                      ),
+                                    ]
+                                  : null,
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(b.flagEmoji as String, style: const TextStyle(fontSize: 14)),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      cityLabel,
+                                      style: TextStyle(
+                                        color: selected
+                                            ? Colors.white
+                                            : (isDark ? Colors.white60 : const Color(0xFF475569)),
+                                        fontSize: 13,
+                                        fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
+                                        letterSpacing: 0.2,
+                                      ),
                                     ),
                                   ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        // Vienna Button
-                        Expanded(
-                          child: GestureDetector(
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              setState(() => _selectedBranchId = 'vienna');
-                            },
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 200),
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              decoration: BoxDecoration(
-                                gradient: _selectedBranchId == 'vienna'
-                                    ? LinearGradient(
-                                        colors: isDark
-                                            ? const [Color(0xFF0E3D64), Color(0xFF082038)]
-                                            : const [Color(0xFF0284C7), Color(0xFF0369A1)],
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                      )
-                                    : null,
-                                borderRadius: BorderRadius.circular(13),
-                                border: Border.all(
-                                  color: _selectedBranchId == 'vienna'
-                                      ? (isDark
-                                          ? const Color(0xFF00E5FF).withValues(alpha: 0.70)
-                                          : Colors.white.withValues(alpha: 0.45))
-                                      : Colors.transparent,
-                                  width: 1.2,
                                 ),
-                                boxShadow: _selectedBranchId == 'vienna'
-                                    ? [
-                                        BoxShadow(
-                                          color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.25 : 0.22),
-                                          blurRadius: 8,
-                                          offset: const Offset(0, 2),
-                                        ),
-                                      ]
-                                    : null,
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Text('🇦🇹', style: TextStyle(fontSize: 14)),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    'branches.city_vienna'.tr(),
-                                    style: TextStyle(
-                                      color: _selectedBranchId == 'vienna'
-                                          ? Colors.white
-                                          : (isDark ? Colors.white60 : const Color(0xFF475569)),
-                                      fontSize: 13,
-                                      fontWeight: _selectedBranchId == 'vienna' ? FontWeight.w900 : FontWeight.w700,
-                                      letterSpacing: 0.2,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                              ],
                             ),
                           ),
+                        );
+                      }
+
+                      return Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(3.5),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.06)
+                              : const Color(0xFFF0F9FF),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.12)
+                                : const Color(0xFFBAE6FD),
+                            width: 1.2,
+                          ),
                         ),
-                      ],
-                    ),
+                        child: branches.length <= 3
+                            ? Row(
+                                children: [
+                                  for (int i = 0; i < branches.length; i++) ...[
+                                    if (i > 0) const SizedBox(width: 4),
+                                    Expanded(child: buildPill(branches[i])),
+                                  ],
+                                ],
+                              )
+                            : SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                physics: const BouncingScrollPhysics(),
+                                child: Row(
+                                  children: [
+                                    for (int i = 0; i < branches.length; i++) ...[
+                                      if (i > 0) const SizedBox(width: 6),
+                                      SizedBox(width: 136, child: buildPill(branches[i])),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                      );
+                    },
                   ),
 
                   const SizedBox(height: 18),
@@ -478,12 +475,12 @@ class _BranchInvitationQrDialogState extends ConsumerState<BranchInvitationQrDia
                             Flexible(
                               child: Text(
                                 details.branchName,
+                                textAlign: TextAlign.center,
                                 style: TextStyle(
                                   color: currentTheme.textPrimary,
                                   fontSize: 16,
                                   fontWeight: FontWeight.w800,
                                 ),
-                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
                           ],
@@ -498,15 +495,15 @@ class _BranchInvitationQrDialogState extends ConsumerState<BranchInvitationQrDia
                           ),
                           textAlign: TextAlign.center,
                         ),
+                        const SizedBox(height: 2),
                         Text(
                           details.address,
                           style: TextStyle(
                             color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                            fontSize: 11,
+                            fontSize: 11.5,
+                            height: 1.25,
                           ),
                           textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                         ),
 
                         const SizedBox(height: 16),
@@ -530,7 +527,7 @@ class _BranchInvitationQrDialogState extends ConsumerState<BranchInvitationQrDia
                             child: QrImageView(
                               data: details.registrationUrl,
                               version: QrVersions.auto,
-                              size: 190.0,
+                              size: 184.0,
                               backgroundColor: Colors.white,
                               eyeStyle: const QrEyeStyle(
                                 eyeShape: QrEyeShape.square,
@@ -548,9 +545,10 @@ class _BranchInvitationQrDialogState extends ConsumerState<BranchInvitationQrDia
 
                         Text(
                           'tenancy.qr_dialog.tap_fullscreen_hint'.tr(),
+                          textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: isDark ? const Color(0xFF64748B) : const Color(0xFF64748B),
-                            fontSize: 10.5,
+                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            fontSize: 11,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -559,7 +557,7 @@ class _BranchInvitationQrDialogState extends ConsumerState<BranchInvitationQrDia
 
                         // URL link pill
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
                             color: isDark
                                 ? Colors.white.withValues(alpha: 0.05)
@@ -572,19 +570,23 @@ class _BranchInvitationQrDialogState extends ConsumerState<BranchInvitationQrDia
                             ),
                           ),
                           child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Icon(LucideIcons.link, size: 13, color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)),
                               const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  details.registrationUrl,
-                                  style: TextStyle(
-                                    color: isDark ? currentTheme.textPrimary : const Color(0xFF0369A1),
-                                    fontSize: 11.5,
-                                    fontFamily: 'monospace',
-                                    fontWeight: FontWeight.w600,
+                              Flexible(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    details.registrationUrl,
+                                    style: TextStyle(
+                                      color: isDark ? currentTheme.textPrimary : const Color(0xFF0369A1),
+                                      fontSize: 12,
+                                      fontFamily: 'monospace',
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
-                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                             ],
@@ -594,17 +596,76 @@ class _BranchInvitationQrDialogState extends ConsumerState<BranchInvitationQrDia
                     ),
                   ),
 
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 16),
 
-                  // Action Buttons (Copy Link & Full Screen)
-                  Row(
+                  // Harmonious Full-Width Vertical Action Stack (Equal 48px Height)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Copy Link Button
-                      Expanded(
+                      // Primary Full Screen Button (Sapphire VIP CTA)
+                      Container(
+                        height: 48,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: isDark
+                                ? const [Color(0xFF0E3D64), Color(0xFF082038)]
+                                : const [Color(0xFF0284C7), Color(0xFF0369A1)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: isDark
+                                ? const Color(0xFF00E5FF).withValues(alpha: 0.70)
+                                : Colors.white.withValues(alpha: 0.45),
+                            width: 1.2,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.28 : 0.24),
+                              blurRadius: 12,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: Colors.transparent,
+                            shadowColor: Colors.transparent,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            elevation: 0,
+                          ),
+                          onPressed: () {
+                            HapticFeedback.lightImpact();
+                            _openFullScreenQr(context, details);
+                          },
+                          icon: const Icon(LucideIcons.maximize2, size: 17, color: Colors.white),
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'tenancy.qr_dialog.fullscreen_btn'.tr(),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 14,
+                                letterSpacing: 0.2,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      // Secondary Copy Link Button
+                      SizedBox(
+                        height: 48,
                         child: OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
                             backgroundColor: isDark
-                                ? Colors.transparent
+                                ? Colors.white.withValues(alpha: 0.03)
                                 : const Color(0xFFF0F9FF),
                             foregroundColor: _isCopied
                                 ? const Color(0xFF10B981)
@@ -613,11 +674,11 @@ class _BranchInvitationQrDialogState extends ConsumerState<BranchInvitationQrDia
                               color: _isCopied
                                   ? const Color(0xFF10B981)
                                   : (isDark
-                                      ? const Color(0xFF00E5FF).withValues(alpha: 0.6)
+                                      ? const Color(0xFF00E5FF).withValues(alpha: 0.55)
                                       : const Color(0xFFBAE6FD)),
                               width: 1.2,
                             ),
-                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
                             ),
@@ -630,63 +691,11 @@ class _BranchInvitationQrDialogState extends ConsumerState<BranchInvitationQrDia
                             _isCopied ? LucideIcons.check : LucideIcons.copy,
                             size: 16,
                           ),
-                          label: Text(
-                            _isCopied ? 'tenancy.qr_dialog.copied_btn'.tr() : 'tenancy.qr_dialog.copy_link_btn'.tr(),
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      // Full Screen Button (Sapphire VIP CTA)
-                      Expanded(
-                        child: Container(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: isDark
-                                  ? const [Color(0xFF0E3D64), Color(0xFF082038)]
-                                  : const [Color(0xFF0284C7), Color(0xFF0369A1)],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: isDark
-                                  ? const Color(0xFF00E5FF).withValues(alpha: 0.70)
-                                  : Colors.white.withValues(alpha: 0.45),
-                              width: 1.2,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.28 : 0.24),
-                                blurRadius: 12,
-                                offset: const Offset(0, 3),
-                              ),
-                            ],
-                          ),
-                          child: ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.transparent,
-                              shadowColor: Colors.transparent,
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              elevation: 0,
-                            ),
-                            onPressed: () {
-                              HapticFeedback.lightImpact();
-                              _openFullScreenQr(context, details);
-                            },
-                            icon: const Icon(LucideIcons.maximize2, size: 16, color: Colors.white),
-                            label: Text(
-                              'tenancy.qr_dialog.fullscreen_btn'.tr(),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 13,
-                                letterSpacing: 0.2,
-                              ),
+                          label: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              _isCopied ? 'tenancy.qr_dialog.copied_btn'.tr() : 'tenancy.qr_dialog.copy_link_btn'.tr(),
+                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
                             ),
                           ),
                         ),

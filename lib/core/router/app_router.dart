@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../features/auth/controllers/auth_controller.dart';
+import '../../features/auth/models/app_user.dart';
 import '../../features/auth/presentation/role_selection_screen.dart';
 import '../../features/auth/presentation/onboarding_screen.dart';
 import '../../features/auth/presentation/password_recovery_screen.dart';
@@ -16,6 +18,123 @@ import '../../features/owner/presentation/owner_payouts_screen.dart';
 import '../../features/admin/presentation/admin_chat_screen.dart';
 import '../../features/tenancy/controllers/tenancy_controller.dart';
 import '../../features/tenancy/presentation/aquatix_lab_super_admin_screen.dart';
+
+/// Returns the default home portal route for a verified [UserRole].
+String homeRouteForRole(UserRole role) {
+  switch (role) {
+    case UserRole.superAdmin:
+      return '/superadmin';
+    case UserRole.owner:
+      return '/owner';
+    case UserRole.admin:
+      return '/admin';
+    case UserRole.coach:
+      return '/coach';
+    case UserRole.parent:
+      return '/parent';
+  }
+}
+
+/// Normalizes custom-scheme (`cityswim://register/warsaw`, `cityswim://payment/return?order_id=1`)
+/// and HTTPS Universal/App Links (`https://cityswim.app/register/warsaw`) into canonical
+/// internal `GoRouter` paths (`/register/warsaw`, `/payment/return?order_id=1`).
+String? normalizeIncomingDeepLinkUri(Uri uri) {
+  final scheme = uri.scheme.trim().toLowerCase();
+  if (scheme == 'cityswim') {
+    final host = uri.host.trim();
+    final rawPath = uri.path.trim();
+    String normalizedPath;
+    if (host.isNotEmpty) {
+      final suffix = rawPath.isEmpty || rawPath == '/'
+          ? ''
+          : (rawPath.startsWith('/') ? rawPath : '/$rawPath');
+      normalizedPath = '/$host$suffix';
+    } else {
+      normalizedPath = rawPath.isEmpty
+          ? '/'
+          : (rawPath.startsWith('/') ? rawPath : '/$rawPath');
+    }
+    return uri.hasQuery ? '$normalizedPath?${uri.query}' : normalizedPath;
+  }
+
+  if ((scheme == 'https' || scheme == 'http') &&
+      (uri.host.toLowerCase() == 'cityswim.app' ||
+          uri.host.toLowerCase() == 'www.cityswim.app')) {
+    final rawPath = uri.path.trim().isEmpty ? '/' : uri.path.trim();
+    return uri.hasQuery ? '$rawPath?${uri.query}' : rawPath;
+  }
+
+  return null;
+}
+
+/// Pure, deterministic RBAC route guard evaluated by [GoRouter.redirect].
+///
+/// - Public routes (`/`, `/register*`, `/password-recovery`, `/payment*`) remain accessible
+///   so the splash screen animation, QR branch onboarding links, payment return links,
+///   and recovery support chat always load cleanly.
+/// - Protected portals (`/onboarding`, `/parent`, `/coach`, `/admin*`,
+///   `/owner*`, `/superadmin`) block unauthenticated access and enforce role
+///   boundaries.
+String? resolveRouteGuardRedirect({
+  required String matchedLocation,
+  required AppUser? user,
+  Uri? incomingUri,
+}) {
+  if (incomingUri != null) {
+    final normalizedDeepLink = normalizeIncomingDeepLinkUri(incomingUri);
+    if (normalizedDeepLink != null && normalizedDeepLink != matchedLocation) {
+      return normalizedDeepLink;
+    }
+  }
+
+  final loc = matchedLocation.isEmpty ? '/' : matchedLocation;
+
+  if (loc == '/payment' || loc.startsWith('/payment/')) {
+    if (user != null) {
+      return homeRouteForRole(user.role);
+    }
+    return '/?skipSplash=true';
+  }
+
+  final isPublicRoute = loc == '/' ||
+      loc == '/register' ||
+      loc.startsWith('/register/') ||
+      loc == '/password-recovery';
+
+  if (isPublicRoute) {
+    return null;
+  }
+
+  if (user == null) {
+    return '/?skipSplash=true';
+  }
+
+  if (loc.startsWith('/superadmin')) {
+    return user.isOwnerOrSuperAdmin ? null : homeRouteForRole(user.role);
+  }
+
+  if (loc.startsWith('/owner')) {
+    return user.isOwnerOrSuperAdmin ? null : homeRouteForRole(user.role);
+  }
+
+  if (loc.startsWith('/admin')) {
+    final allowed = user.role == UserRole.admin || user.isOwnerOrSuperAdmin;
+    return allowed ? null : homeRouteForRole(user.role);
+  }
+
+  if (loc.startsWith('/coach')) {
+    final allowed = user.role == UserRole.coach ||
+        user.role == UserRole.admin ||
+        user.isOwnerOrSuperAdmin;
+    return allowed ? null : homeRouteForRole(user.role);
+  }
+
+  if (loc.startsWith('/parent') || loc.startsWith('/onboarding')) {
+    return user.role == UserRole.parent ? null : homeRouteForRole(user.role);
+  }
+
+  return null;
+}
 
 class KeyboardDismissNavigatorObserver extends NavigatorObserver {
   void _dismissKeyboard() {
@@ -39,12 +158,23 @@ class KeyboardDismissNavigatorObserver extends NavigatorObserver {
 }
 
 final goRouterProvider = Provider<GoRouter>((ref) {
-  // We no longer set initialLocation based on prefs here.
-  // We always start at '/' so the user sees the Splash Screen animation.
-  // The RoleSelectionScreen will handle auto-login if prefs are set.
-  
+  final authRefreshListenable = ValueNotifier<int>(0);
+  ref.onDispose(authRefreshListenable.dispose);
+
+  ref.listen<AppUser?>(authControllerProvider, (previous, next) {
+    if (previous?.id != next?.id || previous?.role != next?.role) {
+      authRefreshListenable.value++;
+    }
+  });
+
   return GoRouter(
     initialLocation: '/',
+    refreshListenable: authRefreshListenable,
+    redirect: (context, state) => resolveRouteGuardRedirect(
+      matchedLocation: state.matchedLocation,
+      user: ref.read(authControllerProvider),
+      incomingUri: state.uri,
+    ),
     observers: [KeyboardDismissNavigatorObserver()],
     routes: [
       GoRoute(
@@ -79,6 +209,16 @@ final goRouterProvider = Provider<GoRouter>((ref) {
           });
           return RoleSelectionScreen(skipSplash: true, initialBranchId: branchParam);
         },
+      ),
+      GoRoute(
+        path: '/payment',
+        builder: (context, state) => const RoleSelectionScreen(skipSplash: true),
+        routes: [
+          GoRoute(
+            path: 'return',
+            builder: (context, state) => const RoleSelectionScreen(skipSplash: true),
+          ),
+        ],
       ),
       GoRoute(
         path: '/password-recovery',

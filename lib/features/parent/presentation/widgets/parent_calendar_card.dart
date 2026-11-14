@@ -270,29 +270,29 @@ class ParentCalendarCard extends ConsumerWidget {
 
                     if (targetChildId == 'all') {
                       hasEnrolledClasses = allClasses.any((c) =>
-                          c.startTime.year == cellDate.year &&
-                          c.startTime.month == cellDate.month &&
-                          c.startTime.day == cellDate.day &&
+                          c.branchStartTime.year == cellDate.year &&
+                          c.branchStartTime.month == cellDate.month &&
+                          c.branchStartTime.day == cellDate.day &&
                           c.enrolledChildIds.any((id) => allFamilyIds.contains(id)));
 
                       hasAvailableClasses = allClasses.any((c) =>
-                          c.startTime.year == cellDate.year &&
-                          c.startTime.month == cellDate.month &&
-                          c.startTime.day == cellDate.day &&
+                          c.branchStartTime.year == cellDate.year &&
+                          c.branchStartTime.month == cellDate.month &&
+                          c.branchStartTime.day == cellDate.day &&
                           !c.enrolledChildIds.any((id) => allFamilyIds.contains(id)) &&
                           c.enrolledChildIds.length < c.maxCapacity &&
                           c.branchStartTime.isAfter(now));
                     } else {
                       hasEnrolledClasses = allClasses.any((c) =>
-                          c.startTime.year == cellDate.year &&
-                          c.startTime.month == cellDate.month &&
-                          c.startTime.day == cellDate.day &&
+                          c.branchStartTime.year == cellDate.year &&
+                          c.branchStartTime.month == cellDate.month &&
+                          c.branchStartTime.day == cellDate.day &&
                           c.enrolledChildIds.contains(targetChildId));
 
                       hasAvailableClasses = allClasses.any((c) =>
-                          c.startTime.year == cellDate.year &&
-                          c.startTime.month == cellDate.month &&
-                          c.startTime.day == cellDate.day &&
+                          c.branchStartTime.year == cellDate.year &&
+                          c.branchStartTime.month == cellDate.month &&
+                          c.branchStartTime.day == cellDate.day &&
                           !c.enrolledChildIds.contains(targetChildId) &&
                           c.enrolledChildIds.length < c.maxCapacity &&
                           c.branchStartTime.isAfter(now));

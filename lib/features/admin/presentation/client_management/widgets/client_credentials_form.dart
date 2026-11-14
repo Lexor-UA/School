@@ -3,6 +3,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:swimming_school_app/shared/utils/password_security_helper.dart';
 
 class ClientCredentialsForm extends StatefulWidget {
   final TextEditingController passwordController;
@@ -79,7 +80,13 @@ class _ClientCredentialsFormState extends State<ClientCredentialsForm> {
   void _copyCredentials() {
     final login = widget.loginIdController.text.trim();
     final pass = widget.passwordController.text.trim();
-    Clipboard.setData(ClipboardData(text: '${'admin.clients_login_label'.tr()} $login\n${'admin.clients_password_label'.tr()} $pass'));
+    final isMasked = pass.isEmpty ||
+        pass == PasswordSecurityHelper.maskedPlaceholder ||
+        PasswordSecurityHelper.isHashed(pass);
+    final displayPass = isMasked
+        ? 'owner.staff.password_hidden_copy_hint'.tr()
+        : pass;
+    Clipboard.setData(ClipboardData(text: '${'admin.clients_login_label'.tr()} $login\n${'admin.clients_password_label'.tr()} $displayPass'));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Row(

@@ -62,7 +62,7 @@ class _OwnerReportsScreenState extends ConsumerState<OwnerReportsScreen> {
                           ),
                         ).animate().fadeIn(delay: 200.ms),
                         const SizedBox(height: 16),
-                        _buildRevenueBreakdown(themeConfig).animate().fadeIn(delay: 300.ms).slideY(begin: 0.1),
+                        _buildRevenueBreakdown(themeConfig, analytics).animate().fadeIn(delay: 300.ms).slideY(begin: 0.1),
                         const SizedBox(height: 32),
                         Text(
                           'owner.reports.key_metrics_upper'.tr(),
@@ -79,19 +79,21 @@ class _OwnerReportsScreenState extends ConsumerState<OwnerReportsScreen> {
                           'owner.reports.client_base'.tr(),
                           tenancyState.isAllLocations
                               ? '${analytics.totalClients}'
-                              : (analytics.isViennaSelected
-                                  ? '${analytics.vienna.clientCount}'
-                                  : '${analytics.kyiv.clientCount}'),
-                          '+12%',
+                              : '${analytics.currentBranchSummary.clientCount}',
+                          _formatGrowthBadge(
+                            tenancyState.isAllLocations
+                                ? analytics.averageRevenueGrowth
+                                : analytics.currentBranchSummary.revenueGrowth,
+                          ),
                           Colors.cyanAccent,
                           LucideIcons.userMinus,
                           'owner.reports.churn_label'.tr(),
                           tenancyState.isAllLocations
-                              ? '${analytics.kyiv.churnPercent}% / ${analytics.vienna.churnPercent}%'
-                              : (analytics.isViennaSelected
-                                  ? '${analytics.vienna.churnPercent}%'
-                                  : '${analytics.kyiv.churnPercent}%'),
-                          '-0.5%',
+                              ? analytics.branchSummaries.map((s) => '${s.churnPercent}%').join(' / ')
+                              : '${analytics.currentBranchSummary.churnPercent}%',
+                          tenancyState.isAllLocations
+                              ? '${analytics.averageOccupancy}% occ.'
+                              : '${analytics.currentBranchSummary.occupancyPercent}% occ.',
                           Colors.greenAccent,
                           themeConfig,
                         ).animate().fadeIn(delay: 500.ms).slideX(begin: 0.1),
@@ -100,20 +102,22 @@ class _OwnerReportsScreenState extends ConsumerState<OwnerReportsScreen> {
                           LucideIcons.trendingUp,
                           'owner.reports.client_ltv'.tr(),
                           tenancyState.isAllLocations
-                              ? '${analytics.kyiv.formatLtv()} / ${analytics.vienna.formatLtv()}'
-                              : (analytics.isViennaSelected
-                                  ? analytics.vienna.formatLtv()
-                                  : analytics.kyiv.formatLtv()),
-                          '+8%',
+                              ? analytics.branchSummaries.map((s) => s.formatLtv()).join(' / ')
+                              : analytics.currentBranchSummary.formatLtv(),
+                          _formatGrowthBadge(
+                            tenancyState.isAllLocations
+                                ? analytics.averageRevenueGrowth
+                                : analytics.currentBranchSummary.revenueGrowth,
+                          ),
                           Colors.orangeAccent,
                           LucideIcons.shoppingCart,
                           'owner.reports.new_subscriptions'.tr(),
                           tenancyState.isAllLocations
                               ? '${analytics.totalNewSubscriptions}'
-                              : (analytics.isViennaSelected
-                                  ? '${analytics.vienna.newSubscriptions}'
-                                  : '${analytics.kyiv.newSubscriptions}'),
-                          '+15%',
+                              : '${analytics.currentBranchSummary.newSubscriptions}',
+                          tenancyState.isAllLocations
+                              ? analytics.branchSummaries.map((s) => '${s.newSubscriptions}').join(' / ')
+                              : analytics.currentBranchSummary.formatMoney(analytics.currentBranchSummary.averageCheck),
                           Colors.purpleAccent,
                           themeConfig,
                         ).animate().fadeIn(delay: 600.ms).slideX(begin: 0.1),
@@ -145,16 +149,21 @@ class _OwnerReportsScreenState extends ConsumerState<OwnerReportsScreen> {
               'owner.reports.title'.tr(),
               style: TextStyle(
                 color: themeConfig.textPrimary,
-                fontSize: 22,
+                fontSize: 20,
                 fontWeight: FontWeight.bold,
               ),
-              overflow: TextOverflow.ellipsis,
             ),
           ),
+          const SizedBox(width: 8),
           const BranchSelectorPill(),
         ],
       ),
     );
+  }
+
+  String _formatGrowthBadge(double val) {
+    final sign = val >= 0 ? '+' : '';
+    return '$sign${val.toStringAsFixed(1)}%';
   }
 
   Widget _buildTotalRevenueCard(
@@ -163,9 +172,11 @@ class _OwnerReportsScreenState extends ConsumerState<OwnerReportsScreen> {
     OwnerAnalyticsState analytics,
   ) {
     final isDark = themeConfig.isDark;
+    final summaries = analytics.branchSummaries;
 
     // Режим "Всі локації": окремі показники для кожної філії без змішування валют (ТЗ п. 26)
     if (tenancyState.isAllLocations) {
+      final avgGrowth = analytics.averageRevenueGrowth;
       return Container(
         padding: const EdgeInsets.all(22),
         decoration: BoxDecoration(
@@ -185,28 +196,31 @@ class _OwnerReportsScreenState extends ConsumerState<OwnerReportsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 6,
               children: [
                 Text(
                   'owner.reports.net_profit_by_branch_upper'.tr(),
                   style: const TextStyle(
                     color: Color(0xFF818CF8),
                     fontSize: 12,
-                    letterSpacing: 1.5,
+                    letterSpacing: 1.2,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF10B981).withValues(alpha: 0.2),
+                    color: (avgGrowth >= 0 ? const Color(0xFF10B981) : const Color(0xFFF43F5E)).withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
-                    'owner.reports.growth_total_badge'.tr(namedArgs: {'percent': '14.8'}),
-                    style: const TextStyle(
-                      color: Color(0xFF10B981),
+                    'owner.reports.growth_total_badge'.tr(namedArgs: {'percent': avgGrowth.toStringAsFixed(1)}),
+                    style: TextStyle(
+                      color: avgGrowth >= 0 ? const Color(0xFF10B981) : const Color(0xFFF43F5E),
                       fontWeight: FontWeight.bold,
                       fontSize: 12,
                     ),
@@ -215,91 +229,24 @@ class _OwnerReportsScreenState extends ConsumerState<OwnerReportsScreen> {
               ],
             ),
             const SizedBox(height: 18),
-            Row(
-              children: [
-                // Kyiv Box
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: isDark ? Colors.cyanAccent.withValues(alpha: 0.2) : const Color(0xFFE2E8F0),
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Text('🇺🇦', style: TextStyle(fontSize: 18)),
-                            const SizedBox(width: 6),
-                            Text('branches.city_kyiv'.tr(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          analytics.kyiv.formatNetProfit(),
-                          style: TextStyle(
-                            color: themeConfig.textPrimary,
-                            fontSize: 24,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -0.5,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'owner.reports.expenses_with_amount'.tr(namedArgs: {'amount': analytics.kyiv.formatExpenses()}),
-                          style: TextStyle(color: isDark ? Colors.pinkAccent : const Color(0xFFE11D48), fontSize: 12),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                // Vienna Box
-                Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: isDark ? const Color(0xFF818CF8).withValues(alpha: 0.3) : const Color(0xFFE2E8F0),
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Text('🇦🇹', style: TextStyle(fontSize: 18)),
-                            const SizedBox(width: 6),
-                            Text('branches.city_vienna'.tr(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          analytics.vienna.formatNetProfit(),
-                          style: TextStyle(
-                            color: themeConfig.textPrimary,
-                            fontSize: 24,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -0.5,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'owner.reports.expenses_with_amount'.tr(namedArgs: {'amount': analytics.vienna.formatExpenses()}),
-                          style: TextStyle(color: isDark ? Colors.pinkAccent : const Color(0xFFE11D48), fontSize: 12),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
+            if (summaries.length <= 2)
+              Row(
+                children: [
+                  for (int i = 0; i < summaries.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 12),
+                    Expanded(child: _buildBranchProfitBox(summaries[i], isDark, themeConfig)),
+                  ],
+                ],
+              )
+            else
+              Column(
+                children: [
+                  for (int i = 0; i < summaries.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 10),
+                    _buildBranchProfitBox(summaries[i], isDark, themeConfig),
+                  ],
+                ],
+              ),
             const SizedBox(height: 12),
             Row(
               children: [
@@ -346,21 +293,26 @@ class _OwnerReportsScreenState extends ConsumerState<OwnerReportsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
             children: [
-              Row(
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
                 children: [
                   Text(
                     'owner.reports.net_profit_upper'.tr(),
                     style: TextStyle(
                       color: isDark ? Colors.white70 : themeConfig.textSecondary,
                       fontSize: 12,
-                      letterSpacing: 1.5,
+                      letterSpacing: 1.2,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(
@@ -381,13 +333,18 @@ class _OwnerReportsScreenState extends ConsumerState<OwnerReportsScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: (isDark ? Colors.greenAccent : const Color(0xFF059669)).withValues(alpha: isDark ? 0.2 : 0.12),
+                  color: (summary.revenueGrowth >= 0
+                          ? (isDark ? Colors.greenAccent : const Color(0xFF059669))
+                          : const Color(0xFFF43F5E))
+                      .withValues(alpha: isDark ? 0.2 : 0.12),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  '+${summary.revenueGrowth}%',
+                  _formatGrowthBadge(summary.revenueGrowth),
                   style: TextStyle(
-                    color: isDark ? Colors.greenAccent : const Color(0xFF047857),
+                    color: summary.revenueGrowth >= 0
+                        ? (isDark ? Colors.greenAccent : const Color(0xFF047857))
+                        : const Color(0xFFF43F5E),
                     fontWeight: FontWeight.bold,
                     fontSize: 12,
                   ),
@@ -396,13 +353,17 @@ class _OwnerReportsScreenState extends ConsumerState<OwnerReportsScreen> {
             ],
           ),
           const SizedBox(height: 16),
-          Text(
-            summary.formatNetProfit(),
-            style: TextStyle(
-              color: themeConfig.textPrimary,
-              fontSize: 44,
-              fontWeight: FontWeight.bold,
-              letterSpacing: -1,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              summary.formatNetProfit(),
+              style: TextStyle(
+                color: themeConfig.textPrimary,
+                fontSize: 44,
+                fontWeight: FontWeight.bold,
+                letterSpacing: -1,
+              ),
             ),
           ),
           const SizedBox(height: 8),
@@ -424,38 +385,45 @@ class _OwnerReportsScreenState extends ConsumerState<OwnerReportsScreen> {
       {'id': 'year', 'label': 'owner.reports.year'.tr()},
     ];
     return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
       children: periods.map((item) {
         final period = item['id']!;
         final label = item['label']!;
         final isSelected = activePeriod == period;
-        return GestureDetector(
-          onTap: () {
-            setState(() => _selectedTimeframe = period);
-            ref.read(ownerAnalyticsControllerProvider.notifier).setTimeframe(period);
-          },
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            margin: const EdgeInsets.symmetric(horizontal: 4),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            decoration: BoxDecoration(
-              color: isSelected
-                  ? themeConfig.accentPrimary.withValues(alpha: 0.2)
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
+        return Expanded(
+          child: GestureDetector(
+            onTap: () {
+              setState(() => _selectedTimeframe = period);
+              ref.read(ownerAnalyticsControllerProvider.notifier).setTimeframe(period);
+            },
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+              decoration: BoxDecoration(
                 color: isSelected
-                    ? themeConfig.accentPrimary
-                    : (themeConfig.isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black12),
+                    ? themeConfig.accentPrimary.withValues(alpha: 0.2)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: isSelected
+                      ? themeConfig.accentPrimary
+                      : (themeConfig.isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black12),
+                ),
               ),
-            ),
-            child: Text(
-              label,
-              style: TextStyle(
-                color: isSelected
-                    ? themeConfig.accentPrimary
-                    : (themeConfig.isDark ? Colors.white54 : themeConfig.textSecondary),
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: isSelected
+                          ? themeConfig.accentPrimary
+                          : (themeConfig.isDark ? Colors.white54 : themeConfig.textSecondary),
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -464,8 +432,71 @@ class _OwnerReportsScreenState extends ConsumerState<OwnerReportsScreen> {
     );
   }
 
-  Widget _buildRevenueBreakdown(AppThemeConfig themeConfig) {
+  Widget _buildBranchProfitBox(
+    BranchFinancialSummary summary,
+    bool isDark,
+    AppThemeConfig themeConfig,
+  ) {
+    final borderAccent = summary.branchId == 'kyiv'
+        ? Colors.cyanAccent.withValues(alpha: 0.2)
+        : (summary.branchId == 'vienna'
+            ? const Color(0xFF818CF8).withValues(alpha: 0.3)
+            : const Color(0xFF10B981).withValues(alpha: 0.3));
+    final cityLabel = summary.branchId == 'kyiv'
+        ? 'branches.city_kyiv'.tr()
+        : (summary.branchId == 'vienna' ? 'branches.city_vienna'.tr() : summary.branchName);
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: isDark ? borderAccent : const Color(0xFFE2E8F0),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(summary.flagEmoji, style: const TextStyle(fontSize: 18)),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  cityLabel,
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              summary.formatNetProfit(),
+              style: TextStyle(
+                color: themeConfig.textPrimary,
+                fontSize: 24,
+                fontWeight: FontWeight.w900,
+                letterSpacing: -0.5,
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'owner.reports.expenses_with_amount'.tr(namedArgs: {'amount': summary.formatExpenses()}),
+            style: TextStyle(color: isDark ? Colors.pinkAccent : const Color(0xFFE11D48), fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRevenueBreakdown(AppThemeConfig themeConfig, OwnerAnalyticsState analytics) {
     final isDark = themeConfig.isDark;
+    final shares = analytics.revenueCategoryShares;
 
     return Container(
       padding: const EdgeInsets.all(24),
@@ -478,11 +509,11 @@ class _OwnerReportsScreenState extends ConsumerState<OwnerReportsScreen> {
       ),
       child: Column(
         children: [
-          _buildBreakdownItem('owner.reports.group_trainings'.tr(), 65, Colors.cyanAccent, themeConfig),
+          _buildBreakdownItem('owner.reports.group_trainings'.tr(), shares.groupPercent, Colors.cyanAccent, themeConfig),
           const SizedBox(height: 16),
-          _buildBreakdownItem('owner.reports.indiv_trainings'.tr(), 25, Colors.purpleAccent, themeConfig),
+          _buildBreakdownItem('owner.reports.indiv_trainings'.tr(), shares.individualPercent, Colors.purpleAccent, themeConfig),
           const SizedBox(height: 16),
-          _buildBreakdownItem('owner.reports.single_visits'.tr(), 10, Colors.orangeAccent, themeConfig),
+          _buildBreakdownItem('owner.reports.single_visits'.tr(), shares.singleVisitPercent, Colors.orangeAccent, themeConfig),
         ],
       ),
     );

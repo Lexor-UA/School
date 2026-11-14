@@ -24,6 +24,52 @@ class AvatarPicker extends ConsumerStatefulWidget {
     this.showCameraIcon = true,
   });
 
+  static bool isCustomAvatarUrl(String? url) {
+    if (url == null || url.trim().isEmpty) return false;
+    final trimmed = url.trim();
+    if (trimmed.contains('ui-avatars.com') || trimmed.contains('example.com')) {
+      return false;
+    }
+    return trimmed.startsWith('http://') ||
+        trimmed.startsWith('https://') ||
+        trimmed.startsWith('data:image') ||
+        trimmed.startsWith('assets/');
+  }
+
+  static ImageProvider? resolveImageProvider(
+    String? avatarUrl, {
+    Uint8List? avatarBytes,
+  }) {
+    if (avatarBytes != null && avatarBytes.isNotEmpty) {
+      return MemoryImage(avatarBytes);
+    }
+    if (avatarUrl == null || avatarUrl.trim().isEmpty) {
+      return null;
+    }
+    final url = avatarUrl.trim();
+    if (url.contains('ui-avatars.com') || url.contains('example.com')) {
+      return null;
+    }
+    if (url.startsWith('data:image')) {
+      try {
+        final commaIdx = url.indexOf(',');
+        final base64String = commaIdx >= 0 ? url.substring(commaIdx + 1) : url;
+        final cleaned = base64String.replaceAll('\n', '').replaceAll('\r', '').trim();
+        if (cleaned.isEmpty) return null;
+        return MemoryImage(base64Decode(cleaned));
+      } catch (_) {
+        return null;
+      }
+    }
+    if (url.startsWith('assets/')) {
+      return AssetImage(url);
+    }
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      return NetworkImage(url);
+    }
+    return null;
+  }
+
   @override
   ConsumerState<AvatarPicker> createState() => _AvatarPickerState();
 }
@@ -81,9 +127,9 @@ class _AvatarPickerState extends ConsumerState<AvatarPicker> {
   void _showOptions() {
     final user = ref.read(authControllerProvider);
     final fbUser = FirebaseAuth.instance.currentUser;
-    final hasCustomAvatar = (user?.avatarUrl != null && user!.avatarUrl.isNotEmpty) ||
+    final hasCustomAvatar = AvatarPicker.isCustomAvatarUrl(user?.avatarUrl) ||
         user?.avatarBytes != null ||
-        (fbUser?.photoURL != null && fbUser!.photoURL!.isNotEmpty);
+        AvatarPicker.isCustomAvatarUrl(fbUser?.photoURL);
 
     showModalBottomSheet(
       context: context,
@@ -485,35 +531,18 @@ class _AvatarPickerState extends ConsumerState<AvatarPicker> {
             ? fbUser.photoURL!
             : '');
 
-    final bool isUiAvatar = effectiveAvatarUrl.contains('ui-avatars.com') ||
-        effectiveAvatarUrl.contains('example.com');
-    final bool hasValidNetworkUrl = effectiveAvatarUrl.isNotEmpty &&
-        effectiveAvatarUrl.startsWith('http') &&
-        !isUiAvatar;
-
     final avatarSourceKey = '${user?.avatarBytes != null}_$effectiveAvatarUrl';
     if (_lastAvatarSource != avatarSourceKey) {
       _lastAvatarSource = avatarSourceKey;
       _hasImageError = false;
     }
 
-    ImageProvider? imageProvider;
-    if (!_hasImageError) {
-      if (user?.avatarBytes != null) {
-        imageProvider = MemoryImage(user!.avatarBytes!);
-      } else if (effectiveAvatarUrl.startsWith('data:image')) {
-        try {
-          final base64String = effectiveAvatarUrl.split(',').last;
-          imageProvider = MemoryImage(base64Decode(base64String.replaceAll('\n', '').replaceAll('\r', '')));
-        } catch (_) {
-          imageProvider = null;
-        }
-      } else if (effectiveAvatarUrl.startsWith('assets/')) {
-        imageProvider = AssetImage(effectiveAvatarUrl);
-      } else if (hasValidNetworkUrl) {
-        imageProvider = NetworkImage(effectiveAvatarUrl);
-      }
-    }
+    final ImageProvider? imageProvider = _hasImageError
+        ? null
+        : AvatarPicker.resolveImageProvider(
+            effectiveAvatarUrl,
+            avatarBytes: user?.avatarBytes,
+          );
 
     final isDark = ref.watch(appThemeControllerProvider).isDark;
 

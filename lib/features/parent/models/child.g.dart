@@ -13,14 +13,6 @@ _Child _$ChildFromJson(Map<String, dynamic> json) => _Child(
   age: (json['age'] as num?)?.toInt(),
   birthDate: const TimestampConverter().fromJson(json['birthDate']),
   colorHex: json['colorHex'] as String? ?? '0xFF40C4FF',
-  level: (json['level'] as num?)?.toInt() ?? 1,
-  xp: (json['xp'] as num?)?.toInt() ?? 0,
-  maxXp: (json['maxXp'] as num?)?.toInt() ?? 100,
-  achievements:
-      (json['achievements'] as List<dynamic>?)
-          ?.map((e) => Achievement.fromJson(e as Map<String, dynamic>))
-          .toList() ??
-      const [],
   organizationId: json['organizationId'] as String? ?? 'cityswim',
   branchId: json['branchId'] as String? ?? 'kyiv',
 );
@@ -32,10 +24,6 @@ Map<String, dynamic> _$ChildToJson(_Child instance) => <String, dynamic>{
   'age': instance.age,
   'birthDate': const TimestampConverter().toJson(instance.birthDate),
   'colorHex': instance.colorHex,
-  'level': instance.level,
-  'xp': instance.xp,
-  'maxXp': instance.maxXp,
-  'achievements': instance.achievements,
   'organizationId': instance.organizationId,
   'branchId': instance.branchId,
 };

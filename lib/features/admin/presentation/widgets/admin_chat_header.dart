@@ -1095,7 +1095,6 @@ class AdminChatHeader extends ConsumerWidget {
                               fontWeight: FontWeight.w800,
                               letterSpacing: -0.2,
                             ),
-                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         const SizedBox(width: 8),

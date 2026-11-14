@@ -139,9 +139,6 @@ Future<void> showAddChildDialog({
                   if (family != null) 'familyId': family.id,
                   'name': name,
                   'colorHex': '0xFF40C4FF',
-                  'level': 1,
-                  'xp': 0,
-                  'maxXp': 100,
                   'notes': age != null ? '${'admin.child_age'.tr()}: $age' : '',
                 };
                 if (age != null) {

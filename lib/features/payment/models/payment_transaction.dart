@@ -108,40 +108,62 @@ class PaymentTransaction {
 
   String get formattedAmount => '$amount $currencySymbol';
 
-  Map<String, dynamic> toMap() => {
-    'id': id,
-    'organization_id': organizationId,
-    'organizationId': organizationId,
-    'branch_id': branchId,
-    'branchId': branchId,
-    'client_id': clientId,
-    'clientId': clientId,
-    'client_name': clientName,
-    'clientName': clientName,
-    if (childId != null) 'child_id': childId,
-    if (childId != null) 'childId': childId,
-    if (childName != null) 'child_name': childName,
-    if (childName != null) 'childName': childName,
-    'package_id': packageId,
-    'packageId': packageId,
-    'package_name': packageName,
-    'packageName': packageName,
-    'amount': amount,
-    'currency': currency,
-    'currency_symbol': currencySymbol,
-    'currencySymbol': currencySymbol,
-    'payment_gateway': paymentGateway,
-    'status': status.name,
-    'transaction_id': transactionId,
-    'receipt_number': receiptNumber,
-    'payment_method': paymentMethod,
-    'created_at': Timestamp.fromDate(createdAt),
-    if (metadata != null) 'metadata': metadata,
-  };
+  Map<String, dynamic> toMap() {
+    final ts = Timestamp.fromDate(createdAt);
+    return {
+      'id': id,
+      'organization_id': organizationId,
+      'organizationId': organizationId,
+      'branch_id': branchId,
+      'branchId': branchId,
+      'client_id': clientId,
+      'clientId': clientId,
+      'client_name': clientName,
+      'clientName': clientName,
+      if (childId != null) 'child_id': childId,
+      if (childId != null) 'childId': childId,
+      if (childName != null) 'child_name': childName,
+      if (childName != null) 'childName': childName,
+      'package_id': packageId,
+      'packageId': packageId,
+      'package_name': packageName,
+      'packageName': packageName,
+      'amount': amount,
+      'currency': currency,
+      'currency_symbol': currencySymbol,
+      'currencySymbol': currencySymbol,
+      'payment_gateway': paymentGateway,
+      'paymentGateway': paymentGateway,
+      'status': status.name,
+      'transaction_id': transactionId,
+      'transactionId': transactionId,
+      'receipt_number': receiptNumber,
+      'receiptNumber': receiptNumber,
+      'payment_method': paymentMethod,
+      'paymentMethod': paymentMethod,
+      'created_at': ts,
+      'createdAt': ts,
+      'timestamp': ts,
+      if (metadata != null) 'metadata': metadata,
+    };
+  }
 
   factory PaymentTransaction.fromMap(Map<String, dynamic> map, {String? id}) {
     DateTime parseDate(dynamic value) {
       if (value is Timestamp) return value.toDate();
+      if (value is DateTime) return value;
+      if (value is num) {
+        final n = value.toInt();
+        return n > 100000000000
+            ? DateTime.fromMillisecondsSinceEpoch(n)
+            : DateTime.fromMillisecondsSinceEpoch(n * 1000);
+      }
+      if (value is Map) {
+        final sec = value['_seconds'] ?? value['seconds'];
+        if (sec is num) {
+          return DateTime.fromMillisecondsSinceEpoch((sec * 1000).toInt());
+        }
+      }
       if (value is String) return DateTime.tryParse(value) ?? DateTime.now();
       return DateTime.now();
     }
@@ -170,7 +192,7 @@ class PaymentTransaction {
       transactionId: map['transaction_id'] as String? ?? map['transactionId'] as String? ?? '',
       receiptNumber: map['receipt_number'] as String? ?? map['receiptNumber'] as String? ?? '',
       paymentMethod: map['payment_method'] as String? ?? map['paymentMethod'] as String? ?? 'card',
-      createdAt: parseDate(map['created_at'] ?? map['createdAt']),
+      createdAt: parseDate(map['createdAt'] ?? map['created_at'] ?? map['timestamp']),
       metadata: map['metadata'] as Map<String, dynamic>?,
     );
   }

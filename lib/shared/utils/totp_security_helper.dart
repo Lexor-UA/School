@@ -32,24 +32,12 @@ class TotpSecurityHelper {
 
   /// Генерує криптографічно стійкий Base32-секрет (за замовчуванням 32 символи = 160 біт).
   static String generateBase32Secret({int length = 32}) {
-    Random random;
-    try {
-      random = Random.secure();
-    } catch (_) {
-      random = Random();
-    }
+    final random = Random.secure();
     final buffer = StringBuffer();
     for (int i = 0; i < length; i++) {
       buffer.write(_base32Alphabet[random.nextInt(_base32Alphabet.length)]);
     }
     return buffer.toString();
-  }
-
-  /// Генерує детермінований резервний секрет для офлайн-режиму на основі ідентифікатора.
-  static String deterministicFallbackSecret(String identifier) {
-    final normalized = identifier.trim().toLowerCase();
-    final digest = sha1.convert('cityswim_totp_seed_2026:$normalized'.codeUnits).bytes;
-    return base32Encode(Uint8List.fromList(digest));
   }
 
   /// Форматує секретний ключ групами по 4 символи для зручного читання та ручного введення.

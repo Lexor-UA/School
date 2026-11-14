@@ -20,13 +20,13 @@ void main() {
       expect(RegExp(r'^[A-Z2-7]{32}$').hasMatch(secret), isTrue);
     });
 
-    test('deterministicFallbackSecret returns stable 32-char Base32 key', () {
-      final s1 = TotpSecurityHelper.deterministicFallbackSecret('owner');
-      final s2 = TotpSecurityHelper.deterministicFallbackSecret('OWNER');
-      final s3 = TotpSecurityHelper.deterministicFallbackSecret('admin');
-      expect(s1, equals(s2));
-      expect(s1, isNot(equals(s3)));
-      expect(s1.length, equals(32));
+    test('generateBase32Secret produces cryptographically unique 32-char Base32 keys', () {
+      final secrets = List.generate(10, (_) => TotpSecurityHelper.generateBase32Secret());
+      expect(secrets.toSet().length, equals(10));
+      for (final s in secrets) {
+        expect(s.length, equals(32));
+        expect(RegExp(r'^[A-Z2-7]{32}$').hasMatch(s), isTrue);
+      }
     });
 
     test('formatSecretForDisplay groups Base32 characters by 4', () {

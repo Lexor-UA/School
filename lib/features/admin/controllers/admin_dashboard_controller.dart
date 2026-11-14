@@ -3,6 +3,7 @@ import 'package:collection/collection.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:swimming_school_app/features/schedule/models/group_class.dart';
 import 'package:swimming_school_app/features/admin/models/admin_task.dart';
@@ -162,19 +163,25 @@ class AdminDashboardState {
 
 @riverpod
 Stream<List<ActivityLog>> recentActions(Ref ref) {
+  if (Firebase.apps.isEmpty) return Stream.value(const []);
   final tenancyState = ref.watch(tenancyControllerProvider);
   final activeBranchId = tenancyState.activeBranchId;
   final isAllLocations = tenancyState.isAllLocationsSelected;
 
-  return FirebaseFirestore.instance
-      .collection('activity_logs')
+  Query<Map<String, dynamic>> query = FirebaseFirestore.instance.collection('activity_logs');
+  // Server-side filter for non-default branches so high Kyiv volume never evicts Vienna/3rd+ branch logs from .limit(100)
+  if (!isAllLocations && activeBranchId != null && activeBranchId != 'kyiv') {
+    query = query.where('branchId', isEqualTo: activeBranchId);
+  }
+
+  return query
       .orderBy('timestamp', descending: true)
       .limit(100)
       .snapshots()
       .map((snapshot) {
     final List<ActivityLog> list = [];
     for (final doc in snapshot.docs) {
-      final data = Map<String, dynamic>.from(doc.data() as Map);
+      final data = Map<String, dynamic>.from(doc.data());
       final docBranchId = data['branchId'] as String?;
       if (!isAllLocations && activeBranchId != null) {
         final effectiveBranch = (docBranchId == null || docBranchId.isEmpty) ? 'kyiv' : docBranchId;
@@ -195,18 +202,23 @@ Stream<List<ActivityLog>> recentActions(Ref ref) {
 
 @riverpod
 Stream<List<AdminTask>> adminTasks(Ref ref) {
+  if (Firebase.apps.isEmpty) return Stream.value(const []);
   final tenancyState = ref.watch(tenancyControllerProvider);
   final activeBranchId = tenancyState.activeBranchId;
   final isAllLocations = tenancyState.isAllLocationsSelected;
 
-  return FirebaseFirestore.instance
-      .collection('admin_tasks')
+  Query<Map<String, dynamic>> query = FirebaseFirestore.instance.collection('admin_tasks');
+  if (!isAllLocations && activeBranchId != null && activeBranchId != 'kyiv') {
+    query = query.where('branchId', isEqualTo: activeBranchId);
+  }
+
+  return query
       .orderBy('createdAt', descending: true)
       .snapshots()
       .map((snapshot) {
     final List<AdminTask> list = [];
     for (final doc in snapshot.docs) {
-      final data = Map<String, dynamic>.from(doc.data() as Map);
+      final data = Map<String, dynamic>.from(doc.data());
       final docBranchId = data['branchId'] as String?;
       if (!isAllLocations && activeBranchId != null) {
         final effectiveBranch = (docBranchId == null || docBranchId.isEmpty) ? 'kyiv' : docBranchId;
@@ -230,6 +242,7 @@ Stream<int> unpaidSubscriptionsCount(Ref ref) async* {
 
 @riverpod
 Stream<List<Subscription>> allSubscriptions(Ref ref) {
+  if (Firebase.apps.isEmpty) return Stream.value(const []);
   final tenancyState = ref.watch(tenancyControllerProvider);
   final activeBranchId = tenancyState.activeBranchId;
   final isAllLocations = tenancyState.isAllLocationsSelected;
@@ -289,29 +302,31 @@ Stream<List<AppUser>> coaches(Ref ref) async* {
 }
 
 final adminAllClassesProvider = StreamProvider.autoDispose<List<GroupClass>>((ref) {
+  if (Firebase.apps.isEmpty) return Stream.value(const []);
   final tenancyState = ref.watch(tenancyControllerProvider);
   final activeBranchId = tenancyState.activeBranchId;
   final isAllLocations = tenancyState.isAllLocationsSelected;
 
   final now = DateTime.now();
-  final startOfDay = DateTime(now.year, now.month, now.day).subtract(const Duration(hours: 6));
+  final startOfDayUtcIso = DateTime(now.year, now.month, now.day)
+      .toUtc()
+      .subtract(const Duration(hours: 12))
+      .toIso8601String();
 
-  return FirebaseFirestore.instance
-      .collection('classes')
-      .where('startTime', isGreaterThanOrEqualTo: startOfDay.toIso8601String())
+  Query<Map<String, dynamic>> query = FirebaseFirestore.instance.collection('classes');
+  if (!isAllLocations && activeBranchId != null && activeBranchId.isNotEmpty) {
+    query = query.where('branchId', isEqualTo: activeBranchId);
+  }
+
+  return query
+      .where('startTime', isGreaterThanOrEqualTo: startOfDayUtcIso)
       .snapshots()
       .map((snapshot) {
     final List<GroupClass> list = [];
     for (final doc in snapshot.docs) {
       try {
-        final data = Map<String, dynamic>.from(doc.data() as Map);
+        final data = Map<String, dynamic>.from(doc.data());
         data['id'] = doc.id;
-        if (data['startTime'] is Timestamp) {
-          data['startTime'] = (data['startTime'] as Timestamp).toDate().toUtc().toIso8601String();
-        }
-        if (data['endTime'] is Timestamp) {
-          data['endTime'] = (data['endTime'] as Timestamp).toDate().toUtc().toIso8601String();
-        }
         final groupClass = GroupClass.fromJson(data);
         if (isAllLocations || groupClass.branchId == activeBranchId) {
           list.add(groupClass);
@@ -323,10 +338,16 @@ final adminAllClassesProvider = StreamProvider.autoDispose<List<GroupClass>>((re
 });
 
 final adminAllUsersDocsProvider = StreamProvider<List<QueryDocumentSnapshot<Map<String, dynamic>>>>((ref) {
-  return FirebaseFirestore.instance
-      .collection('users')
-      .snapshots()
-      .map((snapshot) => snapshot.docs);
+  if (Firebase.apps.isEmpty) return Stream.value(const []);
+  final tenancyState = ref.watch(tenancyControllerProvider);
+  final activeBranchId = tenancyState.activeBranchId;
+  final isAllLocations = tenancyState.isAllLocationsSelected;
+
+  Query<Map<String, dynamic>> query = FirebaseFirestore.instance.collection('users');
+  if (!isAllLocations && activeBranchId != null && activeBranchId.isNotEmpty && activeBranchId != 'kyiv') {
+    query = query.where('branchId', isEqualTo: activeBranchId);
+  }
+  return query.snapshots().map((snapshot) => snapshot.docs);
 });
 
 final adminParentsProvider = StreamProvider.autoDispose<List<AppUser>>((ref) async* {
@@ -352,7 +373,17 @@ final adminParentsProvider = StreamProvider.autoDispose<List<AppUser>>((ref) asy
 });
 
 final adminAllChildrenProvider = StreamProvider<List<Map<String, dynamic>>>((ref) {
-  return FirebaseFirestore.instance.collection('children').snapshots().map((snapshot) {
+  if (Firebase.apps.isEmpty) return Stream.value(const []);
+  final tenancyState = ref.watch(tenancyControllerProvider);
+  final activeBranchId = tenancyState.activeBranchId;
+  final isAllLocations = tenancyState.isAllLocationsSelected;
+
+  Query<Map<String, dynamic>> query = FirebaseFirestore.instance.collection('children');
+  if (!isAllLocations && activeBranchId != null && activeBranchId.isNotEmpty && activeBranchId != 'kyiv') {
+    query = query.where('branchId', isEqualTo: activeBranchId);
+  }
+
+  return query.snapshots().map((snapshot) {
     return snapshot.docs.map((doc) {
       final data = Map<String, dynamic>.from(doc.data());
       data['id'] = doc.id;
@@ -578,10 +609,20 @@ AdminDashboardState adminDashboard(Ref ref) {
 
 // Helper to add actions
 Future<void> logAdminAction(String action, String adminId, {String? branchId}) async {
+  String resolvedBranchId = (branchId ?? '').trim().toLowerCase();
+  if (resolvedBranchId.isEmpty && adminId.trim().isNotEmpty) {
+    try {
+      final adminDoc = await FirebaseFirestore.instance.collection('users').doc(adminId).get();
+      resolvedBranchId = ((adminDoc.data()?['branchId'] as String?) ?? '').trim().toLowerCase();
+    } catch (_) {}
+  }
+  if (resolvedBranchId.isEmpty) {
+    resolvedBranchId = 'kyiv';
+  }
   await FirebaseFirestore.instance.collection('activity_logs').add({
     'action': action,
     'timestamp': FieldValue.serverTimestamp(),
     'adminId': adminId,
-    if (branchId != null && branchId.isNotEmpty) 'branchId': branchId,
+    'branchId': resolvedBranchId,
   });
 }

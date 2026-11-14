@@ -10,11 +10,64 @@ plugins {
 
 import java.util.Properties
 import java.io.FileInputStream
+import org.gradle.api.GradleException
 
 val keystorePropertiesFile = rootProject.file("key.properties")
 val keystoreProperties = Properties()
 if (keystorePropertiesFile.exists()) {
-    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+    FileInputStream(keystorePropertiesFile).use { stream ->
+        keystoreProperties.load(stream)
+    }
+}
+
+val resolvedKeyAlias: String? =
+    (keystoreProperties["keyAlias"] as String?)?.takeIf { it.isNotBlank() }
+        ?: System.getenv("CM_KEY_ALIAS")?.takeIf { it.isNotBlank() }
+        ?: System.getenv("ANDROID_KEY_ALIAS")?.takeIf { it.isNotBlank() }
+
+val resolvedKeyPassword: String? =
+    (keystoreProperties["keyPassword"] as String?)?.takeIf { it.isNotBlank() }
+        ?: System.getenv("CM_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+        ?: System.getenv("ANDROID_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+
+val resolvedStorePassword: String? =
+    (keystoreProperties["storePassword"] as String?)?.takeIf { it.isNotBlank() }
+        ?: System.getenv("CM_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
+        ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
+
+val resolvedStoreFilePath: String? =
+    (keystoreProperties["storeFile"] as String?)?.takeIf { it.isNotBlank() }
+        ?: System.getenv("CM_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+        ?: System.getenv("ANDROID_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+
+val resolvedStoreFile = resolvedStoreFilePath?.let { file(it) }
+val hasValidReleaseSigning =
+    resolvedKeyAlias != null &&
+    resolvedKeyPassword != null &&
+    resolvedStorePassword != null &&
+    resolvedStoreFile != null &&
+    resolvedStoreFile.exists()
+
+val isCiEnvironment =
+    System.getenv("CI")?.equals("true", ignoreCase = true) == true ||
+    System.getenv("REQUIRE_RELEASE_SIGNING")?.equals("true", ignoreCase = true) == true
+
+val isReleaseBuildRequested = gradle.startParameter.taskNames.any { task ->
+    task.contains("Release", ignoreCase = true)
+}
+
+if (isReleaseBuildRequested && !hasValidReleaseSigning) {
+    if (isCiEnvironment) {
+        throw GradleException(
+            "Android release signing credentials are missing in CI! " +
+            "Provide android/key.properties or CM_KEYSTORE_PATH / CM_KEYSTORE_PASSWORD / CM_KEY_ALIAS / CM_KEY_PASSWORD."
+        )
+    } else {
+        logger.warn(
+            "[CitySwim Release Warning] android/key.properties not found locally — " +
+            "falling back to debug signing for local testing only. Do NOT upload this build to Google Play."
+        )
+    }
 }
 
 android {
@@ -28,10 +81,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "city.swim.school"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 24
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
@@ -40,16 +90,16 @@ android {
 
     signingConfigs {
         create("release") {
-            keyAlias = keystoreProperties["keyAlias"] as String?
-            keyPassword = keystoreProperties["keyPassword"] as String?
-            storeFile = keystoreProperties["storeFile"]?.let { file(it) }
-            storePassword = keystoreProperties["storePassword"] as String?
+            keyAlias = resolvedKeyAlias
+            keyPassword = resolvedKeyPassword
+            storeFile = resolvedStoreFile
+            storePassword = resolvedStorePassword
         }
     }
 
     buildTypes {
         release {
-            signingConfig = if (keystorePropertiesFile.exists()) {
+            signingConfig = if (hasValidReleaseSigning) {
                 signingConfigs.getByName("release")
             } else {
                 signingConfigs.getByName("debug")

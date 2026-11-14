@@ -303,7 +303,7 @@ class _ParentBookingScreenState extends ConsumerState<ParentBookingScreen> {
             ? <Child>[] 
             : children.where((ch) => selectedClass?.isAgeCompatible(selectedClass != null ? ch.ageAt(selectedClass!.startTime) : ch.currentAge) ?? true).toList();
 
-        if (!showParent && eligibleChildren.isEmpty) {
+        if (!showParent && !showPartner && eligibleChildren.isEmpty) {
           final hasUnder6 = children.any((c) => (c.currentAge ?? 0) <= 5);
           final under6Msg = (hasUnder6 && (selectedClass?.isGroup == true || selectedClass?.isSplit == true))
               ? 'parent.under6_individual_only'.tr()
@@ -538,9 +538,17 @@ class _ParentBookingScreenState extends ConsumerState<ParentBookingScreen> {
 
     final childrenAsync = ref.read(childrenControllerProvider);
     final children = childrenAsync.value ?? [];
+    final family = ref.read(familyStreamProvider).value;
+    final familyParentIds = (family != null && family.parentIds.isNotEmpty)
+        ? family.parentIds
+        : <String>[user.id];
 
     String getMemberName(String id) {
       if (id == user.id) return user.name;
+      final partnerName = family?.parentNames[id];
+      if (partnerName != null && partnerName.trim().isNotEmpty) {
+        return partnerName.trim();
+      }
       final ch = children.where((c) => c.id == id).firstOrNull;
       if (ch != null) return ch.name;
       return id;
@@ -560,14 +568,27 @@ class _ParentBookingScreenState extends ConsumerState<ParentBookingScreen> {
       final name2 = getMemberName(id2);
       final bothNames = '$name1 ${'common.and_conjunction'.tr()} $name2';
 
-      // Check split subscription
-      final userSubs = subscriptionController.getSubscriptionsForUser(user.id);
-      final splitSub = userSubs.where((s) => s.isActive && s.remainingClasses > 0).firstWhereOrNull(
-        (s) => s.isSplitSubscription || (s.serviceName?.toLowerCase().contains('спліт') ?? false),
+      // Check split subscription across linked family
+      final userSubs = subscriptionController.getSubscriptionsForUser(
+        user.id,
+        familyUserIds: familyParentIds,
       );
+      final splitSub = userSubs
+          .where((s) => s.isActive && !s.pendingApproval && s.remainingClasses > 0)
+          .firstWhereOrNull((s) => s.isSplitSubscription);
       final subscription = splitSub;
 
       if (subscription == null || subscription.remainingClasses <= 0) {
+        final hasPendingSplit = ref.read(subscriptionControllerProvider).any(
+          (s) =>
+              familyParentIds.contains(s.userId) &&
+              s.pendingApproval &&
+              s.isSplitSubscription,
+        );
+        if (hasPendingSplit) {
+          AppSnackBar.showWarning(context, 'schedule.err_sub_pending_approval'.tr());
+          return;
+        }
         if (mounted) {
           showDialog(
             context: context,
@@ -611,8 +632,6 @@ class _ParentBookingScreenState extends ConsumerState<ParentBookingScreen> {
       }
 
       // Age compatibility check for child attendees
-      final family = ref.read(familyStreamProvider).value;
-      final familyParentIds = family?.parentIds ?? [user.id];
       for (final uid in [id1, id2]) {
         final isUidAdult = uid == user.id || familyParentIds.contains(uid);
         if (!isUidAdult) {
@@ -654,11 +673,44 @@ class _ParentBookingScreenState extends ConsumerState<ParentBookingScreen> {
     }
 
     // Standard non-split booking
-    String ownerName = getMemberName(selectedUserId!);
-    final isAdult = selectedUserId == user.id;
-    final subscription = subscriptionController.getSubscriptionForOwner(user.id, ownerName, isAdult: isAdult, isSplit: false);
+    final String ownerName = getMemberName(selectedUserId!);
+    final bool isAdult = selectedUserId == user.id || familyParentIds.contains(selectedUserId);
+    final subscription = subscriptionController.getSubscriptionForOwner(
+      user.id,
+      ownerName,
+      isAdult: isAdult,
+      isSplit: false,
+      isIndividual: selectedClass!.isIndividual,
+      familyUserIds: familyParentIds,
+    );
 
     if (subscription == null || subscription.remainingClasses <= 0 || subscription.isSplitSubscription) {
+      final hasPendingOwnerSub = ref.read(subscriptionControllerProvider).any((s) {
+        if (!familyParentIds.contains(s.userId) || !s.pendingApproval) return false;
+        final oName = (s.ownerName ?? '').trim().toLowerCase();
+        return oName == ownerName.trim().toLowerCase();
+      });
+      if (hasPendingOwnerSub) {
+        AppSnackBar.showWarning(context, 'schedule.err_sub_pending_approval'.tr());
+        return;
+      }
+
+      // Check if they have an active subscription of an incompatible format (Individual vs Group)
+      final anyFormatSub = subscriptionController.getSubscriptionForOwner(
+        user.id,
+        ownerName,
+        isAdult: isAdult,
+        isSplit: false,
+        familyUserIds: familyParentIds,
+      );
+      if (anyFormatSub != null && anyFormatSub.remainingClasses > 0 && !anyFormatSub.isSplitSubscription) {
+        final msg = selectedClass!.isIndividual
+            ? 'schedule.err_group_sub_for_individual_class'.tr()
+            : 'schedule.err_individual_sub_for_group_class'.tr();
+        AppSnackBar.showWarning(context, msg);
+        return;
+      }
+
       if (mounted) {
         showDialog(
           context: context,
@@ -704,7 +756,7 @@ class _ParentBookingScreenState extends ConsumerState<ParentBookingScreen> {
       }
     }
 
-    if (selectedUserId != user.id) {
+    if (!isAdult) {
       final child = children.where((c) => c.id == selectedUserId).firstOrNull;
       final childAge = child?.ageAt(selectedClass!.branchStartTime) ?? child?.currentAge;
       if (child != null && (child.isAdultAge || (childAge ?? 0) >= 16)) {
@@ -728,7 +780,12 @@ class _ParentBookingScreenState extends ConsumerState<ParentBookingScreen> {
     }
 
     setState(() => isBooking = true);
-    final result = await ref.read(scheduleControllerProvider.notifier).bookClass(selectedClass!.id, selectedUserId!);
+    final result = await ref.read(scheduleControllerProvider.notifier).bookClass(
+      selectedClass!.id,
+      selectedUserId!,
+      targetUserId: isAdult ? selectedUserId : user.id,
+      targetOwnerName: ownerName,
+    );
 
     if (mounted) {
       if (result.isSuccess) {

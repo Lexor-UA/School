@@ -1,5 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:swimming_school_app/features/subscription/models/subscription_package.dart';
 
 part 'subscription.freezed.dart';
 part 'subscription.g.dart';
@@ -23,37 +24,64 @@ abstract class Subscription with _$Subscription {
     String? paymentDocId,
   }) = _Subscription;
 
-  factory Subscription.fromJson(Map<String, dynamic> json) => _$SubscriptionFromJson(
+  factory Subscription.fromJson(Map<String, dynamic> json) =>
+      _$SubscriptionFromJson(
         json['expiryDate'] is Timestamp
-            ? {...json, 'expiryDate': (json['expiryDate'] as Timestamp).toDate().toIso8601String()}
+            ? {
+                ...json,
+                'expiryDate': (json['expiryDate'] as Timestamp)
+                    .toDate()
+                    .toIso8601String(),
+              }
             : json,
       );
 }
 
 extension SubscriptionAudienceX on Subscription {
+  SubscriptionPackage? get matchedCatalogPackage =>
+      SubscriptionPackageCatalog.matchByServiceName(
+        serviceName,
+        branchId: branchId,
+      );
+
   bool get isSplitSubscription {
+    final pkg = matchedCatalogPackage;
+    if (pkg != null && pkg.isSplit) return true;
     final s = (serviceName ?? '').toLowerCase();
-    return s.contains('спліт') || s.contains('split') || s.contains('сім');
+    return s.contains('спліт') ||
+        s.contains('сплит') ||
+        s.contains('split') ||
+        s.contains('сім');
   }
 
   bool get isAdultOnlySubscription {
     if (isSplitSubscription) return false;
+    final pkg = matchedCatalogPackage;
+    if (pkg != null && pkg.isAdult != null) return pkg.isAdult == true;
     final s = (serviceName ?? '').toLowerCase();
     return s.contains('доросл') ||
+        s.contains('взросл') ||
         s.contains('adult') ||
-        s.contains('аква');
+        s.contains('erwachsen') ||
+        s.contains('аква') ||
+        s.contains('aqua');
   }
 
   bool get isAdultSubscription => isAdultOnlySubscription;
 
   bool get isChildOnlySubscription {
     if (isSplitSubscription) return false;
+    final pkg = matchedCatalogPackage;
+    if (pkg != null && pkg.isAdult != null) return pkg.isAdult == false;
     final s = (serviceName ?? '').toLowerCase();
     return s.contains('діт') ||
         s.contains('дит') ||
+        s.contains('детск') ||
         s.contains('junior') ||
         s.contains('kids') ||
         s.contains('child') ||
+        s.contains('kinder') ||
+        s.contains('jugend') ||
         s.contains('підлітк') ||
         s.contains('юніор') ||
         ageRange != null;
@@ -65,22 +93,35 @@ extension SubscriptionAudienceX on Subscription {
   }
 
   bool get isUniversalSubscription =>
-      !isSplitSubscription && !isAdultOnlySubscription && !isChildOnlySubscription;
+      !isSplitSubscription &&
+      !isAdultOnlySubscription &&
+      !isChildOnlySubscription;
 
   bool get isIndividualSubscription {
+    if (isSplitSubscription) return false;
+    final pkg = matchedCatalogPackage;
+    if (pkg != null) return pkg.isIndividual;
     final s = (serviceName ?? '').toLowerCase();
-    return s.contains('індивідуал') || s.contains('персон') || s.contains('individual');
+    return s.contains('індивідуал') ||
+        s.contains('индивидуал') ||
+        s.contains('персон') ||
+        s.contains('individual') ||
+        s.contains('einzelunterricht');
   }
 
-  bool get isGroupSubscription => !isIndividualSubscription && !isSplitSubscription;
+  bool get isGroupSubscription =>
+      !isIndividualSubscription && !isSplitSubscription;
 
   (int, int)? get ageRange {
     final s = serviceName ?? '';
-    final match = RegExp(r'(\d+)\s*[-–]\s*(\d+)', caseSensitive: false).firstMatch(s);
+    final match = RegExp(
+      r'(\d+)(?:\s*[-–]\s*\d+)*\s*[-–]\s*(\d+)',
+      caseSensitive: false,
+    ).firstMatch(s);
     if (match != null) {
       final min = int.tryParse(match.group(1)!);
       final max = int.tryParse(match.group(2)!);
-      if (min != null && max != null) {
+      if (min != null && max != null && min >= 1 && max >= min && max <= 99) {
         return (min, max);
       }
     }
@@ -89,8 +130,17 @@ extension SubscriptionAudienceX on Subscription {
 
   bool isAgeCompatible(int? age) {
     if (age == null) return true;
-    // До 5 років включно — тільки персональні індивідуальні абонементи для дітей
+    final range = ageRange;
+    // До 5 років включно — персональні дитячі абонементи, універсальні пакети (Відень)
+    // або абонементи з явно вказаним молодшим віком (напр. 3-4р, 5-8р)
     if (age <= 5) {
+      if (range != null &&
+          range.$1 <= 5 &&
+          !isSplitSubscription &&
+          !isAdultOnlySubscription) {
+        return age >= range.$1 && age <= range.$2;
+      }
+      if (isUniversalSubscription) return true;
       return isIndividualSubscription && !isAdultOnlySubscription;
     }
     // З 16 років — дорослий, заборонено використовувати дитячий абонемент
@@ -101,7 +151,6 @@ extension SubscriptionAudienceX on Subscription {
       return false;
     }
     // Від 6 років — індивідуальні, групові або спліт відповідно до вікових груп
-    final range = ageRange;
     if (range == null) return true;
     return age >= range.$1 && age <= range.$2;
   }

@@ -6,7 +6,10 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
 import 'package:swimming_school_app/features/admin/controllers/admin_dashboard_controller.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
+import 'package:swimming_school_app/features/auth/models/app_user.dart';
+import 'package:swimming_school_app/features/payment/models/branch_payment_config.dart';
 import 'package:swimming_school_app/features/payment/services/branch_payment_service.dart';
+import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
 
 /// Віджет-лист для перегляду та редагування банківських реквізитів філій (Київ / Відень)
 /// Доступний для Адміністратора та Власника
@@ -40,12 +43,23 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
   late TextEditingController _bankNameController;
   late TextEditingController _addressController;
   bool _isSaving = false;
+  String? _hydratedBranchId;
   String? _errorMessage;
 
   @override
   void initState() {
     super.initState();
-    _selectedBranchId = widget.initialBranchId ?? 'kyiv';
+    final currentUser = ref.read(authControllerProvider);
+    final tenancyState = ref.read(tenancyControllerProvider);
+    final lockedBranchId = (currentUser != null &&
+            !currentUser.isOwnerOrSuperAdmin &&
+            currentUser.branchId.trim().isNotEmpty)
+        ? currentUser.branchId.trim()
+        : null;
+    _selectedBranchId = lockedBranchId ??
+        widget.initialBranchId ??
+        tenancyState.activeBranchId ??
+        'kyiv';
     _companyController = TextEditingController();
     _taxIdController = TextEditingController();
     _taxIdLabelController = TextEditingController();
@@ -56,15 +70,46 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
     _loadConfigForBranch(_selectedBranchId);
   }
 
-  void _loadConfigForBranch(String branchId) {
-    final config = ref.read(branchPaymentServiceProvider).getPaymentConfig(branchId);
-    final details = config.legalEntityDetails;
+  String _defaultTaxLabelForBranch(String branchId) {
+    final branch = ref
+        .read(tenancyControllerProvider)
+        .availableBranches
+        .where((b) => b.id == branchId)
+        .firstOrNull;
+    if (branch != null) {
+      return BranchPaymentConfig.defaultTaxIdLabelForCountry(branch.country);
+    }
+    return branchId == 'vienna' ? 'UID-Nummer' : 'ЄДРПОУ';
+  }
+
+  void _applyConfigDetails(String branchId, Map<String, String> details) {
     _companyController.text = details['companyName'] ?? '';
     _taxIdController.text = details['taxId'] ?? '';
-    _taxIdLabelController.text = details['taxIdLabel'] ?? (branchId == 'vienna' ? 'UID-Nummer' : 'ЄДРПОУ');
+    _taxIdLabelController.text = (details['taxIdLabel'] ?? '').trim().isNotEmpty
+        ? details['taxIdLabel']!
+        : _defaultTaxLabelForBranch(branchId);
     _ibanController.text = details['iban'] ?? '';
     _bankNameController.text = details['bankName'] ?? '';
     _addressController.text = details['address'] ?? '';
+  }
+
+  void _loadConfigForBranch(String branchId) {
+    _hydratedBranchId = null;
+    final cachedAsync = ref.read(branchPaymentConfigStreamProvider(branchId));
+    if (cachedAsync.hasValue && cachedAsync.value != null) {
+      _applyConfigDetails(branchId, cachedAsync.value!.legalEntityDetails);
+      _hydratedBranchId = branchId;
+      return;
+    }
+
+    final fallback = ref.read(branchPaymentServiceProvider).getPaymentConfig(branchId);
+    _applyConfigDetails(branchId, fallback.legalEntityDetails);
+
+    ref.read(branchPaymentServiceProvider).getPaymentConfigAsync(branchId).then((remoteCfg) {
+      if (!mounted || _isSaving || _selectedBranchId != branchId || _hydratedBranchId == branchId) return;
+      _applyConfigDetails(branchId, remoteCfg.legalEntityDetails);
+      _hydratedBranchId = branchId;
+    });
   }
 
   @override
@@ -105,7 +150,9 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
       updatedDetails['iban'] = iban;
       updatedDetails['bankName'] = bankName;
       updatedDetails['taxId'] = taxId;
-      updatedDetails['taxIdLabel'] = taxLabel.isNotEmpty ? taxLabel : (_selectedBranchId == 'vienna' ? 'UID-Nummer' : 'ЄДРПОУ');
+      updatedDetails['taxIdLabel'] = taxLabel.isNotEmpty
+          ? taxLabel
+          : _defaultTaxLabelForBranch(_selectedBranchId);
       updatedDetails['address'] = address;
 
       final updatedConfig = baseConfig.copyWith(legalEntityDetails: updatedDetails);
@@ -150,14 +197,9 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
     // Listen to live config stream updates without mutating controllers on every build
     ref.listen(branchPaymentConfigStreamProvider(_selectedBranchId), (prev, next) {
       next.whenData((cfg) {
-        if (!_isSaving && _companyController.text.isEmpty && _ibanController.text.isEmpty) {
-          final d = cfg.legalEntityDetails;
-          _companyController.text = d['companyName'] ?? '';
-          _taxIdController.text = d['taxId'] ?? '';
-          _taxIdLabelController.text = d['taxIdLabel'] ?? (_selectedBranchId == 'vienna' ? 'UID-Nummer' : 'ЄДРПОУ');
-          _ibanController.text = d['iban'] ?? '';
-          _bankNameController.text = d['bankName'] ?? '';
-          _addressController.text = d['address'] ?? '';
+        if (!_isSaving && _hydratedBranchId != _selectedBranchId) {
+          _applyConfigDetails(_selectedBranchId, cfg.legalEntityDetails);
+          _hydratedBranchId = _selectedBranchId;
         }
       });
     });
@@ -250,37 +292,76 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
                   ),
                   const SizedBox(height: 14),
 
-                  // Branch Selector Pills (Kyiv / Vienna)
-                  Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF0A2238) : const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.20) : const Color(0xFFCBD5E1),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: _buildBranchTab(
-                            id: 'kyiv',
-                            label: '🇺🇦 CitySwim Kyiv (UAH ₴)',
-                            isSelected: _selectedBranchId == 'kyiv',
-                            isDark: isDark,
+                  // Dynamic Branch Selector Pills (supports 2, 3, or N SaaS branches)
+                  Builder(
+                    builder: (context) {
+                      final tenancyState = ref.watch(tenancyControllerProvider);
+                      final currentUser = ref.watch(authControllerProvider);
+                      final isLockedToSingleBranch = currentUser != null &&
+                          !currentUser.isOwnerOrSuperAdmin &&
+                          currentUser.branchId.trim().isNotEmpty;
+                      final visibleBranches = isLockedToSingleBranch
+                          ? tenancyState.availableBranches
+                              .where((b) => b.id == currentUser.branchId)
+                              .toList()
+                          : tenancyState.availableBranches;
+                      final lang = context.locale.languageCode;
+
+                      if (visibleBranches.isEmpty) {
+                        return const SizedBox.shrink();
+                      }
+
+                      return Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: isDark ? const Color(0xFF0A2238) : const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.20) : const Color(0xFFCBD5E1),
                           ),
                         ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: _buildBranchTab(
-                            id: 'vienna',
-                            label: '🇦🇹 CitySwim Wien (EUR €)',
-                            isSelected: _selectedBranchId == 'vienna',
-                            isDark: isDark,
-                          ),
-                        ),
-                      ],
-                    ),
+                        child: visibleBranches.length <= 2
+                            ? Row(
+                                children: [
+                                  for (int i = 0; i < visibleBranches.length; i++) ...[
+                                    if (i > 0) const SizedBox(width: 4),
+                                    Expanded(
+                                      child: _buildBranchTab(
+                                        id: visibleBranches[i].id,
+                                        label: '${visibleBranches[i].flagEmoji} ${visibleBranches[i].localizedCity(lang)} (${visibleBranches[i].currency} ${visibleBranches[i].currencySymbol})',
+                                        isSelected: _selectedBranchId == visibleBranches[i].id,
+                                        isDark: isDark,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              )
+                            : SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                physics: const BouncingScrollPhysics(),
+                                child: Row(
+                                  children: [
+                                    for (int i = 0; i < visibleBranches.length; i++) ...[
+                                      if (i > 0) const SizedBox(width: 6),
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                                        child: SizedBox(
+                                          width: 170,
+                                          child: _buildBranchTab(
+                                            id: visibleBranches[i].id,
+                                            label: '${visibleBranches[i].flagEmoji} ${visibleBranches[i].localizedCity(lang)} (${visibleBranches[i].currencySymbol})',
+                                            isSelected: _selectedBranchId == visibleBranches[i].id,
+                                            isDark: isDark,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                      );
+                    },
                   ),
                 ],
               ),

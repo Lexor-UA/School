@@ -1,39 +1,102 @@
 workflows:
   flutter-build-workflow:
-    name: Flutter Web, Android & iOS Simulator Build
+    name: Flutter Web, Android QA & iOS Simulator Build
     max_build_duration: 120
     instance_type: mac_mini_m1
     environment:
       flutter: stable
+      vars:
+        APP_ENV: staging
+        STRICT_ENV_ISOLATION: "false"
+        STAGING_FIREBASE_PROJECT_ID: ""
+        STAGING_FIREBASE_API_KEY: ""
+        STAGING_FIREBASE_APP_ID: ""
+        STAGING_FIREBASE_MESSAGING_SENDER_ID: ""
+        STAGING_FIREBASE_STORAGE_BUCKET: ""
+        STAGING_FIREBASE_AUTH_DOMAIN: ""
+        STAGING_FIREBASE_VAPID_KEY: ""
     scripts:
       - name: Get Flutter packages
         script: |
           flutter packages pub get
-      - name: Analyze code
+      - name: Analyze code (strict)
         script: |
-          flutter analyze --no-fatal-warnings --no-fatal-infos
+          flutter analyze --no-fatal-infos
       - name: Run unit & widget tests
         script: |
           flutter test --no-pub
       - name: Build Web
         script: |
-          flutter build web --release
-      - name: Build Android APK
+          flutter build web --release \
+            --dart-define=APP_ENV=$APP_ENV \
+            --dart-define=STRICT_ENV_ISOLATION=$STRICT_ENV_ISOLATION \
+            --dart-define=FIREBASE_PROJECT_ID=$STAGING_FIREBASE_PROJECT_ID \
+            --dart-define=FIREBASE_API_KEY=$STAGING_FIREBASE_API_KEY \
+            --dart-define=FIREBASE_APP_ID=$STAGING_FIREBASE_APP_ID \
+            --dart-define=FIREBASE_MESSAGING_SENDER_ID=$STAGING_FIREBASE_MESSAGING_SENDER_ID \
+            --dart-define=FIREBASE_STORAGE_BUCKET=$STAGING_FIREBASE_STORAGE_BUCKET \
+            --dart-define=FIREBASE_AUTH_DOMAIN=$STAGING_FIREBASE_AUTH_DOMAIN \
+            --dart-define=FIREBASE_VAPID_KEY=$STAGING_FIREBASE_VAPID_KEY
+      - name: Build Android QA APK (local/staging preview)
         script: |
-          flutter build apk --release
+          CI=false flutter build apk --release \
+            --dart-define=APP_ENV=$APP_ENV \
+            --dart-define=STRICT_ENV_ISOLATION=$STRICT_ENV_ISOLATION \
+            --dart-define=FIREBASE_PROJECT_ID=$STAGING_FIREBASE_PROJECT_ID \
+            --dart-define=FIREBASE_API_KEY=$STAGING_FIREBASE_API_KEY \
+            --dart-define=FIREBASE_APP_ID=$STAGING_FIREBASE_APP_ID \
+            --dart-define=FIREBASE_MESSAGING_SENDER_ID=$STAGING_FIREBASE_MESSAGING_SENDER_ID \
+            --dart-define=FIREBASE_STORAGE_BUCKET=$STAGING_FIREBASE_STORAGE_BUCKET \
+            --dart-define=FIREBASE_AUTH_DOMAIN=$STAGING_FIREBASE_AUTH_DOMAIN
       - name: Build iOS Simulator (for Appetize.io)
         script: |
           cd ios
           pod deintegrate || true
           rm -rf Podfile Podfile.lock Pods
           cd ..
-          flutter build ios --simulator
+          flutter build ios --simulator \
+            --dart-define=APP_ENV=$APP_ENV \
+            --dart-define=STRICT_ENV_ISOLATION=$STRICT_ENV_ISOLATION \
+            --dart-define=FIREBASE_PROJECT_ID=$STAGING_FIREBASE_PROJECT_ID \
+            --dart-define=FIREBASE_API_KEY=$STAGING_FIREBASE_API_KEY \
+            --dart-define=FIREBASE_APP_ID=$STAGING_FIREBASE_APP_ID \
+            --dart-define=FIREBASE_MESSAGING_SENDER_ID=$STAGING_FIREBASE_MESSAGING_SENDER_ID \
+            --dart-define=FIREBASE_STORAGE_BUCKET=$STAGING_FIREBASE_STORAGE_BUCKET \
+            --dart-define=FIREBASE_AUTH_DOMAIN=$STAGING_FIREBASE_AUTH_DOMAIN
+          for lang in uk en de ru; do
+            mkdir -p "build/ios/iphonesimulator/Runner.app/${lang}.lproj"
+            cp "ios/Runner/${lang}.lproj/InfoPlist.strings" "build/ios/iphonesimulator/Runner.app/${lang}.lproj/InfoPlist.strings"
+          done
           cd build/ios/iphonesimulator
           zip -r app-simulator.zip Runner.app
     artifacts:
       - build/web/**
       - build/app/outputs/flutter-apk/app-release.apk
       - build/ios/iphonesimulator/app-simulator.zip
+
+  android-playstore-workflow:
+    name: Android Production Release (.aab for Google Play)
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+    environment:
+      flutter: stable
+      android_signing:
+        - cityswim_keystore
+      vars:
+        APP_ENV: prod
+        REQUIRE_RELEASE_SIGNING: "true"
+    scripts:
+      - name: Get Flutter packages
+        script: flutter packages pub get
+      - name: Analyze & run tests
+        script: |
+          flutter analyze --no-fatal-infos
+          flutter test --no-pub
+      - name: Build signed Android App Bundle (.aab)
+        script: |
+          flutter build appbundle --release --dart-define=APP_ENV=$APP_ENV
+    artifacts:
+      - build/app/outputs/bundle/release/*.aab
 
   ios-testflight-workflow:
     name: iOS Release to TestFlight
@@ -45,12 +108,18 @@ workflows:
       flutter: stable
       xcode: latest
       cocoapods: default
+      vars:
+        APP_ENV: prod
       ios_signing:
         distribution_type: app_store
         bundle_identifier: city.swim.school
     scripts:
       - name: Get Flutter packages
         script: flutter packages pub get
+      - name: Analyze & run tests
+        script: |
+          flutter analyze --no-fatal-infos
+          flutter test --no-pub
       - name: Prepare iOS dependencies (Clean CocoaPods & use SwiftPM)
         script: |
           cd ios
@@ -60,7 +129,7 @@ workflows:
       - name: Set up code signing settings on Xcode project
         script: xcode-project use-profiles
       - name: Build iOS (IPA)
-        script: flutter build ipa --release --export-options-plist=$HOME/export_options.plist
+        script: flutter build ipa --release --dart-define=APP_ENV=$APP_ENV --export-options-plist=$HOME/export_options.plist
       - name: Publish to TestFlight
         script: |
           IPA_FILE=$(find build/ios/ipa -name "*.ipa" | head -n 1)

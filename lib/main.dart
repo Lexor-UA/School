@@ -3,7 +3,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'firebase_options.dart';
+import 'core/config/app_environment.dart';
 import 'core/theme/app_theme_provider.dart';
 import 'core/router/app_router.dart';
 import 'package:flutter/foundation.dart';
@@ -15,11 +15,10 @@ import 'package:swimming_school_app/core/services/push_notification_service.dart
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
-  
+
+  final resolvedFirebaseOptions = AppEnvironmentConfig.firebaseOptions;
+  await Firebase.initializeApp(options: resolvedFirebaseOptions);
+
   // Enable offline persistence, caching, and Crashlytics on mobile.
   if (!kIsWeb) {
     FirebaseFirestore.instance.settings = const Settings(
@@ -27,24 +26,34 @@ void main() async {
       cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,
     );
 
-    await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(true);
+    await FirebaseCrashlytics.instance.setCrashlyticsCollectionEnabled(
+      AppEnvironmentConfig.enableCrashlytics,
+    );
 
     // Pass all uncaught "fatal" errors from the framework to Crashlytics
     FlutterError.onError = (errorDetails) {
-      FirebaseCrashlytics.instance.recordFlutterFatalError(errorDetails);
+      if (AppEnvironmentConfig.enableCrashlytics) {
+        FirebaseCrashlytics.instance.recordFlutterFatalError(errorDetails);
+      } else {
+        FlutterError.presentError(errorDetails);
+      }
     };
 
     // Pass all uncaught asynchronous errors that aren't handled by the Flutter framework
     PlatformDispatcher.instance.onError = (error, stack) {
-      FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+      if (AppEnvironmentConfig.enableCrashlytics) {
+        FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+      }
       return true;
     };
 
-    FirebaseCrashlytics.instance.log('CitySwim App initialized successfully');
+    FirebaseCrashlytics.instance.log(
+      'CitySwim App initialized [${AppEnvironmentConfig.current.badgeLabel}] -> ${resolvedFirebaseOptions.projectId}',
+    );
   }
-  
+
   await EasyLocalization.ensureInitialized();
-  
+
   final prefs = await SharedPreferences.getInstance();
 
   ErrorWidget.builder = (FlutterErrorDetails details) {
@@ -52,7 +61,8 @@ void main() async {
       FirebaseCrashlytics.instance.recordError(
         details.exception,
         details.stack,
-        reason: 'ErrorWidget build failure: ${details.context?.toDescription()}',
+        reason:
+            'ErrorWidget build failure: ${details.context?.toDescription()}',
         fatal: false,
       );
     }
@@ -77,14 +87,12 @@ void main() async {
         Locale('uk'),
         Locale('en'),
         Locale('ru'),
-        Locale('de')
+        Locale('de'),
       ],
-      path: 'assets/translations', 
+      path: 'assets/translations',
       fallbackLocale: const Locale('uk'),
       child: ProviderScope(
-        overrides: [
-          sharedPrefsProvider.overrideWithValue(prefs),
-        ],
+        overrides: [sharedPrefsProvider.overrideWithValue(prefs)],
         child: const SwimmingSchoolApp(),
       ),
     ),
@@ -94,11 +102,11 @@ void main() async {
 class CustomScrollBehavior extends MaterialScrollBehavior {
   @override
   Set<PointerDeviceKind> get dragDevices => {
-        PointerDeviceKind.touch,
-        PointerDeviceKind.mouse,
-        PointerDeviceKind.stylus,
-        PointerDeviceKind.trackpad,
-      };
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.stylus,
+    PointerDeviceKind.trackpad,
+  };
 }
 
 class SwimmingSchoolApp extends ConsumerStatefulWidget {
@@ -122,9 +130,11 @@ class _SwimmingSchoolAppState extends ConsumerState<SwimmingSchoolApp> {
   Widget build(BuildContext context) {
     final router = ref.watch(goRouterProvider);
     final themeConfig = ref.watch(appThemeControllerProvider);
-    
+    final envBannerText = AppEnvironmentConfig.nonProductionBannerText();
+
     return MaterialApp.router(
       title: 'CitySwim',
+      scaffoldMessengerKey: appScaffoldMessengerKey,
       debugShowCheckedModeBanner: false,
       theme: themeConfig.toThemeData(),
       darkTheme: AppThemeConfig.darkOcean.toThemeData(),
@@ -134,15 +144,46 @@ class _SwimmingSchoolAppState extends ConsumerState<SwimmingSchoolApp> {
         final mediaQueryData = MediaQuery.of(context);
         // Base width on a standard device (e.g., iPhone 12/13/14 is ~390 logical pixels)
         double scale = mediaQueryData.size.width / 390.0;
-        
+
         // Clamp scale to prevent text from being microscopic on extremely small devices or huge on tablets
         scale = scale.clamp(0.8, 1.05);
 
+        Widget content = child ?? const SizedBox.shrink();
+        if (envBannerText != null) {
+          content = Stack(
+            children: [
+              content,
+              Positioned(
+                top: mediaQueryData.padding.top + 4,
+                right: 8,
+                child: IgnorePointer(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xCCF59E0B),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: Colors.white38, width: 0.8),
+                    ),
+                    child: Text(
+                      envBannerText,
+                      style: const TextStyle(
+                        color: Color(0xFF04101D),
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.6,
+                        decoration: TextDecoration.none,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
+
         return MediaQuery(
-          data: mediaQueryData.copyWith(
-            textScaler: TextScaler.linear(scale),
-          ),
-          child: child ?? const SizedBox.shrink(),
+          data: mediaQueryData.copyWith(textScaler: TextScaler.linear(scale)),
+          child: content,
         );
       },
       routerConfig: router,

@@ -157,8 +157,8 @@ class AdminChatMessageBubble extends StatelessWidget {
                     Expanded(
                       child: Text(
                         'admin_chat.message_copied'.tr(namedArgs: {'text': msg.text}),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        maxLines: 2,
+                        overflow: TextOverflow.clip,
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
                     ),

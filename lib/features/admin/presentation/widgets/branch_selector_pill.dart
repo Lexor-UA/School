@@ -129,8 +129,6 @@ class _BranchSelectorPillState extends ConsumerState<BranchSelectorPill> {
                                 color: isDark ? Colors.white60 : currentTheme.textSecondary,
                                 fontSize: 12.5,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                             ),
                           ],
                         ),
@@ -280,12 +278,14 @@ class _BranchSelectorPillState extends ConsumerState<BranchSelectorPill> {
                   children: [
                     Row(
                       children: [
-                        Text(
-                          title,
-                          style: TextStyle(
-                            color: currentTheme.textPrimary,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
+                        Flexible(
+                          child: Text(
+                            title,
+                            style: TextStyle(
+                              color: currentTheme.textPrimary,
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -317,8 +317,6 @@ class _BranchSelectorPillState extends ConsumerState<BranchSelectorPill> {
                         color: isDark ? currentTheme.textSecondary : const Color(0xFF64748B),
                         fontSize: 12,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),

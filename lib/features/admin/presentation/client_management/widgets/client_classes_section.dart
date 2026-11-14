@@ -7,21 +7,32 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:swimming_school_app/features/schedule/controllers/schedule_controller.dart';
 import 'package:swimming_school_app/features/schedule/models/group_class.dart';
 import 'package:swimming_school_app/features/admin/presentation/admin_booking_sheet.dart';
+import 'package:swimming_school_app/features/parent/models/family.dart';
 
 class ClientClassesSection extends ConsumerWidget {
   final String clientId;
   final String clientName;
   final bool isDark;
+  final List<String> parentIds;
+  final Family? family;
 
   const ClientClassesSection({
     super.key,
     required this.clientId,
     required this.clientName,
     required this.isDark,
+    this.parentIds = const [],
+    this.family,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final effectiveParentIds = parentIds.isNotEmpty
+        ? parentIds.toSet().toList()
+        : <String>[clientId];
+    final partnerId = family?.getOtherParentId(clientId);
+    final partnerName = family?.getOtherParentName(clientId);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -41,14 +52,24 @@ class ClientClassesSection extends ConsumerWidget {
         StreamBuilder<QuerySnapshot>(
           stream: FirebaseFirestore.instance
               .collection('children')
-              .where('parentId', isEqualTo: clientId)
+              .where('parentId', whereIn: effectiveParentIds)
               .snapshots(),
           builder: (context, childSnap) {
             List<String> allRelatedIds = [clientId];
             Map<String, String> idToName = {clientId: clientName};
+            if (partnerId != null && partnerId.isNotEmpty) {
+              if (!allRelatedIds.contains(partnerId)) {
+                allRelatedIds.add(partnerId);
+              }
+              idToName[partnerId] = (partnerName != null && partnerName.trim().isNotEmpty)
+                  ? partnerName.trim()
+                  : 'parent.partner'.tr();
+            }
             if (childSnap.hasData) {
               for (var doc in childSnap.data!.docs) {
-                allRelatedIds.add(doc.id);
+                if (!allRelatedIds.contains(doc.id)) {
+                  allRelatedIds.add(doc.id);
+                }
                 final cData = doc.data() as Map<String, dynamic>;
                 idToName[doc.id] = (cData['name'] as String? ?? 'common.child_default'.tr())
                     .trim();
@@ -143,7 +164,7 @@ class ClientClassesSection extends ConsumerWidget {
                             children: [
                               Expanded(
                                 child: Text(
-                                  '${DateFormat('dd.MM.yyyy').format(session.startTime)} ${'common.at_time'.tr()} ${session.startTime.hour.toString().padLeft(2, '0')}:${session.startTime.minute.toString().padLeft(2, '0')}',
+                                  '${session.formatBranchDate()} • ${session.formatBranchTimeRange()}',
                                   style: TextStyle(
                                     color: isDark
                                         ? Colors.white
@@ -284,19 +305,29 @@ class ClientClassesSection extends ConsumerWidget {
         StreamBuilder<QuerySnapshot>(
           stream: FirebaseFirestore.instance
               .collection('children')
-              .where('parentId', isEqualTo: clientId)
+              .where('parentId', whereIn: effectiveParentIds)
               .snapshots(),
           builder: (context, snapshot) {
             List<String> availableIds = [clientId];
             List<String> availableNames = [clientName];
+            if (partnerId != null && partnerId.isNotEmpty && !availableIds.contains(partnerId)) {
+              availableIds.add(partnerId);
+              availableNames.add(
+                (partnerName != null && partnerName.trim().isNotEmpty)
+                    ? partnerName.trim()
+                    : 'parent.partner'.tr(),
+              );
+            }
 
             if (snapshot.hasData) {
               for (var d in snapshot.data!.docs) {
-                availableIds.add(d.id);
-                availableNames.add(
-                  (d.data() as Map<String, dynamic>)['name'] as String? ??
-                      'common.child_default'.tr(),
-                );
+                if (!availableIds.contains(d.id)) {
+                  availableIds.add(d.id);
+                  availableNames.add(
+                    (d.data() as Map<String, dynamic>)['name'] as String? ??
+                        'common.child_default'.tr(),
+                  );
+                }
               }
             }
 
@@ -340,6 +371,7 @@ class ClientClassesSection extends ConsumerWidget {
                       clientName: clientName,
                       availableIds: availableIds,
                       availableNames: availableNames,
+                      familyParentIds: effectiveParentIds,
                     ),
                   );
                 },

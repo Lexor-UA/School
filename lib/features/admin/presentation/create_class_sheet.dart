@@ -18,6 +18,7 @@ import 'widgets/apple_time_wheel_picker.dart';
 import 'widgets/class_audience_selector.dart';
 import 'widgets/class_conflict_dialog.dart';
 import 'widgets/class_pool_lane_selector.dart';
+import 'widgets/create_class_selectors.dart';
 
 class CreateClassSheet extends ConsumerStatefulWidget {
   final DateTime? initialDate;
@@ -42,6 +43,16 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
   
   late DateTime _selectedDate;
   TimeOfDay _selectedTime = const TimeOfDay(hour: 16, minute: 0);
+  int _durationMinutes = 60;
+
+  String get _formattedTimeRange {
+    final startStr =
+        '${_selectedTime.hour.toString().padLeft(2, '0')}:${_selectedTime.minute.toString().padLeft(2, '0')}';
+    final endTotal = (_selectedTime.hour * 60 + _selectedTime.minute + _durationMinutes) % 1440;
+    final endStr =
+        '${(endTotal ~/ 60).toString().padLeft(2, '0')}:${(endTotal % 60).toString().padLeft(2, '0')}';
+    return '$startStr – $endStr';
+  }
   
   int _maxCapacity = 8;
   String? _selectedPoolId;
@@ -235,9 +246,11 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
         );
       }
       final branchStart = c.branchStartTime;
+      final rawDuration = c.endTime.difference(c.startTime).inMinutes;
       _titleController = TextEditingController(text: c.title);
       _selectedDate = branchStart;
       _selectedTime = TimeOfDay(hour: branchStart.hour, minute: branchStart.minute);
+      _durationMinutes = rawDuration > 0 ? rawDuration.clamp(15, 240) : 60;
       _maxCapacity = c.maxCapacity;
       _selectedCategory = _categories.contains(c.category) ? c.category : _categories.first;
       _selectedPoolId = c.poolId.isNotEmpty ? c.poolId : null;
@@ -354,7 +367,7 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
     String? coachId,
   }) {
     final startTime = DateTime(date.year, date.month, date.day, time.hour, time.minute);
-    final endTime = startTime.add(const Duration(hours: 1));
+    final endTime = startTime.add(Duration(minutes: _durationMinutes));
     return ref.read(scheduleControllerProvider.notifier).checkClassConflict(
       startTime: startTime,
       endTime: endTime,
@@ -391,7 +404,7 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
       _selectedTime.minute,
     );
     
-    final endTime = startTime.add(const Duration(hours: 1));
+    final endTime = startTime.add(Duration(minutes: _durationMinutes));
     final themeConfig = ref.read(appThemeControllerProvider);
     final isDark = themeConfig.isDark;
 
@@ -528,8 +541,7 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
       if (success) {
         final admin = ref.read(authControllerProvider);
         if (admin != null) {
-          final timeFmt = '${_selectedTime.hour.toString().padLeft(2, '0')}:${_selectedTime.minute.toString().padLeft(2, '0')}';
-          await logAdminAction('admin.log_updated_class'.tr(namedArgs: {'title': _titleController.text.trim(), 'time': timeFmt}), admin.id);
+          await logAdminAction('admin.log_updated_class'.tr(namedArgs: {'title': _titleController.text.trim(), 'time': _formattedTimeRange}), admin.id);
         }
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -583,7 +595,7 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
         startDate: _selectedDate,
         hour: _selectedTime.hour,
         minute: _selectedTime.minute,
-        durationMinutes: 60,
+        durationMinutes: _durationMinutes,
         weekdays: _selectedWeekdays,
         durationWeeks: _durationWeeks,
         coachId: effectiveCoachId,
@@ -983,7 +995,12 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
                                     }
                                   });
                                 }
-                                return _buildCoachDropdown(_selectedCoach, availableCoaches, (v) => setState(() => _selectedCoach = v!), isDark: isDark);
+                                return CreateClassCoachDropdown(
+                                  value: _selectedCoach,
+                                  items: availableCoaches,
+                                  onChanged: (v) => setState(() => _selectedCoach = v!),
+                                  isDark: isDark,
+                                );
                               },
                               loading: () => Container(
                                 height: 50,
@@ -1004,7 +1021,11 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
 
                   // Schedule Mode Selector (Single vs Recurring Year-long)
                   if (!_isEditing) ...[
-                    _buildModeSelector(isDark: isDark),
+                    CreateClassModeSelector(
+                      isRecurring: _isRecurring,
+                      isDark: isDark,
+                      onModeChanged: (val) => setState(() => _isRecurring = val),
+                    ),
                     const SizedBox(height: 16),
                   ],
 
@@ -1072,20 +1093,49 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
                   // Recurring Options: Weekdays, Duration, Preview Banner
                   if (_isRecurring && !_isEditing) ...[
                     const SizedBox(height: 16),
-                    _buildWeekdaysSelector(isDark: isDark),
+                    CreateClassWeekdaysSelector(
+                      selectedWeekdays: _selectedWeekdays,
+                      isDark: isDark,
+                      onToggleWeekday: (id) {
+                        setState(() {
+                          if (_selectedWeekdays.contains(id)) {
+                            if (_selectedWeekdays.length > 1) {
+                              _selectedWeekdays.remove(id);
+                            }
+                          } else {
+                            _selectedWeekdays.add(id);
+                          }
+                        });
+                      },
+                    ),
                     const SizedBox(height: 16),
-                    _buildDurationSelector(isDark: isDark),
+                    CreateClassDurationSelector(
+                      durationWeeks: _durationWeeks,
+                      isDark: isDark,
+                      onSelectDuration: (w) => setState(() => _durationWeeks = w),
+                    ),
                     const SizedBox(height: 16),
-                    _buildRecurringBanner(isDark: isDark),
+                    CreateClassRecurringBanner(
+                      countFormatted: _formatClassesCount(_calculatedRecurringCount),
+                      weekdaysSummary: _getWeekdaysNamesSummary(),
+                      timeStr: '$_formattedTimeRange · ${'admin.duration_min_fmt'.tr(namedArgs: {'min': '$_durationMinutes'})}',
+                      selectedLane: _selectedLane,
+                      durationPeriodSummary: _getDurationPeriodSummary(),
+                      isDark: isDark,
+                    ),
                   ],
                   const SizedBox(height: 16),
 
-                  // Apple Alarm-style Time Drum Wheel Picker
+                  // Apple Alarm-style Time & Lesson Duration Picker
                   AppleTimeWheelPicker(
                     initialTime: _selectedTime,
+                    durationMinutes: _durationMinutes,
                     isDark: isDark,
                     onTimeChanged: (newTime) {
                       setState(() => _selectedTime = newTime);
+                    },
+                    onDurationChanged: (newMin) {
+                      setState(() => _durationMinutes = newMin);
                     },
                   ),
                   const SizedBox(height: 16),
@@ -1096,9 +1146,14 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
 
                   // Capacity Slider
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      _buildLabel(_isRecurring ? 'admin.group_capacity'.tr() : 'admin.class_students_limit'.tr(), isDark: isDark),
+                      Expanded(
+                        child: _buildLabel(
+                          _isRecurring ? 'admin.group_capacity'.tr() : 'admin.class_students_limit'.tr(),
+                          isDark: isDark,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                         decoration: BoxDecoration(
@@ -1353,378 +1408,6 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
     );
   }
 
-  Widget _buildCoachDropdown(AppUser? value, List<AppUser> items, ValueChanged<AppUser?> onChanged, {required bool isDark}) {
-    AppUser? effectiveValue;
-    if (value != null) {
-      effectiveValue = items.firstWhere(
-        (i) => i.id == value.id || (i.name.isNotEmpty && i.name.toLowerCase() == value.name.toLowerCase()),
-        orElse: () => items.first,
-      );
-    } else if (items.isNotEmpty) {
-      effectiveValue = items.first;
-    }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-      decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isDark ? Colors.white.withValues(alpha: 0.25) : const Color(0xFFBAE6FD),
-          width: 1.2,
-        ),
-        boxShadow: isDark
-            ? null
-            : [
-                BoxShadow(
-                  color: const Color(0xFF003B73).withValues(alpha: 0.04),
-                  blurRadius: 6,
-                  offset: const Offset(0, 1.5),
-                ),
-              ],
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<AppUser>(
-          value: effectiveValue,
-          isExpanded: true,
-          borderRadius: BorderRadius.circular(18),
-          menuMaxHeight: 320,
-          elevation: 12,
-          dropdownColor: isDark ? const Color(0xFF0F1E32) : Colors.white,
-          style: TextStyle(
-            color: isDark ? Colors.white : const Color(0xFF0F172A),
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-          ),
-          icon: Icon(
-            LucideIcons.chevronDown,
-            color: isDark ? Colors.white70 : const Color(0xFF64748B),
-            size: 18,
-          ),
-          selectedItemBuilder: (context) {
-            return items.map((i) {
-              final isUnassigned = i.id == 'unassigned';
-              final displayName = isUnassigned ? 'admin.unassigned_coach_short'.tr() : i.name;
-              return Align(
-                alignment: Alignment.centerLeft,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (isUnassigned) ...[
-                      const Icon(LucideIcons.alertCircle, size: 15, color: Color(0xFFD97706)),
-                      const SizedBox(width: 6),
-                    ] else ...[
-                      Icon(LucideIcons.user, size: 14, color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)),
-                      const SizedBox(width: 6),
-                    ],
-                    Flexible(
-                      child: Text(
-                        displayName,
-                        style: TextStyle(
-                          color: isUnassigned
-                              ? const Color(0xFFD97706)
-                              : (isDark ? Colors.white : const Color(0xFF0F172A)),
-                          fontWeight: isUnassigned ? FontWeight.w700 : FontWeight.w600,
-                          fontSize: 13.5,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }).toList();
-          },
-          items: items.map((i) {
-            final isUnassigned = i.id == 'unassigned';
-            return DropdownMenuItem<AppUser>(
-              value: i,
-              child: Row(
-                children: [
-                  if (isUnassigned) ...[
-                    const Icon(LucideIcons.alertCircle, size: 16, color: Color(0xFFD97706)),
-                    const SizedBox(width: 8),
-                  ] else ...[
-                    Icon(LucideIcons.user, size: 15, color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)),
-                    const SizedBox(width: 8),
-                  ],
-                  Expanded(
-                    child: Text(
-                      isUnassigned ? 'admin.unassigned_coach_full'.tr() : i.name,
-                      style: TextStyle(
-                        color: isUnassigned
-                            ? const Color(0xFFD97706)
-                            : (isDark ? Colors.white : const Color(0xFF0F172A)),
-                        fontWeight: isUnassigned ? FontWeight.w700 : FontWeight.w600,
-                        fontSize: 14,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }).toList(),
-          onChanged: (v) {
-            HapticFeedback.selectionClick();
-            onChanged(v);
-          },
-        ),
-      ),
-    );
-  }
-
-  Widget _buildModeSelector({required bool isDark}) {
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0A1625) : const Color(0xFFE2E8F0).withValues(alpha: 0.60),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isDark ? Colors.white.withValues(alpha: 0.16) : const Color(0xFFCBD5E1),
-        ),
-      ),
-      child: Row(
-        children: [
-          // 1. Regular Group (Primary default)
-          Expanded(
-            child: GestureDetector(
-              onTap: () {
-                HapticFeedback.selectionClick();
-                setState(() => _isRecurring = true);
-              },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  gradient: _isRecurring
-                      ? LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: isDark
-                              ? const [Color(0xFF0E3D64), Color(0xFF082038)]
-                              : const [Color(0xFF0284C7), Color(0xFF0369A1)],
-                        )
-                      : null,
-                  borderRadius: BorderRadius.circular(12),
-                  border: _isRecurring
-                      ? Border.all(
-                          color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF38BDF8),
-                          width: 1.3,
-                        )
-                      : Border.all(color: Colors.transparent, width: 1.3),
-                  boxShadow: _isRecurring
-                      ? [
-                          BoxShadow(
-                            color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                                .withValues(alpha: isDark ? 0.28 : 0.22),
-                            blurRadius: 10,
-                          ),
-                        ]
-                      : null,
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      LucideIcons.users,
-                      size: 15,
-                      color: _isRecurring
-                          ? (isDark ? const Color(0xFF00E5FF) : Colors.white)
-                          : (isDark ? const Color(0xFF00E5FF) : const Color(0xFF64748B)),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'admin.mode_regular_group'.tr(),
-                      style: TextStyle(
-                        color: _isRecurring
-                            ? Colors.white
-                            : (isDark ? const Color(0xFFB0D4EC) : const Color(0xFF64748B)),
-                        fontSize: 13,
-                        fontWeight: _isRecurring ? FontWeight.w800 : FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-
-          // 2. Single Class (Alternative option)
-          Expanded(
-            child: GestureDetector(
-              onTap: () {
-                HapticFeedback.selectionClick();
-                setState(() => _isRecurring = false);
-              },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  gradient: !_isRecurring
-                      ? LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: isDark
-                              ? const [Color(0xFF0E3D64), Color(0xFF082038)]
-                              : const [Color(0xFF0284C7), Color(0xFF0369A1)],
-                        )
-                      : null,
-                  borderRadius: BorderRadius.circular(12),
-                  border: !_isRecurring
-                      ? Border.all(
-                          color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF38BDF8),
-                          width: 1.3,
-                        )
-                      : Border.all(color: Colors.transparent, width: 1.3),
-                  boxShadow: !_isRecurring
-                      ? [
-                          BoxShadow(
-                            color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                                .withValues(alpha: isDark ? 0.28 : 0.22),
-                            blurRadius: 10,
-                          ),
-                        ]
-                      : null,
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      LucideIcons.calendar,
-                      size: 15,
-                      color: !_isRecurring
-                          ? (isDark ? const Color(0xFF00E5FF) : Colors.white)
-                          : (isDark ? const Color(0xFF00E5FF) : const Color(0xFF64748B)),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'admin.mode_single_class'.tr(),
-                      style: TextStyle(
-                        color: !_isRecurring
-                            ? Colors.white
-                            : (isDark ? const Color(0xFFB0D4EC) : const Color(0xFF64748B)),
-                        fontSize: 13,
-                        fontWeight: !_isRecurring ? FontWeight.w800 : FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildWeekdaysSelector({required bool isDark}) {
-    final days = [
-      {'id': 1, 'label': 'admin.wd_mon'.tr()},
-      {'id': 2, 'label': 'admin.wd_tue'.tr()},
-      {'id': 3, 'label': 'admin.wd_wed'.tr()},
-      {'id': 4, 'label': 'admin.wd_thu'.tr()},
-      {'id': 5, 'label': 'admin.wd_fri'.tr()},
-      {'id': 6, 'label': 'admin.wd_sat'.tr()},
-      {'id': 7, 'label': 'admin.wd_sun'.tr()},
-    ];
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            _buildLabel('admin.weekdays_for_group'.tr(), isDark: isDark),
-            Text(
-              '${'admin.selected_label'.tr()}: ${_selectedWeekdays.length}',
-              style: TextStyle(
-                color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: days.map((d) {
-            final id = d['id'] as int;
-            final label = d['label'] as String;
-            final isSelected = _selectedWeekdays.contains(id);
-
-            return Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2.5),
-                child: GestureDetector(
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    setState(() {
-                      if (isSelected) {
-                        if (_selectedWeekdays.length > 1) {
-                          _selectedWeekdays.remove(id);
-                        }
-                      } else {
-                        _selectedWeekdays.add(id);
-                      }
-                    });
-                  },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    decoration: BoxDecoration(
-                      gradient: isSelected
-                          ? LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: isDark
-                                  ? const [Color(0xFF0E3D64), Color(0xFF082038)]
-                                  : const [Color(0xFF0284C7), Color(0xFF0369A1)],
-                            )
-                          : null,
-                      color: isSelected ? null : (isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFF1F5F9)),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: isSelected
-                            ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF38BDF8))
-                            : (isDark ? Colors.white.withValues(alpha: 0.16) : const Color(0xFFCBD5E1)),
-                        width: isSelected ? 1.3 : 1,
-                      ),
-                      boxShadow: isSelected
-                          ? [
-                              BoxShadow(
-                                color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                                    .withValues(alpha: isDark ? 0.28 : 0.22),
-                                blurRadius: 8,
-                                offset: const Offset(0, 2),
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: Center(
-                      child: Text(
-                        label,
-                        style: TextStyle(
-                          color: isSelected
-                              ? Colors.white
-                              : (isDark ? const Color(0xFFB0D4EC) : const Color(0xFF334155)),
-                          fontSize: 13.5,
-                          fontWeight: isSelected ? FontWeight.w800 : FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-      ],
-    );
-  }
-
   String _getDurationPeriodSummary() {
     switch (_durationWeeks) {
       case 52:
@@ -1738,229 +1421,6 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
       default:
         return 'admin.duration_summary_custom'.tr(namedArgs: {'weeks': '$_durationWeeks'});
     }
-  }
-
-  Widget _buildDurationSelector({required bool isDark}) {
-    final durations = [
-      {'weeks': 52, 'title': 'admin.period_year'.tr(), 'sub': 'admin.period_52_weeks'.tr()},
-      {'weeks': 26, 'title': 'admin.period_half_year'.tr(), 'sub': 'admin.period_26_weeks'.tr()},
-      {'weeks': 13, 'title': 'admin.period_3_months'.tr(), 'sub': 'admin.period_13_weeks'.tr()},
-      {'weeks': 4, 'title': 'admin.period_1_month'.tr(), 'sub': 'admin.period_4_weeks'.tr()},
-    ];
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildLabel('admin.schedule_period'.tr(), isDark: isDark),
-        const SizedBox(height: 6),
-        Row(
-          children: durations.map((dur) {
-            final w = dur['weeks'] as int;
-            final title = dur['title'] as String;
-            final sub = dur['sub'] as String;
-            final isSelected = _durationWeeks == w;
-
-            return Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 3),
-                child: GestureDetector(
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    setState(() => _durationWeeks = w);
-                  },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 2),
-                    decoration: BoxDecoration(
-                      gradient: isSelected
-                          ? LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: isDark
-                                  ? const [Color(0xFF0E3D64), Color(0xFF082038)]
-                                  : const [Color(0xFF0284C7), Color(0xFF0369A1)],
-                            )
-                          : null,
-                      color: isSelected ? null : (isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFF1F5F9)),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: isSelected
-                            ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF38BDF8))
-                            : (isDark ? Colors.white.withValues(alpha: 0.16) : const Color(0xFFCBD5E1)),
-                        width: isSelected ? 1.3 : 1,
-                      ),
-                      boxShadow: isSelected
-                          ? [
-                              BoxShadow(
-                                color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                                    .withValues(alpha: isDark ? 0.28 : 0.22),
-                                blurRadius: 8,
-                                offset: const Offset(0, 2),
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          title,
-                          style: TextStyle(
-                            color: isSelected
-                                ? Colors.white
-                                : (isDark ? Colors.white : const Color(0xFF0F172A)),
-                            fontSize: 12.5,
-                            fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                          ),
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          sub,
-                          style: TextStyle(
-                            color: isSelected
-                                ? (isDark ? const Color(0xFF00E5FF) : Colors.white.withValues(alpha: 0.90))
-                                : (isDark ? const Color(0xFFB0D4EC) : const Color(0xFF475569)),
-                            fontSize: 10,
-                            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildRecurringBanner({required bool isDark}) {
-    final count = _calculatedRecurringCount;
-    final timeStr = '${_selectedTime.hour.toString().padLeft(2, '0')}:${_selectedTime.minute.toString().padLeft(2, '0')}';
-    final weekdaysSummary = _getWeekdaysNamesSummary();
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: isDark
-              ? [
-                  Colors.white.withValues(alpha: 0.14),
-                  const Color(0xFF00E5FF).withValues(alpha: 0.15),
-                  const Color(0xFF0284C7).withValues(alpha: 0.20),
-                ]
-              : [
-                  const Color(0xFFE0F2FE),
-                  const Color(0xFFF0F9FF),
-                  Colors.white,
-                ],
-        ),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: isDark
-              ? const Color(0xFF00E5FF).withValues(alpha: 0.50)
-              : const Color(0xFF38BDF8).withValues(alpha: 0.60),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF00E5FF).withValues(alpha: isDark ? 0.18 : 0.10),
-            blurRadius: 16,
-          ),
-        ],
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: isDark
-                    ? const [Color(0xFF00E5FF), Color(0xFF0077B6)]
-                    : const [Color(0xFF0284C7), Color(0xFF0369A1)],
-              ),
-              borderRadius: BorderRadius.circular(10),
-              boxShadow: [
-                BoxShadow(
-                  color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                      .withValues(alpha: isDark ? 0.40 : 0.22),
-                  blurRadius: 8,
-                ),
-              ],
-            ),
-            child: const Icon(LucideIcons.users, color: Colors.white, size: 18),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      'admin.recurring_schedule_title'.tr(),
-                      style: TextStyle(
-                        color: isDark ? Colors.white : const Color(0xFF0F172A),
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? const Color(0xFF00E5FF).withValues(alpha: 0.22)
-                            : const Color(0xFFBAE6FD).withValues(alpha: 0.50),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: isDark
-                              ? const Color(0xFF00E5FF).withValues(alpha: 0.5)
-                              : const Color(0xFF0284C7).withValues(alpha: 0.4),
-                        ),
-                      ),
-                      child: Text(
-                        _formatClassesCount(count),
-                        style: TextStyle(
-                          color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'admin.recurring_banner_desc'.tr(namedArgs: {
-                    'weekdays': weekdaysSummary,
-                    'time': timeStr,
-                    'lane': _selectedLane,
-                    'count': _formatClassesCount(count),
-                    'period': _getDurationPeriodSummary(),
-                  }),
-                  style: TextStyle(
-                    color: isDark ? const Color(0xFFB0D4EC) : const Color(0xFF334155),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    height: 1.4,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   Widget _buildPoolAndLaneSelector({required bool isDark}) {

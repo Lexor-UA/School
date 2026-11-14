@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:swimming_school_app/features/schedule/controllers/schedule_controller.dart';
 import 'package:swimming_school_app/features/schedule/models/group_class.dart';
 import 'package:swimming_school_app/features/subscription/controllers/subscription_controller.dart';
+import 'package:swimming_school_app/features/subscription/models/subscription.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
 import 'package:easy_localization/easy_localization.dart';
 
@@ -15,6 +16,7 @@ class AdminBookingSheet extends ConsumerStatefulWidget {
   final String clientName;
   final List<String> availableIds;
   final List<String> availableNames;
+  final List<String> familyParentIds;
 
   const AdminBookingSheet({
     super.key,
@@ -22,6 +24,7 @@ class AdminBookingSheet extends ConsumerStatefulWidget {
     required this.clientName,
     required this.availableIds,
     required this.availableNames,
+    this.familyParentIds = const [],
   });
 
   @override
@@ -34,8 +37,31 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
   String? _selectedChildId;
   bool _isBooking = false;
   ClassAudienceFilter _audienceFilter = ClassAudienceFilter.all;
+  Stream<QuerySnapshot<Map<String, dynamic>>>? _classesStream;
+  String? _cachedClassesScopeKey;
 
-  bool get _isCurrentSelectionAdult => _selectedChildId == widget.clientId;
+  List<String> get _effectiveParentIds => widget.familyParentIds.isNotEmpty
+      ? widget.familyParentIds.toSet().toList()
+      : <String>[widget.clientId];
+
+  Stream<QuerySnapshot<Map<String, dynamic>>> _getClassesStream(
+    bool isAllLocations,
+    String? activeBranchId,
+  ) {
+    final scopeKey = isAllLocations ? '__all__' : (activeBranchId ?? '__none__');
+    if (_classesStream == null || _cachedClassesScopeKey != scopeKey) {
+      _cachedClassesScopeKey = scopeKey;
+      Query<Map<String, dynamic>> query = FirebaseFirestore.instance.collection('classes');
+      if (!isAllLocations && activeBranchId != null && activeBranchId.isNotEmpty) {
+        query = query.where('branchId', isEqualTo: activeBranchId);
+      }
+      _classesStream = query.snapshots();
+    }
+    return _classesStream!;
+  }
+
+  bool get _isCurrentSelectionAdult =>
+      _selectedChildId != null && _effectiveParentIds.contains(_selectedChildId);
 
   void _updateAudienceFilterForSelection() {
     if (_isCurrentSelectionAdult) {
@@ -58,11 +84,15 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
       }
     }
 
+    final effectiveTargetUserId = _isCurrentSelectionAdult
+        ? _selectedChildId!
+        : widget.clientId;
+
     try {
       final result = await ref.read(scheduleControllerProvider.notifier).bookClass(
         _selectedClassId!, 
         _selectedChildId!,
-        targetUserId: widget.clientId,
+        targetUserId: effectiveTargetUserId,
         targetOwnerName: targetName,
       ).timeout(
         const Duration(seconds: 15),
@@ -189,7 +219,26 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
   @override
   Widget build(BuildContext context) {
     final allSubs = ref.watch(subscriptionControllerProvider);
-    final clientSubs = allSubs.where((s) => s.userId == widget.clientId && s.isActive && s.remainingClasses > 0).toList();
+    final selectedIdx = _selectedChildId != null
+        ? widget.availableIds.indexOf(_selectedChildId!)
+        : -1;
+    final selectedOwnerName = (selectedIdx >= 0 && selectedIdx < widget.availableNames.length)
+        ? widget.availableNames[selectedIdx].trim().toLowerCase()
+        : null;
+    final familyActiveSubs = allSubs
+        .where((s) =>
+            _effectiveParentIds.contains(s.userId) &&
+            s.isActive &&
+            !s.pendingApproval &&
+            s.remainingClasses > 0)
+        .toList();
+    final clientSubs = selectedOwnerName == null
+        ? familyActiveSubs
+        : familyActiveSubs
+            .where((s) =>
+                s.isSplitSubscription ||
+                (s.ownerName ?? '').trim().toLowerCase() == selectedOwnerName)
+            .toList();
 
     return Container(
       height: MediaQuery.of(context).size.height * 0.90,
@@ -301,7 +350,7 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
                 isExpanded: true,
                 icon: const Icon(LucideIcons.chevronDown, color: Colors.cyanAccent, size: 18),
                 items: List.generate(widget.availableIds.length, (index) {
-                  final isAdult = widget.availableIds[index] == widget.clientId;
+                  final isAdult = _effectiveParentIds.contains(widget.availableIds[index]);
                   return DropdownMenuItem(
                     value: widget.availableIds[index],
                     child: Row(
@@ -363,8 +412,6 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
                         clientSubs.first.remainingClasses.toString(),
                       ]),
                       style: const TextStyle(color: Color(0xFF34D399), fontSize: 12, fontWeight: FontWeight.w600),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],
@@ -411,38 +458,42 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
           
           // Available Classes List
           Expanded(
-            child: StreamBuilder<QuerySnapshot>(
-              stream: FirebaseFirestore.instance.collection('classes').snapshots(),
-              builder: (context, snapshot) {
-                if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(color: Colors.cyanAccent));
-                
+            child: Builder(
+              builder: (context) {
                 final tenancyState = ref.watch(tenancyControllerProvider);
                 final activeBranchId = tenancyState.activeBranchId;
                 final isAllLocations = tenancyState.isAllLocationsSelected;
 
-                final allClasses = <GroupClass>[];
-                for (final d in snapshot.data!.docs) {
-                  try {
-                    final data = Map<String, dynamic>.from(d.data() as Map);
-                    data['id'] = d.id;
-                    final gc = GroupClass.fromJson(data);
-                    if (isAllLocations || activeBranchId == null || gc.branchId == activeBranchId) {
-                      allClasses.add(gc);
+                return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                  stream: _getClassesStream(isAllLocations, activeBranchId),
+                  builder: (context, snapshot) {
+                    if (!snapshot.hasData) {
+                      return const Center(child: CircularProgressIndicator(color: Colors.cyanAccent));
                     }
-                  } catch (e) {
-                    debugPrint('Skipping malformed class doc ${d.id}: $e');
-                  }
-                }
 
-                final dayClasses = allClasses.where((c) {
-                  final d1 = c.branchStartTime;
-                  final d2 = _selectedDate;
-                  return d1.year == d2.year && d1.month == d2.month && d1.day == d2.day;
-                }).toList();
-                
-                dayClasses.sort((a, b) => a.branchStartTime.compareTo(b.branchStartTime));
+                    final allClasses = <GroupClass>[];
+                    for (final d in snapshot.data!.docs) {
+                      try {
+                        final data = Map<String, dynamic>.from(d.data());
+                        data['id'] = d.id;
+                        final gc = GroupClass.fromJson(data);
+                        if (isAllLocations || activeBranchId == null || gc.branchId == activeBranchId) {
+                          allClasses.add(gc);
+                        }
+                      } catch (e) {
+                        debugPrint('Skipping malformed class doc ${d.id}: $e');
+                      }
+                    }
 
-                final filteredClasses = dayClasses.where((c) {
+                    final dayClasses = allClasses.where((c) {
+                      final d1 = c.branchStartTime;
+                      final d2 = _selectedDate;
+                      return d1.year == d2.year && d1.month == d2.month && d1.day == d2.day;
+                    }).toList();
+
+                    dayClasses.sort((a, b) => a.branchStartTime.compareTo(b.branchStartTime));
+
+                    final filteredClasses = dayClasses.where((c) {
                   switch (_audienceFilter) {
                     case ClassAudienceFilter.all:
                       return true;
@@ -603,6 +654,8 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
                         ),
                       ),
                     );
+                  },
+                );
                   },
                 );
               },

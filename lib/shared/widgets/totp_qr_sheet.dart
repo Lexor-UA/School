@@ -7,6 +7,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
+import 'package:swimming_school_app/features/auth/services/auth_gateway_client.dart';
 import 'package:swimming_school_app/shared/utils/totp_security_helper.dart';
 
 /// Віджет QR-коду та секретного ключа Google Authenticator (TOTP).
@@ -260,57 +261,68 @@ class TotpStaffManagementCard extends ConsumerStatefulWidget {
 class _TotpStaffManagementCardState extends ConsumerState<TotpStaffManagementCard> {
   bool _showQrExpanded = false;
   bool _isResetting = false;
+  bool _isLoadingQr = false;
+  String _loadedSecret = '';
 
-  Future<String> _ensureSecretExists(Map<String, dynamic>? data) async {
-    final existing = (data?['totpSecret'] as String?)?.trim() ?? '';
-    if (existing.isNotEmpty) return existing;
-
-    final generated = TotpSecurityHelper.generateBase32Secret();
-    final db = FirebaseFirestore.instance;
-    await db.collection('users').doc(widget.staffId).set({
-      'id': widget.staffId,
-      if ((data?['loginId'] as String?)?.isNotEmpty != true && widget.loginId.isNotEmpty)
-        'loginId': widget.loginId,
-      if ((data?['name'] as String?)?.isNotEmpty != true && widget.displayName.isNotEmpty)
-        'name': widget.displayName,
-      if ((data?['role'] as String?)?.isNotEmpty != true && widget.role.isNotEmpty)
-        'role': widget.role,
-      'totpSecret': generated,
-      'totpEnabled': false,
-    }, SetOptions(merge: true));
-
-    if (widget.role == 'coach') {
-      await db.collection('coaches').doc(widget.staffId).set({
-        'id': widget.staffId,
-        'totpSecret': generated,
-        'totpEnabled': false,
-      }, SetOptions(merge: true)).catchError((_) {});
+  Future<void> _toggleQrVisibility() async {
+    HapticFeedback.selectionClick();
+    if (_showQrExpanded) {
+      setState(() => _showQrExpanded = false);
+      return;
     }
-    return generated;
+
+    if (_loadedSecret.isNotEmpty) {
+      setState(() => _showQrExpanded = true);
+      return;
+    }
+
+    setState(() => _isLoadingQr = true);
+    try {
+      final status = await AuthGatewayClient.manageStaffTotp(
+        staffId: widget.staffId,
+        subAction: 'getOrInit',
+        loginId: widget.loginId,
+        displayName: widget.displayName,
+        role: widget.role,
+      );
+      if (mounted) {
+        setState(() {
+          _loadedSecret = status.secret;
+          _showQrExpanded = status.secret.isNotEmpty;
+          _isLoadingQr = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoadingQr = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('$e'.replaceFirst('Exception: ', '')),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _resetTotp() async {
     HapticFeedback.mediumImpact();
     setState(() => _isResetting = true);
     try {
-      final newSecret = TotpSecurityHelper.generateBase32Secret();
-      final db = FirebaseFirestore.instance;
-      await db.collection('users').doc(widget.staffId).set({
-        'totpSecret': newSecret,
-        'totpEnabled': false,
-      }, SetOptions(merge: true));
-
-      if (widget.role == 'coach') {
-        await db.collection('coaches').doc(widget.staffId).set({
-          'totpSecret': newSecret,
-          'totpEnabled': false,
-        }, SetOptions(merge: true)).catchError((_) {});
-      }
+      final status = await AuthGatewayClient.manageStaffTotp(
+        staffId: widget.staffId,
+        subAction: 'reset',
+        loginId: widget.loginId,
+        displayName: widget.displayName,
+        role: widget.role,
+      );
 
       if (mounted) {
         setState(() {
+          _loadedSecret = status.secret;
           _isResetting = false;
-          _showQrExpanded = true;
+          _showQrExpanded = status.secret.isNotEmpty;
         });
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -323,6 +335,13 @@ class _TotpStaffManagementCardState extends ConsumerState<TotpStaffManagementCar
     } catch (e) {
       if (mounted) {
         setState(() => _isResetting = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('$e'.replaceFirst('Exception: ', '')),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
       }
     }
   }
@@ -340,7 +359,7 @@ class _TotpStaffManagementCardState extends ConsumerState<TotpStaffManagementCar
       builder: (context, snapshot) {
         final data = snapshot.data?.data();
         final totpEnabled = data?['totpEnabled'] == true;
-        final secret = (data?['totpSecret'] as String?)?.trim() ?? '';
+        final secret = _loadedSecret;
         final effectiveLogin = (data?['loginId'] as String?)?.trim().isNotEmpty == true
             ? (data!['loginId'] as String).trim()
             : widget.loginId;
@@ -423,48 +442,66 @@ class _TotpStaffManagementCardState extends ConsumerState<TotpStaffManagementCar
                 ],
               ),
               const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final showBtn = SizedBox(
+                    height: 44,
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         foregroundColor: effectiveAccent,
                         side: BorderSide(color: effectiveAccent.withValues(alpha: 0.45)),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
                       ),
-                      onPressed: () async {
-                        HapticFeedback.selectionClick();
-                        if (secret.isEmpty) {
-                          await _ensureSecretExists(data);
-                        }
-                        if (mounted) {
-                          setState(() => _showQrExpanded = !_showQrExpanded);
-                        }
-                      },
+                      onPressed: _isLoadingQr ? null : _toggleQrVisibility,
                       icon: Icon(_showQrExpanded ? LucideIcons.eyeOff : LucideIcons.qrCode, size: 16),
-                      label: Text(
-                        _showQrExpanded ? 'auth.totp_hide_qr_btn'.tr() : 'auth.totp_show_qr_btn'.tr(),
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                      label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          _showQrExpanded ? 'auth.totp_hide_qr_btn'.tr() : 'auth.totp_show_qr_btn'.tr(),
+                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: pendingAmber,
-                      side: BorderSide(color: pendingAmber.withValues(alpha: 0.45)),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                  );
+                  final resetBtn = SizedBox(
+                    height: 44,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: pendingAmber,
+                        side: BorderSide(color: pendingAmber.withValues(alpha: 0.45)),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                      ),
+                      onPressed: _isResetting ? null : _resetTotp,
+                      icon: const Icon(LucideIcons.refreshCw, size: 15),
+                      label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'auth.totp_reset_btn'.tr(),
+                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                        ),
+                      ),
                     ),
-                    onPressed: _isResetting ? null : _resetTotp,
-                    icon: const Icon(LucideIcons.refreshCw, size: 15),
-                    label: Text(
-                      'auth.totp_reset_btn'.tr(),
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ],
+                  );
+                  if (constraints.maxWidth < 310) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        showBtn,
+                        const SizedBox(height: 8),
+                        resetBtn,
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(child: showBtn),
+                      const SizedBox(width: 10),
+                      Expanded(child: resetBtn),
+                    ],
+                  );
+                },
               ),
               if (_showQrExpanded && secret.isNotEmpty) ...[
                 const SizedBox(height: 14),

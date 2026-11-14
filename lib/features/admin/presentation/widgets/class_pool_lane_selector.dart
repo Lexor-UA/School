@@ -40,45 +40,51 @@ class ClassPoolLaneSelector extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              'admin.pool_and_location'.tr(),
-              style: TextStyle(
-                color: isDark ? Colors.white.withValues(alpha: 0.90) : const Color(0xFF0F172A),
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.2,
-              ),
-            ),
-            // Branch badge pill
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.14) : const Color(0xFFE0F2FE),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.40) : const Color(0xFF7DD3FC),
-                  width: 0.9,
+            Expanded(
+              child: Text(
+                'admin.pool_and_location'.tr(),
+                style: TextStyle(
+                  color: isDark ? Colors.white.withValues(alpha: 0.90) : const Color(0xFF0F172A),
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.2,
                 ),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    activeBranch.flagEmoji,
-                    style: const TextStyle(fontSize: 12),
+            ),
+            const SizedBox(width: 8),
+            // Branch badge pill
+            Flexible(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.14) : const Color(0xFFE0F2FE),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.40) : const Color(0xFF7DD3FC),
+                    width: 0.9,
                   ),
-                  const SizedBox(width: 5),
-                  Text(
-                    location?.name ?? activeBranch.name,
-                    style: TextStyle(
-                      color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0369A1),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      activeBranch.flagEmoji,
+                      style: const TextStyle(fontSize: 12),
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        location?.name ?? activeBranch.name,
+                        style: TextStyle(
+                          color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0369A1),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -154,10 +160,8 @@ class ClassPoolLaneSelector extends StatelessWidget {
                           Flexible(
                             child: Text(
                               BranchConfig.localizePoolName(pool.name, context.locale.languageCode),
-                              maxLines: 2,
                               softWrap: true,
                               textAlign: TextAlign.center,
-                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 color: isSelected
                                     ? Colors.white
@@ -182,16 +186,18 @@ class ClassPoolLaneSelector extends StatelessWidget {
         // 2. Sub-section: Lanes / Zones Selector
         if (currentLanes.isNotEmpty) ...[
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'admin.select_lane_zone'.tr(),
-                style: TextStyle(
-                  color: isDark ? const Color(0xFFB0D4EC) : const Color(0xFF475569),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
+              Expanded(
+                child: Text(
+                  'admin.select_lane_zone'.tr(),
+                  style: TextStyle(
+                    color: isDark ? const Color(0xFFB0D4EC) : const Color(0xFF475569),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(

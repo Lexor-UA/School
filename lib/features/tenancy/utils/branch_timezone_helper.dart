@@ -109,28 +109,83 @@ class BranchTimezoneHelper {
     return DateTime.utc(year, 10, lastSunday.day, 1, 0, 0);
   }
 
-  /// Чи діє літній час (Daylight Saving Time) для даного моменту часу
-  static bool isDaylightSavingTime(DateTime dateTime) {
+  /// Перевірка, чи належить ідентифікатор до північноамериканської зони DST (США / Канада)
+  static bool isNorthAmericanTimezone(String branchOrTimezone) {
+    final lower = branchOrTimezone.trim().toLowerCase();
+    final mapped = _branchTimezones[lower]?.toLowerCase() ?? lower;
+    return mapped.startsWith('america/') ||
+        mapped.contains('new_york') ||
+        mapped.contains('toronto') ||
+        mapped.contains('miami') ||
+        mapped.contains('chicago') ||
+        mapped.contains('los_angeles') ||
+        mapped.contains('vancouver');
+  }
+
+  /// Початок літнього часу у США/Канаді (друга неділя березня о 02:00 місцевого стандартного часу).
+  static DateTime getNorthAmericaDstStartUtc(int year, {int standardOffsetHours = -5}) {
+    final march1 = DateTime.utc(year, 3, 1);
+    final daysUntilFirstSunday = (DateTime.sunday - march1.weekday) % 7;
+    final secondSundayDay = 1 + daysUntilFirstSunday + 7;
+    final utcSwitchHour = 2 - standardOffsetHours; // e.g. 07:00 UTC for EST (-5)
+    return DateTime.utc(year, 3, secondSundayDay, utcSwitchHour, 0, 0);
+  }
+
+  /// Закінчення літнього часу у США/Канаді (перша неділя листопада о 02:00 місцевого літнього часу).
+  static DateTime getNorthAmericaDstEndUtc(int year, {int standardOffsetHours = -5}) {
+    final nov1 = DateTime.utc(year, 11, 1);
+    final daysUntilFirstSunday = (DateTime.sunday - nov1.weekday) % 7;
+    final firstSundayDay = 1 + daysUntilFirstSunday;
+    final daylightOffsetHours = standardOffsetHours + 1;
+    final utcSwitchHour = 2 - daylightOffsetHours; // e.g. 06:00 UTC for EDT (-4)
+    return DateTime.utc(year, 11, firstSundayDay, utcSwitchHour, 0, 0);
+  }
+
+  /// Чи діє літній час (Daylight Saving Time) для даного моменту часу та регіону
+  static bool isDaylightSavingTime(DateTime dateTime, [String? branchOrTimezone]) {
     final utc = dateTime.isUtc ? dateTime : dateTime.toUtc();
+    if (branchOrTimezone != null && isNorthAmericanTimezone(branchOrTimezone)) {
+      final lower = branchOrTimezone.trim().toLowerCase();
+      final mapped = _branchTimezones[lower]?.toLowerCase() ?? lower;
+      int stdOffset = -5;
+      if (mapped.contains('los_angeles') || mapped.contains('vancouver')) {
+        stdOffset = -8;
+      } else if (mapped.contains('chicago')) {
+        stdOffset = -6;
+      }
+      final start = getNorthAmericaDstStartUtc(utc.year, standardOffsetHours: stdOffset);
+      final end = getNorthAmericaDstEndUtc(utc.year, standardOffsetHours: stdOffset);
+      return !utc.isBefore(start) && utc.isBefore(end);
+    }
     final start = getDstStartUtc(utc.year);
     final end = getDstEndUtc(utc.year);
-    return utc.isAfter(start) && utc.isBefore(end);
+    return !utc.isBefore(start) && utc.isBefore(end);
   }
 
   /// Отримати зсув від UTC для вказаної філії на задану дату
   static Duration getUtcOffset(DateTime dateTime, String branchOrTimezone) {
-    final isDst = isDaylightSavingTime(dateTime);
-    if (isEasternUS(branchOrTimezone)) {
+    final isDst = isDaylightSavingTime(dateTime, branchOrTimezone);
+    final lower = branchOrTimezone.trim().toLowerCase();
+    final mapped = _branchTimezones[lower]?.toLowerCase() ?? lower;
+
+    if (mapped.contains('los_angeles') || mapped.contains('vancouver')) {
+      return Duration(hours: isDst ? -7 : -8);
+    } else if (mapped.contains('chicago')) {
+      return Duration(hours: isDst ? -5 : -6);
+    } else if (isEasternUS(branchOrTimezone)) {
       // New York / EST-EDT: UTC-5 (standard) or UTC-4 (DST)
       return Duration(hours: isDst ? -4 : -5);
     } else if (isWesternEurope(branchOrTimezone)) {
       // London / Lisbon: UTC+0 (standard) or UTC+1 (DST)
       return Duration(hours: isDst ? 1 : 0);
+    } else if (mapped.contains('dubai')) {
+      // Gulf Standard Time: UTC+4 year-round (no DST)
+      return const Duration(hours: 4);
     } else if (isVienna(branchOrTimezone)) {
-      // Vienna / CET: UTC+1 (standard) or UTC+2 (DST)
+      // Vienna / CET (Warsaw, Berlin, Prague, Paris, Zurich...): UTC+1 (standard) or UTC+2 (DST)
       return Duration(hours: isDst ? 2 : 1);
     } else {
-      // Kyiv / EET: UTC+2 (standard) or UTC+3 (DST)
+      // Kyiv / EET (Bucharest, Athens, Helsinki, Sofia, Riga, Vilnius, Tallinn): UTC+2 (standard) or UTC+3 (DST)
       return Duration(hours: isDst ? 3 : 2);
     }
   }

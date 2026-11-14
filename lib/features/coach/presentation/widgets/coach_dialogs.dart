@@ -84,7 +84,6 @@ void showSwimmerDetailsSheet(
                     id: snapshot.data!.id,
                     name: docData['name']?.toString() ?? initialChild.name,
                     age: adultAge ?? initialChild.age,
-                    level: 0,
                     parentId: 'adult_swimmer',
                     branchId: docData['branchId']?.toString() ?? initialChild.branchId,
                   );

@@ -1,0 +1,5 @@
+"CFBundleDisplayName" = "CitySwim";
+"NSCameraUsageDescription" = "CitySwim benötigt Zugriff auf die Kamera, um Profilfotos aufzunehmen und QR-Codes am Empfang oder für den Familienzugang zu scannen.";
+"NSPhotoLibraryUsageDescription" = "CitySwim benötigt Zugriff auf Ihre Fotomediathek, damit Sie ein Profilbild auswählen können.";
+"NSFaceIDUsageDescription" = "CitySwim verwendet Face ID für eine schnelle und sichere Anmeldung in Ihrem Konto.";
+

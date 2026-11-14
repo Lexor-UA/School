@@ -47,21 +47,25 @@ abstract class GroupClass with _$GroupClass {
         ? (copy['maxCapacity'] as num).toInt()
         : (int.tryParse(copy['maxCapacity']?.toString() ?? '') ?? 8);
 
-    if (copy['startTime'] is Timestamp) {
-      copy['startTime'] = (copy['startTime'] as Timestamp).toDate().toUtc().toIso8601String();
-    } else if (copy['startTime'] is DateTime) {
-      copy['startTime'] = (copy['startTime'] as DateTime).toIso8601String();
-    } else if (copy['startTime'] == null || copy['startTime'].toString().trim().isEmpty) {
-      copy['startTime'] = DateTime.now().toIso8601String();
-    }
+    final effectiveBranchOrTz = (copy['timezone'] != null && copy['timezone'].toString().trim().isNotEmpty)
+        ? copy['timezone'].toString().trim()
+        : (copy['branchId'] != null && copy['branchId'].toString().trim().isNotEmpty
+            ? copy['branchId'].toString().trim()
+            : 'kyiv');
 
-    if (copy['endTime'] is Timestamp) {
-      copy['endTime'] = (copy['endTime'] as Timestamp).toDate().toUtc().toIso8601String();
-    } else if (copy['endTime'] is DateTime) {
-      copy['endTime'] = (copy['endTime'] as DateTime).toIso8601String();
-    } else if (copy['endTime'] == null || copy['endTime'].toString().trim().isEmpty) {
-      copy['endTime'] = DateTime.now().add(const Duration(minutes: 45)).toIso8601String();
-    }
+    final parsedStartUtc = GroupClassDateCodec.parseUtc(
+      copy['startTime'],
+      branchOrTimezone: effectiveBranchOrTz,
+      fallback: DateTime.now().toUtc(),
+    );
+    copy['startTime'] = parsedStartUtc.toIso8601String();
+
+    final parsedEndUtc = GroupClassDateCodec.parseUtc(
+      copy['endTime'],
+      branchOrTimezone: effectiveBranchOrTz,
+      fallback: parsedStartUtc.add(const Duration(minutes: 45)),
+    );
+    copy['endTime'] = parsedEndUtc.toIso8601String();
 
     if (copy['enrolledChildIds'] is List) {
       copy['enrolledChildIds'] = (copy['enrolledChildIds'] as List)
@@ -95,16 +99,25 @@ extension GroupClassAudienceX on GroupClass {
     if (isSplit || isAdultOnly) return false;
     final t = title.toLowerCase();
     final c = category.toLowerCase();
+    final range = ageRange;
     return t.contains('діт') ||
         t.contains('дит') ||
+        t.contains('молодш') ||
+        t.contains('малюк') ||
         t.contains('junior') ||
         t.contains('kids') ||
         t.contains('child') ||
+        t.contains('kinder') ||
+        t.contains('jugend') ||
         t.contains('підлітк') ||
         t.contains('юніор') ||
         c.contains('діт') ||
         c.contains('дит') ||
-        c.contains('junior');
+        c.contains('молодш') ||
+        c.contains('junior') ||
+        c.contains('kinder') ||
+        c.contains('jugend') ||
+        (range != null && range.$2 <= 15);
   }
 
   bool get isAdultOnly {
@@ -124,9 +137,14 @@ extension GroupClassAudienceX on GroupClass {
     final t = title.toLowerCase();
     final c = category.toLowerCase();
     return t.contains('індивідуал') ||
+        t.contains('индивидуал') ||
         t.contains('individual') ||
+        t.contains('einzelunterricht') ||
         t.contains('персон') ||
         c.contains('індивідуал') ||
+        c.contains('индивидуал') ||
+        c.contains('individual') ||
+        c.contains('einzelunterricht') ||
         maxCapacity <= 1;
   }
 
@@ -138,9 +156,13 @@ extension GroupClassAudienceX on GroupClass {
 
   bool isAgeCompatible(int? age) {
     if (age == null) return true;
-    // До 5 років включно — тільки персональні індивідуальні заняття для дітей.
-    // Групові, спліт та дорослі заняття заборонені.
+    final range = ageRange;
+    // До 5 років включно — дозволені персональні дитячі заняття або молодші групи
+    // з явно вказаним віком (напр. "Молодша група 3-4р", "5-8р").
     if (age <= 5) {
+      if (range != null && range.$1 <= 5 && isChildOnly && !isSplit) {
+        return age >= range.$1 && age <= range.$2;
+      }
       return isIndividual && isChildOnly;
     }
     // З 16 років — дорослий! Заборонено запис у дитячі групи (потрібен окремий дорослий акаунт)
@@ -152,7 +174,6 @@ extension GroupClassAudienceX on GroupClass {
       return false;
     }
     // Від 6 років дозволено індивідуально, в групах та спліт (за діапазоном віку)
-    final range = ageRange;
     if (range == null) return true;
     return age >= range.$1 && age <= range.$2;
   }
@@ -316,11 +337,11 @@ extension GroupClassAudienceX on GroupClass {
 }
 
 (int, int)? parseAgeRange(String text) {
-  final match = RegExp(r'(\d+)\s*[-–]\s*(\d+)', caseSensitive: false).firstMatch(text);
+  final match = RegExp(r'(\d+)(?:\s*[-–]\s*\d+)*\s*[-–]\s*(\d+)', caseSensitive: false).firstMatch(text);
   if (match != null) {
     final min = int.tryParse(match.group(1)!);
     final max = int.tryParse(match.group(2)!);
-    if (min != null && max != null) {
+    if (min != null && max != null && min >= 1 && max >= min && max <= 99) {
       return (min, max);
     }
   }
@@ -381,6 +402,65 @@ extension GroupClassTimezoneX on GroupClass {
     final end = BranchTimezoneHelper.formatTime(endTime,
         branchId: timezone.isNotEmpty ? timezone : branchId, pattern: pattern);
     return '$start - $end';
+  }
+}
+
+/// Єдиний кодек для нормалізації `classes.startTime` та `classes.endTime` у канонічний UTC ISO-8601 (`...Z`).
+/// Підтримує читання `Timestamp`, `DateTime`, UTC ISO-рядків (`...Z` / `+HH:MM`) та legacy локальних ISO-рядків.
+class GroupClassDateCodec {
+  GroupClassDateCodec._();
+
+  static final RegExp _explicitOffsetRegex = RegExp(r'(Z|[+-]\d{2}:?\d{2})$', caseSensitive: false);
+
+  /// Перевірка, чи містить ISO-8601 рядок явну вказівку часового поясу (`Z` або `+02:00`).
+  static bool hasExplicitTimezoneOffset(String iso) {
+    return _explicitOffsetRegex.hasMatch(iso.trim());
+  }
+
+  /// Безпечний парсинг будь-якого представлення дати заняття у канонічний UTC `DateTime`.
+  static DateTime parseUtc(
+    dynamic raw, {
+    String? branchOrTimezone,
+    DateTime? fallback,
+  }) {
+    final effectiveTz = (branchOrTimezone != null && branchOrTimezone.trim().isNotEmpty)
+        ? branchOrTimezone.trim()
+        : 'kyiv';
+
+    if (raw is Timestamp) {
+      return raw.toDate().toUtc();
+    }
+    if (raw is DateTime) {
+      return raw.isUtc ? raw : BranchTimezoneHelper.toUtc(raw, effectiveTz);
+    }
+    if (raw is String) {
+      final trimmed = raw.trim();
+      if (trimmed.isNotEmpty) {
+        final parsed = DateTime.tryParse(trimmed);
+        if (parsed != null) {
+          if (hasExplicitTimezoneOffset(trimmed) || parsed.isUtc) {
+            return parsed.toUtc();
+          }
+          // Legacy naive local ISO string without 'Z' -> interpret in branch wall-clock timezone
+          return BranchTimezoneHelper.toUtc(parsed, effectiveTz);
+        }
+      }
+    }
+    return (fallback ?? DateTime.now()).toUtc();
+  }
+
+  /// Перетворення `DateTime` у канонічний UTC ISO-8601 рядок (`...Z`) для збереження та діапазонних запитів у Firestore.
+  static String toCanonicalUtcIso(DateTime dt, {String? branchOrTimezone}) {
+    return parseUtc(dt, branchOrTimezone: branchOrTimezone).toIso8601String();
+  }
+
+  /// Підготовка `GroupClass` до запису у Firestore із гарантовано канонічними UTC ISO-8601 полями `startTime` / `endTime`.
+  static Map<String, dynamic> toFirestoreMap(GroupClass groupClass) {
+    final map = groupClass.toJson();
+    final effectiveTz = groupClass.timezone.isNotEmpty ? groupClass.timezone : groupClass.branchId;
+    map['startTime'] = toCanonicalUtcIso(groupClass.startTime, branchOrTimezone: effectiveTz);
+    map['endTime'] = toCanonicalUtcIso(groupClass.endTime, branchOrTimezone: effectiveTz);
+    return map;
   }
 }
 

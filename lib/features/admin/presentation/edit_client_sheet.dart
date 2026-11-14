@@ -12,6 +12,7 @@ import 'package:swimming_school_app/features/subscription/models/subscription.da
 
 import 'package:swimming_school_app/features/admin/controllers/admin_dashboard_controller.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
+import 'package:swimming_school_app/features/auth/services/auth_gateway_client.dart';
 import 'package:swimming_school_app/features/parent/models/family.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
 import 'package:swimming_school_app/features/subscription/models/subscription_package.dart';
@@ -78,9 +79,11 @@ class _EditClientSheetState extends ConsumerState<EditClientSheet> {
       text: widget.initialAge?.toString() ?? '',
     );
     _loginIdController = TextEditingController(text: widget.initialLoginId);
-    final rawInitialPassword = widget.initialPassword ?? '1';
+    final rawInitialPassword = (widget.initialPassword ?? '').trim();
     _passwordController = TextEditingController(
-      text: PasswordSecurityHelper.isHashed(rawInitialPassword)
+      text: (rawInitialPassword.isEmpty ||
+              rawInitialPassword == _hashedPasswordPlaceholder ||
+              PasswordSecurityHelper.isHashed(rawInitialPassword))
           ? _hashedPasswordPlaceholder
           : rawInitialPassword,
     );
@@ -155,16 +158,11 @@ class _EditClientSheetState extends ConsumerState<EditClientSheet> {
 
       final age = int.tryParse(_ageController.text.trim());
       final enteredPassword = _passwordController.text.trim();
-      final effectivePassword =
-          (enteredPassword == _hashedPasswordPlaceholder &&
-              widget.initialPassword != null)
-          ? widget.initialPassword!
-          : enteredPassword;
+      final keptMaskedPassword = enteredPassword == _hashedPasswordPlaceholder;
       final updateData = <String, dynamic>{
         'name': _nameController.text.trim(),
         'phone': _phoneController.text.trim(),
         'loginId': _loginIdController.text.trim(),
-        'password': effectivePassword,
         'branchId': _selectedBranchId,
         'branchIds': [_selectedBranchId],
       };
@@ -180,19 +178,31 @@ class _EditClientSheetState extends ConsumerState<EditClientSheet> {
           .set(updateData, SetOptions(merge: true))
           .timeout(const Duration(seconds: 15));
 
+      await AuthGatewayClient.manageCredentials(
+        targetUserId: widget.clientId,
+        loginId: _loginIdController.text.trim(),
+        password: keptMaskedPassword ? null : enteredPassword,
+        role: 'parent',
+        branchId: _selectedBranchId,
+        branchIds: [_selectedBranchId],
+      );
+
       if (branchChanged) {
-        final childrenSnap = await FirebaseFirestore.instance
-            .collection('children')
-            .where('parentId', isEqualTo: widget.clientId)
-            .get();
-        for (final doc in childrenSnap.docs) {
-          await doc.reference.update({'branchId': _selectedBranchId});
-        }
         final familySnap = await FirebaseFirestore.instance
             .collection('families')
             .where('parentIds', arrayContains: widget.clientId)
             .get();
+        final familyUserIds = <String>{widget.clientId};
         for (final doc in familySnap.docs) {
+          final pIds = (doc.data()['parentIds'] as List?)?.map((e) => e.toString()) ?? const [];
+          familyUserIds.addAll(pIds);
+          await doc.reference.update({'branchId': _selectedBranchId});
+        }
+        final childrenSnap = await FirebaseFirestore.instance
+            .collection('children')
+            .where('parentId', whereIn: familyUserIds.toList())
+            .get();
+        for (final doc in childrenSnap.docs) {
           await doc.reference.update({'branchId': _selectedBranchId});
         }
       }
@@ -481,6 +491,8 @@ class _EditClientSheetState extends ConsumerState<EditClientSheet> {
               clientId: widget.clientId,
               clientName: widget.initialName,
               isDark: isDark,
+              parentIds: parentIds,
+              family: family,
             ),
             const SizedBox(height: 32),
             if (_errorMessage != null) ...[

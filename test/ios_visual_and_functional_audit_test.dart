@@ -1,14 +1,46 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:swimming_school_app/core/providers/shared_prefs_provider.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
+import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
+import 'package:swimming_school_app/features/auth/models/app_user.dart';
+import 'package:swimming_school_app/features/auth/presentation/onboarding_screen.dart';
+import 'package:swimming_school_app/features/auth/presentation/role_selection_screen.dart';
 import 'package:swimming_school_app/features/tenancy/models/branch.dart';
 import 'package:swimming_school_app/features/tenancy/models/branch_config.dart';
 import 'package:swimming_school_app/features/tenancy/models/white_label_config.dart';
 import 'package:swimming_school_app/firebase_options.dart';
 
+class _AuditFakeAuthController extends AuthController {
+  final AppUser? _user;
+  _AuditFakeAuthController([this._user]);
+
+  @override
+  AppUser? build() => _user;
+}
+
+class _AuditDiskJsonAssetLoader extends AssetLoader {
+  const _AuditDiskJsonAssetLoader();
+
+  @override
+  Future<Map<String, dynamic>> load(String path, Locale locale) async {
+    final file = File('$path/${locale.languageCode}.json');
+    return jsonDecode(file.readAsStringSync()) as Map<String, dynamic>;
+  }
+}
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    await EasyLocalization.ensureInitialized();
+  });
   group('iOS Visual, Assets & Functional Readiness Audit', () {
     test('1. Translation JSON files are valid and contain all essential keys', () {
       final translationDir = Directory('assets/translations');
@@ -155,123 +187,117 @@ void main() {
       expect(defaultWl.featuresEnabled['multiBranch'], isTrue);
     });
 
-    testWidgets('7. iPhone SE Viewport (375x667) Layout Overflow Prevention', (tester) async {
-      tester.view.physicalSize = const Size(375, 667);
+    Future<void> pumpRealScreen(
+      WidgetTester tester, {
+      required Size viewport,
+      required Widget screen,
+      AppUser? user,
+      Locale startLocale = const Locale('uk'),
+    }) async {
+      tester.view.physicalSize = viewport;
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+
       await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SafeArea(
-              child: SingleChildScrollView(
-                child: Column(
-                  children: [
-                    Container(height: 100, color: Colors.blue),
-                    Container(height: 200, color: Colors.cyan),
-                    Container(height: 300, color: Colors.indigo),
-                  ],
-                ),
+        EasyLocalization(
+          supportedLocales: const [Locale('uk'), Locale('en'), Locale('de'), Locale('ru')],
+          path: 'assets/translations',
+          assetLoader: const _AuditDiskJsonAssetLoader(),
+          fallbackLocale: const Locale('uk'),
+          startLocale: startLocale,
+          saveLocale: false,
+          useOnlyLangCode: true,
+          child: ProviderScope(
+            overrides: [
+              sharedPrefsProvider.overrideWithValue(prefs),
+              authControllerProvider.overrideWith(() => _AuditFakeAuthController(user)),
+            ],
+            child: Builder(
+              builder: (context) => MaterialApp(
+                localizationsDelegates: context.localizationDelegates,
+                supportedLocales: context.supportedLocales,
+                locale: context.locale,
+                home: screen,
               ),
             ),
           ),
         ),
       );
       await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+    }
+
+    testWidgets('7. iPhone SE Viewport (375x667) Real RoleSelectionScreen Overflow Prevention', (tester) async {
+      await pumpRealScreen(
+        tester,
+        viewport: const Size(375, 667),
+        screen: const RoleSelectionScreen(skipSplash: true),
+      );
+      expect(find.byType(RoleSelectionScreen), findsOneWidget);
       expect(tester.takeException(), isNull, reason: 'Must not trigger RenderFlex overflow on iPhone SE');
     });
 
-    testWidgets('8. iPhone 15/16 Viewport (393x852) Layout Sanity', (tester) async {
-      tester.view.physicalSize = const Size(393, 852);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SafeArea(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: const Text('CitySwim iOS Layout Test'),
-              ),
-            ),
-          ),
-        ),
+    testWidgets('8. iPhone 15/16 Viewport (393x852) Real RoleSelectionScreen Layout Sanity', (tester) async {
+      await pumpRealScreen(
+        tester,
+        viewport: const Size(393, 852),
+        screen: const RoleSelectionScreen(skipSplash: true),
+        startLocale: const Locale('en'),
       );
-      await tester.pump();
+      expect(find.byType(RoleSelectionScreen), findsOneWidget);
       expect(tester.takeException(), isNull, reason: 'Must render without errors on iPhone 15');
-      expect(find.text('CitySwim iOS Layout Test'), findsOneWidget);
     });
 
-    testWidgets('9. iPhone Pro Max Viewport (430x932) Layout Sanity', (tester) async {
-      tester.view.physicalSize = const Size(430, 932);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SafeArea(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: const Text('CitySwim Pro Max Layout Test'),
-              ),
-            ),
-          ),
-        ),
+    testWidgets('9. iPhone Pro Max Viewport (430x932) Real OnboardingScreen Layout Sanity', (tester) async {
+      const parentUser = AppUser(
+        id: 'u_ios_pro_max',
+        name: 'Anna Koval',
+        role: UserRole.parent,
+        branchId: 'kyiv',
+        branchIds: ['kyiv'],
       );
-      await tester.pump();
+      await pumpRealScreen(
+        tester,
+        viewport: const Size(430, 932),
+        screen: const OnboardingScreen(),
+        user: parentUser,
+      );
+      expect(find.byType(OnboardingScreen), findsOneWidget);
       expect(tester.takeException(), isNull, reason: 'Must render without errors on iPhone Pro Max');
-      expect(find.text('CitySwim Pro Max Layout Test'), findsOneWidget);
     });
 
-    testWidgets('10. iPhone 17 Viewport (402x874 - 6.3") Layout Sanity', (tester) async {
-      tester.view.physicalSize = const Size(402, 874);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SafeArea(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: const Text('CitySwim iPhone 17 Layout Test'),
-              ),
-            ),
-          ),
-        ),
+    testWidgets('10. iPhone 17 Viewport (402x874 - 6.3") Real OnboardingScreen Layout Sanity (DE)', (tester) async {
+      const viennaParent = AppUser(
+        id: 'u_ios_17',
+        name: 'Lukas Gruber',
+        role: UserRole.parent,
+        branchId: 'vienna',
+        branchIds: ['vienna'],
       );
-      await tester.pump();
+      await pumpRealScreen(
+        tester,
+        viewport: const Size(402, 874),
+        screen: const OnboardingScreen(),
+        user: viennaParent,
+        startLocale: const Locale('de'),
+      );
+      expect(find.byType(OnboardingScreen), findsOneWidget);
       expect(tester.takeException(), isNull, reason: 'Must render seamlessly on iPhone 17 display');
-      expect(find.text('CitySwim iPhone 17 Layout Test'), findsOneWidget);
     });
 
-    testWidgets('11. iPhone 17/18 Pro Max Viewport (440x956 - 6.9") Layout Sanity', (tester) async {
-      tester.view.physicalSize = const Size(440, 956);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SafeArea(
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: const Text('CitySwim iPhone 17/18 Pro Max Layout Test'),
-              ),
-            ),
-          ),
-        ),
+    testWidgets('11. iPhone 17/18 Pro Max Viewport (440x956 - 6.9") Real RoleSelectionScreen Layout Sanity (RU)', (tester) async {
+      await pumpRealScreen(
+        tester,
+        viewport: const Size(440, 956),
+        screen: const RoleSelectionScreen(skipSplash: true),
+        startLocale: const Locale('ru'),
       );
-      await tester.pump();
+      expect(find.byType(RoleSelectionScreen), findsOneWidget);
       expect(tester.takeException(), isNull, reason: 'Must render seamlessly on iPhone 17/18 Pro Max 6.9" display');
-      expect(find.text('CitySwim iPhone 17/18 Pro Max Layout Test'), findsOneWidget);
     });
   });
 }

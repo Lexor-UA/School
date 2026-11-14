@@ -1200,7 +1200,18 @@ class SubscriptionPackageCatalog {
       return kyivPackages;
     }
     if (_customBranchPackages.containsKey(branchId)) {
-      return _customBranchPackages[branchId]!;
+      final existing = _customBranchPackages[branchId]!;
+      final currencyChanged = currency != null &&
+          currency.trim().isNotEmpty &&
+          existing.isNotEmpty &&
+          existing.first.currency.toUpperCase() != currency.trim().toUpperCase();
+      final symbolChanged = currencySymbol != null &&
+          currencySymbol.trim().isNotEmpty &&
+          existing.isNotEmpty &&
+          existing.first.currencySymbol != currencySymbol.trim();
+      if (!currencyChanged && !symbolChanged) {
+        return existing;
+      }
     }
     final pkgs = generateDefaultPackages(
       branchId: branchId,
@@ -1251,5 +1262,32 @@ class SubscriptionPackageCatalog {
   static SubscriptionPackage? getById(String id) {
     final customList = _customBranchPackages.values.expand((l) => l).toList();
     return [...kyivPackages, ...viennaPackages, ...customList].firstWhereOrNull((p) => p.id == id);
+  }
+
+  /// Знайти усі пакети, що відповідають збереженій назві або ID (включно з локалізаціями uk/en/de/ru)
+  static List<SubscriptionPackage> allMatchesByServiceName(String? rawName, {String? branchId}) {
+    final trimmed = rawName?.trim() ?? '';
+    if (trimmed.isEmpty) return const [];
+    final lower = trimmed.toLowerCase();
+    final customList = _customBranchPackages.values.expand((l) => l).toList();
+    final all = [...kyivPackages, ...viennaPackages, ...customList];
+
+    bool matchesPkg(SubscriptionPackage p) =>
+        p.id.toLowerCase() == lower ||
+        p.name.trim().toLowerCase() == lower ||
+        (p.localizedNames?.values.any((v) => v.trim().toLowerCase() == lower) ?? false);
+
+    if (branchId != null && branchId.isNotEmpty) {
+      final branchHits = all.where((p) => p.branchId == branchId && matchesPkg(p)).toList();
+      if (branchHits.isNotEmpty) return branchHits;
+    }
+
+    return all.where(matchesPkg).toList();
+  }
+
+  /// Знайти пакет за збереженою назвою або ID (включно з локалізаціями uk/en/de/ru)
+  static SubscriptionPackage? matchByServiceName(String? rawName, {String? branchId}) {
+    final hits = allMatchesByServiceName(rawName, branchId: branchId);
+    return hits.isEmpty ? null : hits.first;
   }
 }

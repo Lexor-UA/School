@@ -161,8 +161,6 @@ class _ClientFamilySectionState extends ConsumerState<ClientFamilySection> {
                               children: [
                                 Text(
                                   'admin.partner_label'.tr(namedArgs: {'name': partnerName ?? 'common.unknown'.tr()}),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     color: isDark
                                         ? Colors.white
@@ -175,8 +173,6 @@ class _ClientFamilySectionState extends ConsumerState<ClientFamilySection> {
                                     partnerPhone.isNotEmpty)
                                   Text(
                                     partnerPhone,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       color: isDark
                                           ? Colors.white60

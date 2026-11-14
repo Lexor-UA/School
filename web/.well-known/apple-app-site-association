@@ -1,0 +1,23 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appIDs": [
+          "REPLACE_WITH_APPLE_TEAM_ID.city.swim.school"
+        ],
+        "components": [
+          {
+            "/": "/register/*",
+            "comment": "Matches branch onboarding QR links"
+          },
+          {
+            "/": "/payment/*",
+            "comment": "Matches payment return redirects"
+          }
+        ]
+      }
+    ]
+  }
+}
+

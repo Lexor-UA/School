@@ -12,8 +12,10 @@ import 'package:swimming_school_app/features/subscription/controllers/subscripti
 import 'package:swimming_school_app/features/subscription/models/subscription.dart';
 import 'package:swimming_school_app/features/admin/controllers/admin_dashboard_controller.dart';
 import 'package:swimming_school_app/features/admin/controllers/admin_client_operations_controller.dart';
+import 'package:swimming_school_app/core/config/app_environment.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
 import 'package:swimming_school_app/features/auth/models/app_user.dart';
+import 'package:swimming_school_app/features/auth/services/auth_gateway_client.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
 import 'package:swimming_school_app/shared/widgets/theme_header_button.dart';
 import 'add_client_sheet.dart';
@@ -34,7 +36,6 @@ class AdminClientsScreen extends ConsumerStatefulWidget {
 class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
   static final RegExp _whitespaceRegex = RegExp(r'\s+');
   static final RegExp _nonUpperRegex = RegExp(r'[^A-ZА-ЯІЇЄ]');
-  static bool _hasCleanedUpOrphansThisSession = false;
 
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
@@ -58,18 +59,6 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
   @override
   void initState() {
     super.initState();
-    if (!_hasCleanedUpOrphansThisSession) {
-      _hasCleanedUpOrphansThisSession = true;
-      Future.delayed(const Duration(milliseconds: 2500), () {
-        if (!mounted) return;
-        ref.read(familyControllerProvider).cleanupOrphanedFamilies();
-        FirebaseFirestore.instance.collection('users').where('role', isEqualTo: 'staff_auth').get().then((snap) {
-          for (final doc in snap.docs) {
-            doc.reference.delete().catchError((_) {});
-          }
-        }).catchError((_) {});
-      });
-    }
   }
 
   @override
@@ -79,9 +68,13 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
   }
 
   void _copyCredentials(String loginId, String name, [String password = '1']) {
-    final displayPassword = PasswordSecurityHelper.isHashed(password)
-        ? '1 (або змінений клієнтом)'
-        : password;
+    final trimmedPass = password.trim();
+    final isMasked = trimmedPass.isEmpty ||
+        trimmedPass == PasswordSecurityHelper.maskedPlaceholder ||
+        PasswordSecurityHelper.isHashed(trimmedPass);
+    final displayPassword = isMasked
+        ? 'owner.staff.password_hidden_copy_hint'.tr()
+        : trimmedPass;
     Clipboard.setData(ClipboardData(text: '${'admin.clients_login_label'.tr()}$loginId\n${'admin.clients_password_label'.tr()}$displayPassword'));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -464,7 +457,7 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                                                             : unknownLabel));
                                                 final phone = data['phone'] ?? noPhoneLabel;
                                                 final loginId = data['loginId'] ?? notAssignedLabel;
-                                                final password = (data['password'] as String?) ?? '1';
+                                                final password = PasswordSecurityHelper.maskedPlaceholder;
                                                 final age = data['age'] is int ? data['age'] as int : int.tryParse(data['age']?.toString() ?? '');
 
                                                 final userSubs = subsByUserId[clientId] ?? const <Subscription>[];
@@ -552,15 +545,16 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                   'admin.clients_title'.tr(),
                   style: TextStyle(
                     color: currentTheme.isDark ? Colors.white : currentTheme.textPrimary,
-                    fontSize: 21,
+                    fontSize: 20,
                     fontWeight: FontWeight.w900,
                     letterSpacing: -0.3,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 3),
-                Row(
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 7,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
@@ -586,17 +580,12 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 7),
-                    Expanded(
-                      child: Text(
-                        'admin.clients_subtitle'.tr(),
-                        style: TextStyle(
-                          color: currentTheme.isDark ? const Color(0xFF94A3B8) : currentTheme.textSecondary,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                    Text(
+                      'admin.clients_subtitle'.tr(),
+                      style: TextStyle(
+                        color: currentTheme.isDark ? const Color(0xFF94A3B8) : currentTheme.textSecondary,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
@@ -1003,8 +992,6 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                                     fontWeight: FontWeight.w900,
                                     letterSpacing: -0.2,
                                   ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                               const SizedBox(width: 8),
@@ -1231,7 +1218,7 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                               ),
                               TextSpan(text: '   |   ${'admin.clients_password_label'.tr()}'),
                               TextSpan(
-                                text: password,
+                                text: PasswordSecurityHelper.maskForDisplay(password),
                                 style: TextStyle(
                                   color: currentTheme.isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706),
                                   fontWeight: FontWeight.w800,
@@ -1417,8 +1404,6 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                               fontWeight: FontWeight.w700,
                               height: 1.25,
                             ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -1691,71 +1676,80 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                 ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 20),
-              InkWell(
-                onTap: () async {
-                  HapticFeedback.mediumImpact();
-                  try {
-                    final targetBranch = (activeBranchId == null || activeBranchId.isEmpty || activeBranchId == 'all') ? 'kyiv' : activeBranchId;
-                    final demoClient = {
-                      'id': 'demo_client',
-                      'name': 'Олександр Спіян',
-                      'role': 'parent',
-                      'phone': '+380685566322',
-                      'loginId': 'client',
-                      'password': '1',
-                      'avatarUrl': 'https://ui-avatars.com/api/?name=Oleksandr+Spiian&background=0284c7&color=ffffff',
-                      'branchId': targetBranch,
-                      'branchIds': [targetBranch],
-                      'organizationId': 'cityswim',
-                      'createdAt': FieldValue.serverTimestamp(),
-                    };
-                    await FirebaseFirestore.instance.collection('users').doc('demo_client').set(demoClient, SetOptions(merge: true));
-                    if (mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('admin.clients_demo_restored_msg'.tr()),
-                          backgroundColor: const Color(0xFF10B981),
-                          behavior: SnackBarBehavior.floating,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
+              if (!AppEnvironmentConfig.current.isProduction) ...[
+                const SizedBox(height: 20),
+                InkWell(
+                  onTap: () async {
+                    HapticFeedback.mediumImpact();
+                    try {
+                      final targetBranch = (activeBranchId == null || activeBranchId.isEmpty || activeBranchId == 'all') ? 'kyiv' : activeBranchId;
+                      final demoClient = {
+                        'id': 'demo_client',
+                        'name': 'Олександр Спіян',
+                        'role': 'parent',
+                        'phone': '+380685566322',
+                        'loginId': 'client',
+                        'avatarUrl': 'https://ui-avatars.com/api/?name=Oleksandr+Spiian&background=0284c7&color=ffffff',
+                        'branchId': targetBranch,
+                        'branchIds': [targetBranch],
+                        'organizationId': 'cityswim',
+                        'createdAt': FieldValue.serverTimestamp(),
+                      };
+                      await FirebaseFirestore.instance.collection('users').doc('demo_client').set(demoClient, SetOptions(merge: true));
+                      await AuthGatewayClient.manageCredentials(
+                        targetUserId: 'demo_client',
+                        loginId: 'client',
+                        password: '1',
+                        role: 'parent',
+                        branchId: targetBranch,
+                        branchIds: [targetBranch],
                       );
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('admin.clients_demo_restored_msg'.tr()),
+                            backgroundColor: const Color(0xFF10B981),
+                            behavior: SnackBarBehavior.floating,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          ),
+                        );
+                      }
+                    } catch (e) {
+                      debugPrint('Error restoring demo client: $e');
                     }
-                  } catch (e) {
-                    debugPrint('Error restoring demo client: $e');
-                  }
-                },
-                borderRadius: BorderRadius.circular(14),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: currentTheme.accentGradient),
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: [
-                      BoxShadow(
-                        color: currentTheme.accentPrimary.withValues(alpha: 0.35),
-                        blurRadius: 10,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(LucideIcons.userCheck, size: 16, color: Colors.white),
-                      const SizedBox(width: 8),
-                      Text(
-                        'admin.clients_restore_demo_btn'.tr(),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
+                  },
+                  borderRadius: BorderRadius.circular(14),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(colors: currentTheme.accentGradient),
+                      borderRadius: BorderRadius.circular(14),
+                      boxShadow: [
+                        BoxShadow(
+                          color: currentTheme.accentPrimary.withValues(alpha: 0.35),
+                          blurRadius: 10,
+                          offset: const Offset(0, 3),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(LucideIcons.userCheck, size: 16, color: Colors.white),
+                        const SizedBox(width: 8),
+                        Text(
+                          'admin.clients_restore_demo_btn'.tr(),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
+              ],
               const SizedBox(height: 10),
               TextButton.icon(
                 onPressed: () {
@@ -1869,8 +1863,6 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                 fontSize: 12.5,
               ),
               textAlign: TextAlign.center,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
             ),
             const SizedBox(height: 16),
             ElevatedButton.icon(

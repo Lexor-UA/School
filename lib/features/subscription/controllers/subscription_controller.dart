@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:swimming_school_app/core/providers/shared_prefs_provider.dart';
 import 'package:swimming_school_app/features/subscription/models/subscription.dart';
+import 'package:swimming_school_app/features/subscription/models/subscription_package.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:swimming_school_app/features/parent/controllers/family_controller.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
 import 'package:swimming_school_app/features/auth/models/app_user.dart';
 import 'package:swimming_school_app/features/schedule/models/group_class.dart';
+import 'package:swimming_school_app/features/schedule/services/schedule_domain_engine.dart';
 import 'package:swimming_school_app/features/coach/models/qr_check_in_result.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:swimming_school_app/features/tenancy/services/branch_data_integrity_validator.dart';
@@ -19,7 +22,6 @@ part 'subscription_controller.g.dart';
 @Riverpod(keepAlive: true)
 class SubscriptionController extends _$SubscriptionController {
   StreamSubscription<QuerySnapshot>? _subSubscription;
-  final Set<String> _attemptedSubIds = {};
 
   @override
   List<Subscription> build() {
@@ -56,22 +58,29 @@ class SubscriptionController extends _$SubscriptionController {
     required Family? family,
   }) {
     _subSubscription?.cancel();
+    if (user == null) {
+      Future.microtask(() => state = const <Subscription>[]);
+      return;
+    }
 
     Query<Map<String, dynamic>> query = FirebaseFirestore.instance.collection('subscriptions');
 
-    if (user != null) {
-      if (isParent) {
-        final relevantUserIds = <String>{
-          user.id,
-          if (family != null) ...family.parentIds,
-        }.toList();
-        if (relevantUserIds.length == 1) {
-          query = query.where('userId', isEqualTo: relevantUserIds.first);
-        } else if (relevantUserIds.length > 1) {
-          query = query.where('userId', whereIn: relevantUserIds);
-        }
-      } else if (!isAllLocations && activeBranchId != null) {
-        query = query.where('branchId', isEqualTo: activeBranchId);
+    if (isParent) {
+      final relevantUserIds = <String>{
+        user.id,
+        if (family != null) ...family.parentIds,
+      }.where((id) => id.trim().isNotEmpty).take(10).toList();
+      if (relevantUserIds.length == 1) {
+        query = query.where('userId', isEqualTo: relevantUserIds.first);
+      } else if (relevantUserIds.length > 1) {
+        query = query.where('userId', whereIn: relevantUserIds);
+      }
+    } else if (!isAllLocations) {
+      final effectiveBranch = (activeBranchId != null && activeBranchId.isNotEmpty)
+          ? activeBranchId
+          : (!user.isOwnerOrSuperAdmin && user.branchId.isNotEmpty ? user.branchId : null);
+      if (effectiveBranch != null) {
+        query = query.where('branchId', isEqualTo: effectiveBranch);
       }
     }
 
@@ -135,20 +144,6 @@ class SubscriptionController extends _$SubscriptionController {
           debugPrint('Failed to auto-heal subscription ${sub.id}: $e');
         });
       }
-
-      // Auto-extend single-class subscriptions to 1 year if they were created with short 1-2 days validity
-      if (sub.isActive && sub.totalClasses == 1 && sub.expiryDate != null && !_attemptedSubIds.contains(sub.id)) {
-        final daysUntilExpiry = sub.expiryDate!.difference(now).inDays;
-        if (daysUntilExpiry < 30) {
-          _attemptedSubIds.add(sub.id);
-          final oneYearFromNow = now.add(const Duration(days: 365));
-          FirebaseFirestore.instance.collection('subscriptions').doc(sub.id).update({
-            'expiryDate': Timestamp.fromDate(oneYearFromNow),
-          }).catchError((e) {
-            debugPrint('Failed to extend single pass subscription ${sub.id}: $e');
-          });
-        }
-      }
     }
   }
 
@@ -171,7 +166,10 @@ class SubscriptionController extends _$SubscriptionController {
     return state.any((sub) {
       final subOwner = (sub.ownerName ?? '').replaceAll(RegExp(r'\s*\([я|i|me]\)', caseSensitive: false), '').trim().toLowerCase();
       final matchesOwner = subOwner == cleanOwner || (subOwner.isEmpty && sub.userId == userId);
-      final isSubActive = sub.isActive && sub.remainingClasses > 0 && (sub.expiryDate == null || sub.expiryDate!.isAfter(now));
+      final isSubActive = sub.isActive &&
+          !sub.pendingApproval &&
+          sub.remainingClasses > 0 &&
+          (sub.expiryDate == null || sub.expiryDate!.isAfter(now));
       if (!isSubActive) return false;
 
       final isCompatibleUser = effectiveFamilyIds.contains(sub.userId);
@@ -180,15 +178,25 @@ class SubscriptionController extends _$SubscriptionController {
     });
   }
 
-  Subscription? getActiveSubscriptionForOwner(String userId, String ownerName, {bool isSplit = false, List<String>? familyUserIds}) {
+  Subscription? getActiveSubscriptionForOwner(
+    String userId,
+    String ownerName, {
+    bool isSplit = false,
+    bool? isIndividual,
+    List<String>? familyUserIds,
+  }) {
     final now = DateTime.now();
     final effectiveFamilyIds = _resolveFamilyUserIds(userId, familyUserIds);
     final cleanOwner = ownerName.replaceAll(RegExp(r'\s*\([я|i|me]\)', caseSensitive: false), '').trim().toLowerCase();
 
     try {
       return state.firstWhere((sub) {
+        if (sub.pendingApproval) return false;
         if (isSplit && !sub.isSplitSubscription) return false;
         if (!isSplit && sub.isSplitSubscription) return false;
+        if (!isSplit && isIndividual != null && sub.isIndividualSubscription != isIndividual) {
+          return false;
+        }
 
         final subOwner = (sub.ownerName ?? '').replaceAll(RegExp(r'\s*\([я|i|me]\)', caseSensitive: false), '').trim().toLowerCase();
         final matchesOwner = subOwner == cleanOwner || (subOwner.isEmpty && sub.userId == userId);
@@ -204,13 +212,23 @@ class SubscriptionController extends _$SubscriptionController {
     }
   }
 
-  Subscription? getSubscriptionForOwner(String userId, String ownerName, {bool? isAdult, bool isSplit = false, List<String>? familyUserIds}) {
+  Subscription? getSubscriptionForOwner(
+    String userId,
+    String ownerName, {
+    bool? isAdult,
+    bool isSplit = false,
+    bool? isIndividual,
+    List<String>? familyUserIds,
+  }) {
     final effectiveFamilyIds = _resolveFamilyUserIds(userId, familyUserIds);
 
     final userSubs = state.where((sub) {
-      if (!sub.isActive || sub.remainingClasses <= 0) return false;
+      if (!sub.isActive || sub.pendingApproval || sub.remainingClasses <= 0) return false;
       if (isSplit && !sub.isSplitSubscription) return false;
       if (!isSplit && sub.isSplitSubscription) return false;
+      if (!isSplit && isIndividual != null && sub.isIndividualSubscription != isIndividual) {
+        return false;
+      }
 
       return effectiveFamilyIds.contains(sub.userId);
     }).toList();
@@ -219,24 +237,17 @@ class SubscriptionController extends _$SubscriptionController {
 
     final cleanOwner = ownerName.replaceAll(RegExp(r'\s*\([я|i|me]\)', caseSensitive: false), '').trim().toLowerCase();
 
-    // 1. Direct owner match
-    try {
-      final directMatch = userSubs.firstWhere((sub) {
-        final subOwner = (sub.ownerName ?? '').replaceAll(RegExp(r'\s*\([я|i|me]\)', caseSensitive: false), '').trim().toLowerCase();
-        return subOwner == cleanOwner || (subOwner.isEmpty && sub.userId == userId);
-      });
+    // 1. Direct owner match (checking ALL matching passes for this owner in case one is child/adult incompatible)
+    for (final directMatch in userSubs) {
+      final subOwner = (directMatch.ownerName ?? '').replaceAll(RegExp(r'\s*\([я|i|me]\)', caseSensitive: false), '').trim().toLowerCase();
+      final isDirect = subOwner == cleanOwner || (subOwner.isEmpty && directMatch.userId == userId);
+      if (!isDirect) continue;
       if (isAdult != null) {
-        if (isAdult && directMatch.isChildOnlySubscription) {
-          // Incompatible: adult cannot use strictly child-only subscription
-        } else if (!isAdult && directMatch.isAdultOnlySubscription) {
-          // Incompatible: child cannot use strictly adult-only subscription
-        } else {
-          return directMatch;
-        }
-      } else {
-        return directMatch;
+        if (isAdult && directMatch.isChildOnlySubscription) continue;
+        if (!isAdult && directMatch.isAdultOnlySubscription) continue;
       }
-    } catch (_) {}
+      return directMatch;
+    }
 
     // 2. Generic owner matching
     if (isSplit) {
@@ -317,6 +328,7 @@ class SubscriptionController extends _$SubscriptionController {
     int subIndex = state.indexWhere((sub) =>
         (sub.userId == cleanCode || sub.id == cleanCode) &&
         sub.isActive &&
+        !sub.pendingApproval &&
         sub.remainingClasses > 0 &&
         (targetBranchId == null || sub.branchId == targetBranchId));
 
@@ -355,6 +367,7 @@ class SubscriptionController extends _$SubscriptionController {
           subIndex = state.indexWhere((sub) =>
               sub.userId == resolvedUserId &&
               sub.isActive &&
+              !sub.pendingApproval &&
               sub.remainingClasses > 0 &&
               (targetBranchId == null || sub.branchId == targetBranchId));
         }
@@ -366,6 +379,7 @@ class SubscriptionController extends _$SubscriptionController {
     if (subIndex == -1) return false;
 
     final sub = state[subIndex];
+    if (sub.pendingApproval || !sub.isActive) return false;
     if (targetBranchId != null && sub.branchId != targetBranchId) {
       return false;
     }
@@ -376,8 +390,12 @@ class SubscriptionController extends _$SubscriptionController {
         final subDoc = await transaction.get(subRef);
         
         if (!subDoc.exists) return false;
+        final subData = subDoc.data() ?? const <String, dynamic>{};
+        if (subData['pendingApproval'] == true || subData['isActive'] == false) {
+          return false;
+        }
         
-        final currentRemaining = subDoc.data()?['remainingClasses'] as int? ?? 0;
+        final currentRemaining = subData['remainingClasses'] as int? ?? 0;
         if (currentRemaining <= 0) return false;
         
         final newRemaining = currentRemaining - 1;
@@ -568,10 +586,10 @@ class SubscriptionController extends _$SubscriptionController {
       // Try direct sub ID or user ID
       final matchingSubs = state.where((s) => s.id == cleanCode || s.userId == cleanCode).toList();
       if (matchingSubs.isNotEmpty) {
-        // Prioritize compatible subscription
+        // Prioritize compatible active non-pending subscription
         try {
           targetSub = matchingSubs.firstWhere(
-            (s) => s.isActive && s.remainingClasses > 0 && canSubscriptionBeUsedForClass(s, targetClass),
+            (s) => !s.pendingApproval && s.isActive && s.remainingClasses > 0 && canSubscriptionBeUsedForClass(s, targetClass),
           );
         } catch (_) {
           targetSub = matchingSubs.first;
@@ -613,7 +631,7 @@ class SubscriptionController extends _$SubscriptionController {
             if (userSubs.isNotEmpty) {
               try {
                 targetSub = userSubs.firstWhere(
-                  (s) => s.isActive && s.remainingClasses > 0 && canSubscriptionBeUsedForClass(s, targetClass),
+                  (s) => !s.pendingApproval && s.isActive && s.remainingClasses > 0 && canSubscriptionBeUsedForClass(s, targetClass),
                 );
               } catch (_) {
                 targetSub = userSubs.first;
@@ -651,23 +669,42 @@ class SubscriptionController extends _$SubscriptionController {
         classTitle: targetClass.title,
         subServiceName: sub.serviceName,
         remainingClasses: sub.remainingClasses,
-        message: integrityResult.errorMessage ?? 'Перепустку заблоковано через міжфіліальну ізоляцію.',
+        message: integrityResult.errorMessage ??
+            _trOrFallback(
+              'qr_checkin.cross_branch_blocked',
+              const {},
+              'Перепустку заблоковано через міжфіліальну ізоляцію.',
+            ),
       );
     }
 
     // 3. Service compatibility check
     if (!canSubscriptionBeUsedForClass(sub, targetClass)) {
-      final serviceTitle = sub.serviceName ?? 'Невідомий';
+      String activeLang = 'uk';
+      try {
+        final rawLocale = Intl.defaultLocale ??
+            ref.read(sharedPrefsProvider).getString('locale') ??
+            'uk';
+        activeLang = rawLocale.split(RegExp(r'[_-]')).first.toLowerCase();
+      } catch (_) {}
+      final rawService = sub.serviceName?.trim() ?? '';
+      final serviceTitle = rawService.isNotEmpty
+          ? SubscriptionPackageCatalog.localizeServiceName(
+              rawService,
+              activeLang,
+            )
+          : _trOrFallback('qr_checkin.unknown_service', const {}, 'Невідомий');
+      final localizedClassTitle = targetClass.localizedTitle(activeLang);
       return QrCheckInResult(
         status: QrCheckInStatus.wrongService,
         studentName: sub.ownerName,
-        classTitle: targetClass.title,
-        subServiceName: sub.serviceName,
+        classTitle: localizedClassTitle,
+        subServiceName: serviceTitle,
         remainingClasses: sub.remainingClasses,
         message: _trOrFallback(
           'qr_checkin.wrong_service',
-          {'service': serviceTitle, 'title': targetClass.title},
-          'Абонемент "$serviceTitle" не відповідає типу заняття "${targetClass.title}".',
+          {'service': serviceTitle, 'title': localizedClassTitle},
+          'Абонемент "$serviceTitle" не відповідає типу заняття "$localizedClassTitle".',
         ),
       );
     }
@@ -718,7 +755,8 @@ class SubscriptionController extends _$SubscriptionController {
           .get();
 
       for (final doc in [...byParentId.docs, ...byParentIds.docs]) {
-        final cName = (doc.data()['name'] as String?)?.trim() ?? 'Учень';
+        final cName = (doc.data()['name'] as String?)?.trim() ??
+            _trOrFallback('qr_checkin.default_student', const {}, 'Учень');
         familyChildrenById[doc.id] = cName;
       }
 
@@ -751,7 +789,8 @@ class SubscriptionController extends _$SubscriptionController {
             .where('parentId', isEqualTo: memberId)
             .get();
         for (final doc in partnerChildren.docs) {
-          final cName = (doc.data()['name'] as String?)?.trim() ?? 'Учень';
+          final cName = (doc.data()['name'] as String?)?.trim() ??
+              _trOrFallback('qr_checkin.default_student', const {}, 'Учень');
           familyChildrenById[doc.id] = cName;
         }
       }
@@ -787,11 +826,14 @@ class SubscriptionController extends _$SubscriptionController {
     }
 
     if (studentName.isEmpty || studentName.toLowerCase() == 'всі') {
+      final defaultClientLabel =
+          _trOrFallback('auth.default_client', const {}, 'Клієнт');
       try {
         final userDoc = await FirebaseFirestore.instance.collection('users').doc(sub.userId).get();
-        studentName = (userDoc.data()?['name'] as String?)?.trim() ?? 'Клієнт';
+        studentName =
+            (userDoc.data()?['name'] as String?)?.trim() ?? defaultClientLabel;
       } catch (_) {
-        studentName = 'Клієнт';
+        studentName = defaultClientLabel;
       }
     }
 
@@ -811,7 +853,11 @@ class SubscriptionController extends _$SubscriptionController {
             status: QrCheckInStatus.notFound,
             studentName: studentName,
             classTitle: targetClass.title,
-            message: 'Заняття не знайдено в системі.',
+            message: _trOrFallback(
+              'qr_checkin.class_not_found',
+              const {},
+              'Заняття не знайдено в системі.',
+            ),
           );
           return;
         }
@@ -819,167 +865,78 @@ class SubscriptionController extends _$SubscriptionController {
         final classData = Map<String, dynamic>.from(classSnapshot.data() ?? {});
         final liveAttended = List<String>.from((classData['attendedChildIds'] as List?) ?? []);
         final liveEnrolled = List<String>.from((classData['enrolledChildIds'] as List?) ?? []);
-        final bookedMap = Map<String, dynamic>.from((classData['bookedSubscriptions'] as Map?) ?? {});
+        final rawBookedMap = (classData['bookedSubscriptions'] as Map?) ?? {};
+        final bookedMap = <String, String>{
+          for (final entry in rawBookedMap.entries)
+            entry.key.toString(): entry.value.toString(),
+        };
 
-        // Smart resolution for multi-child families & Split subscriptions:
-        // 1) Find all enrolled participants on this class tied to this subscription or family
-        final candidateEnrolledIds = liveEnrolled.where((id) {
-          return bookedMap[id] == sub.id ||
-              familyChildrenById.containsKey(id) ||
-              id == attendeeId ||
-              id == sub.userId;
-        }).toList();
+        final isPreBookedCandidate = liveEnrolled.any((id) =>
+            bookedMap[id] == sub.id ||
+            familyChildrenById.containsKey(id) ||
+            id == attendeeId ||
+            id == sub.userId);
 
-        if (candidateEnrolledIds.isNotEmpty) {
-          // Prefer a pre-booked participant who has NOT been marked present yet
-          final unAttendedId = candidateEnrolledIds.firstWhere(
-            (id) => !liveAttended.contains(id),
-            orElse: () => candidateEnrolledIds.first,
-          );
-          attendeeId = unAttendedId;
-          if (familyChildrenById.containsKey(unAttendedId)) {
-            studentName = familyChildrenById[unAttendedId]!;
-          }
-        } else if (attendeeId == sub.userId && familyChildrenById.isNotEmpty) {
-          // Walk-in for a family with multiple children: pick the first child not yet in liveAttended
-          final unAttendedChild = familyChildrenById.keys.firstWhere(
-            (id) => !liveAttended.contains(id),
-            orElse: () => familyChildrenById.keys.first,
-          );
-          attendeeId = unAttendedChild;
-          studentName = familyChildrenById[unAttendedChild]!;
-        } else if (liveAttended.contains(attendeeId) && familyChildrenById.length > 1) {
-          // Walk-in Split or second sibling check-in on the same subscription
-          final nextChildId = familyChildrenById.keys.firstWhere(
-            (id) => !liveAttended.contains(id),
-            orElse: () => attendeeId,
-          );
-          if (nextChildId != attendeeId) {
-            attendeeId = nextChildId;
-            studentName = familyChildrenById[nextChildId]!;
-          }
-        }
-
-        // Anti-duplicate attendance: check if resolved attendee is already attended
-        if (liveAttended.contains(attendeeId)) {
-          final currentRem = subSnapshot.exists ? (subSnapshot.data()?['remainingClasses'] as int? ?? sub.remainingClasses) : sub.remainingClasses;
+        if (!isPreBookedCandidate && !subSnapshot.exists) {
           transactionResult = QrCheckInResult(
-            status: QrCheckInStatus.alreadyAttended,
+            status: QrCheckInStatus.notFound,
             studentName: studentName,
             classTitle: targetClass.title,
-            subServiceName: sub.serviceName,
-            remainingClasses: currentRem,
             message: _trOrFallback(
-              'qr_checkin.already_attended',
-              {'name': studentName},
-              '$studentName вже відмічений(-а) на цьому занятті. Повторне списання заблоковано.',
+              'qr_checkin.sub_not_found_db',
+              const {},
+              'Абонемент не знайдено у базі даних.',
             ),
           );
           return;
         }
 
-        final bool isPreBooked = liveEnrolled.contains(attendeeId);
+        final subData = subSnapshot.exists
+            ? Map<String, dynamic>.from(subSnapshot.data() ?? {})
+            : <String, dynamic>{};
+        final liveRemaining = subSnapshot.exists
+            ? (subData['remainingClasses'] as int? ?? sub.remainingClasses)
+            : sub.remainingClasses;
+        final liveIsActive = subSnapshot.exists
+            ? (subData['isActive'] as bool? ?? sub.isActive)
+            : sub.isActive;
+        final livePendingApproval = subSnapshot.exists
+            ? (subData['pendingApproval'] as bool? ?? sub.pendingApproval)
+            : sub.pendingApproval;
+        final effectiveServiceName =
+            (subData['serviceName'] as String?) ?? sub.serviceName;
 
-        if (isPreBooked) {
-          // --- CASE A: Student was pre-booked (1 pass was already deducted at booking) ---
-          // DO NOT deduct again! Only register attendance.
-          final currentRem = subSnapshot.exists ? (subSnapshot.data()?['remainingClasses'] as int? ?? sub.remainingClasses) : sub.remainingClasses;
-          final updatedAttended = List<String>.from(liveAttended)..add(attendeeId);
+        final evaluation = ScheduleDomainEngine.evaluateQrCheckIn(
+          targetClass: targetClass,
+          subscription: sub.copyWith(
+            serviceName: effectiveServiceName,
+            pendingApproval: livePendingApproval,
+          ),
+          liveRemainingClasses: liveRemaining,
+          liveIsSubActive: liveIsActive && !livePendingApproval,
+          initialAttendeeId: attendeeId,
+          initialStudentName: studentName,
+          liveEnrolledChildIds: liveEnrolled,
+          liveAttendedChildIds: liveAttended,
+          liveBookedSubscriptions: bookedMap,
+          familyChildrenById: familyChildrenById,
+          maxCapacityOverride: (classData['maxCapacity'] as int?) ?? targetClass.maxCapacity,
+          livePendingApproval: livePendingApproval,
+        );
 
-          transaction.update(classRef, {
-            'attendedChildIds': updatedAttended,
-          });
-
-          transactionResult = QrCheckInResult(
-            status: QrCheckInStatus.success,
-            studentName: studentName,
-            classTitle: targetClass.title,
-            subServiceName: sub.serviceName,
-            remainingClasses: currentRem,
-            message: _trOrFallback(
-              'qr_checkin.prebooked_success',
-              {'name': studentName, 'remaining': currentRem.toString()},
-              'Присутність для $studentName підтверджено (за попереднім записом). Залишок: $currentRem',
-            ),
-          );
-        } else {
-          // --- CASE B: Drop-in (Student was NOT pre-booked) ---
-          final maxCap = (classData['maxCapacity'] as int?) ?? targetClass.maxCapacity;
-          if (liveEnrolled.length >= maxCap) {
-            transactionResult = QrCheckInResult(
-              status: QrCheckInStatus.wrongService,
-              studentName: studentName,
-              classTitle: targetClass.title,
-              subServiceName: sub.serviceName,
-              remainingClasses: sub.remainingClasses,
-              message: _trOrFallback(
-                'qr_checkin.class_full',
-                {'max': maxCap.toString()},
-                'Група заповнена ($maxCap/$maxCap). Вільних місць для додаткового запису немає.',
-              ),
-            );
-            return;
-          }
-
-          if (!subSnapshot.exists) {
-            transactionResult = QrCheckInResult(
-              status: QrCheckInStatus.notFound,
-              studentName: studentName,
-              classTitle: targetClass.title,
-              message: 'Абонемент не знайдено у базі даних.',
-            );
-            return;
-          }
-
-          final subData = Map<String, dynamic>.from(subSnapshot.data() ?? {});
-          final currentRem = subData['remainingClasses'] as int? ?? 0;
-          final isActive = subData['isActive'] as bool? ?? false;
-
-          if (currentRem <= 0 || !isActive) {
-            transactionResult = QrCheckInResult(
-              status: QrCheckInStatus.expiredOrEmpty,
-              studentName: studentName,
-              classTitle: targetClass.title,
-              subServiceName: sub.serviceName,
-              remainingClasses: currentRem,
-              message: 'На абонементі вичерпано всі заняття (залишок: $currentRem).',
-            );
-            return;
-          }
-
-          final newRemaining = currentRem - 1;
-          final newIsActive = newRemaining > 0;
-
-          // 1. Deduct pass from subscription
+        transactionResult = evaluation.result;
+        if (evaluation.shouldUpdateSubscription) {
           transaction.update(subRef, {
-            'remainingClasses': newRemaining,
-            'isActive': newIsActive,
+            'remainingClasses': evaluation.updatedRemainingClasses,
+            'isActive': evaluation.updatedIsSubActive,
           });
-
-          // 2. Enroll and mark attendance on class
-          final updatedEnrolled = List<String>.from(liveEnrolled)..add(attendeeId);
-          final updatedAttended = List<String>.from(liveAttended)..add(attendeeId);
-          final bookedMap = Map<String, dynamic>.from((classData['bookedSubscriptions'] as Map?) ?? {});
-          bookedMap[attendeeId] = sub.id;
-
+        }
+        if (evaluation.shouldUpdateClass) {
           transaction.update(classRef, {
-            'enrolledChildIds': updatedEnrolled,
-            'attendedChildIds': updatedAttended,
-            'bookedSubscriptions': bookedMap,
+            'enrolledChildIds': evaluation.updatedEnrolledChildIds,
+            'attendedChildIds': evaluation.updatedAttendedChildIds,
+            'bookedSubscriptions': evaluation.updatedBookedSubscriptions,
           });
-
-          transactionResult = QrCheckInResult(
-            status: QrCheckInStatus.success,
-            studentName: studentName,
-            classTitle: targetClass.title,
-            subServiceName: sub.serviceName,
-            remainingClasses: newRemaining,
-            message: _trOrFallback(
-              'qr_checkin.dropin_success',
-              {'name': studentName, 'remaining': newRemaining.toString()},
-              'Заняття успішно списано для $studentName (Drop-in). Залишок: $newRemaining',
-            ),
-          );
         }
       });
 
@@ -1001,7 +958,11 @@ class SubscriptionController extends _$SubscriptionController {
         status: QrCheckInStatus.notFound,
         studentName: studentName,
         classTitle: targetClass.title,
-        message: 'Не вдалося виконати операцію чек-іну.',
+        message: _trOrFallback(
+          'qr_checkin.checkin_failed',
+          const {},
+          'Не вдалося виконати операцію чек-іну.',
+        ),
       );
     } catch (e) {
       debugPrint('Error in atomic QR check-in: $e');
@@ -1009,7 +970,11 @@ class SubscriptionController extends _$SubscriptionController {
         status: QrCheckInStatus.notFound,
         studentName: studentName,
         classTitle: targetClass.title,
-        message: 'Помилка збереження списання: $e',
+        message: _trOrFallback(
+          'qr_checkin.checkin_save_error',
+          {'error': '$e'},
+          'Помилка збереження списання: $e',
+        ),
       );
     }
   }

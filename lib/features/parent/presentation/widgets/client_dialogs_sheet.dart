@@ -34,11 +34,15 @@ class ClientDialogsSheet extends ConsumerStatefulWidget {
 class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
   String _formatTime(DateTime time) {
     final now = DateTime.now();
-    if (now.year == time.year && now.month == time.month && now.day == time.day) {
+    if (now.year == time.year &&
+        now.month == time.month &&
+        now.day == time.day) {
       return DateFormat('HH:mm').format(time);
     }
     final yesterday = now.subtract(const Duration(days: 1));
-    if (yesterday.year == time.year && yesterday.month == time.month && yesterday.day == time.day) {
+    if (yesterday.year == time.year &&
+        yesterday.month == time.month &&
+        yesterday.day == time.day) {
       return 'chat.yesterday'.tr();
     }
     return DateFormat('dd.MM').format(time);
@@ -65,7 +69,9 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
     // Find coaches from enrolled classes
     final Map<String, (String coachName, String classTitle)> myCoachesMap = {};
     for (final c in schedule) {
-      final isEnrolled = c.enrolledChildIds.any((id) => myFamilyIds.contains(id));
+      final isEnrolled = c.enrolledChildIds.any(
+        (id) => myFamilyIds.contains(id),
+      );
       if (isEnrolled &&
           c.coachId.isNotEmpty &&
           c.coachName.isNotEmpty &&
@@ -104,7 +110,9 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                         ],
                   stops: isLight ? const [0.0, 0.55, 1.0] : null,
                 ),
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(32),
+                ),
                 border: Border.all(
                   color: isLight
                       ? Colors.white
@@ -113,8 +121,11 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
-                        .withValues(alpha: 0.20),
+                    color:
+                        (isLight
+                                ? const Color(0xFF0284C7)
+                                : const Color(0xFF00E5FF))
+                            .withValues(alpha: 0.20),
                     blurRadius: 30,
                     offset: const Offset(0, -6),
                   ),
@@ -152,30 +163,46 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
                                 colors: isLight
-                                    ? const [Color(0xFF38BDF8), Color(0xFF0284C7)]
-                                    : const [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                                    ? const [
+                                        Color(0xFF38BDF8),
+                                        Color(0xFF0284C7),
+                                      ]
+                                    : const [
+                                        Color(0xFF00E5FF),
+                                        Color(0xFF0284C7),
+                                      ],
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
                               ),
                               borderRadius: BorderRadius.circular(14),
                               border: isLight
                                   ? Border.all(
-                                      color: Colors.white.withValues(alpha: 0.55),
+                                      color: Colors.white.withValues(
+                                        alpha: 0.55,
+                                      ),
                                       width: 1.2,
                                     )
                                   : null,
                               boxShadow: [
                                 BoxShadow(
                                   color: isLight
-                                      ? const Color(0xFF0284C7).withValues(alpha: 0.28)
-                                      : const Color(0xFF00E5FF).withValues(alpha: 0.35),
+                                      ? const Color(
+                                          0xFF0284C7,
+                                        ).withValues(alpha: 0.28)
+                                      : const Color(
+                                          0xFF00E5FF,
+                                        ).withValues(alpha: 0.35),
                                   blurRadius: 10,
                                   offset: const Offset(0, 3),
                                 ),
                               ],
                             ),
                             child: const Center(
-                              child: Icon(LucideIcons.messageSquare, color: Colors.white, size: 21),
+                              child: Icon(
+                                LucideIcons.messageSquare,
+                                color: Colors.white,
+                                size: 21,
+                              ),
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -228,7 +255,9 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                               child: Center(
                                 child: Icon(
                                   LucideIcons.x,
-                                  color: isLight ? const Color(0xFF0369A1) : Colors.white70,
+                                  color: isLight
+                                      ? const Color(0xFF0369A1)
+                                      : Colors.white70,
                                   size: 18,
                                 ),
                               ),
@@ -244,16 +273,21 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                         child: clientId.isEmpty
                             ? const Padding(
                                 padding: EdgeInsets.symmetric(vertical: 32),
-                                child: Center(child: CircularProgressIndicator()),
+                                child: Center(
+                                  child: CircularProgressIndicator(),
+                                ),
                               )
                             : StreamBuilder<List<ChatDialog>>(
-                                stream: ref.watch(chatRepositoryProvider).streamClientDialogs(clientId),
+                                stream: ref
+                                    .watch(chatRepositoryProvider)
+                                    .streamClientDialogs(clientId),
                                 builder: (context, snapshot) {
                                   final activeDialogs = snapshot.data ?? [];
                                   final existingCoachIds = <String>{};
 
                                   final coachDialogs = activeDialogs.where((d) {
-                                    if (d.type == 'coach_client' && d.coachId != null) {
+                                    if (d.type == 'coach_client' &&
+                                        d.coachId != null) {
                                       existingCoachIds.add(d.coachId!);
                                       return true;
                                     }
@@ -262,26 +296,44 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
 
                                   // Coaches with whom no dialog exists yet
                                   final availableCoaches = myCoachesMap.entries
-                                      .where((entry) => !existingCoachIds.contains(entry.key))
+                                      .where(
+                                        (entry) => !existingCoachIds.contains(
+                                          entry.key,
+                                        ),
+                                      )
                                       .toList();
 
                                   return ListView(
                                     shrinkWrap: true,
                                     physics: const BouncingScrollPhysics(),
-                                    padding: const EdgeInsets.only(top: 2, bottom: 8),
+                                    padding: const EdgeInsets.only(
+                                      top: 2,
+                                      bottom: 8,
+                                    ),
                                     children: [
                                       // 1. Admin Support Dialog Tile
-                                      _buildAdminSupportTile(context, isLight, themeConfig),
+                                      _buildAdminSupportTile(
+                                        context,
+                                        isLight,
+                                        themeConfig,
+                                      ),
                                       const SizedBox(height: 16),
 
                                       // 2. Active Coach Chats
                                       if (coachDialogs.isNotEmpty) ...[
                                         Padding(
-                                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 4,
+                                            vertical: 6,
+                                          ),
                                           child: Text(
-                                            'parent.dialogs_with_coaches'.tr(args: ['${coachDialogs.length}']),
+                                            'parent.dialogs_with_coaches'.tr(
+                                              args: ['${coachDialogs.length}'],
+                                            ),
                                             style: TextStyle(
-                                              color: isLight ? const Color(0xFF0369A1) : themeConfig.textSecondary,
+                                              color: isLight
+                                                  ? const Color(0xFF0369A1)
+                                                  : themeConfig.textSecondary,
                                               fontSize: 12.5,
                                               fontWeight: FontWeight.w800,
                                               letterSpacing: 0.2,
@@ -289,24 +341,36 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                                           ),
                                         ),
                                         const SizedBox(height: 4),
-                                        ...coachDialogs.map((dialog) => _buildActiveCoachDialogTile(
-                                              context: context,
-                                              dialog: dialog,
-                                              user: user,
-                                              isLight: isLight,
-                                              themeConfig: themeConfig,
-                                            )),
+                                        ...coachDialogs.map(
+                                          (dialog) =>
+                                              _buildActiveCoachDialogTile(
+                                                context: context,
+                                                dialog: dialog,
+                                                user: user,
+                                                isLight: isLight,
+                                                themeConfig: themeConfig,
+                                              ),
+                                        ),
                                         const SizedBox(height: 6),
                                       ],
 
                                       // 3. Available Coaches from Enrolled Classes
                                       if (availableCoaches.isNotEmpty) ...[
                                         Padding(
-                                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 4,
+                                            vertical: 6,
+                                          ),
                                           child: Text(
-                                            'parent.coaches_of_classes'.tr(args: ['${availableCoaches.length}']),
+                                            'parent.coaches_of_classes'.tr(
+                                              args: [
+                                                '${availableCoaches.length}',
+                                              ],
+                                            ),
                                             style: TextStyle(
-                                              color: isLight ? const Color(0xFF0369A1) : themeConfig.textSecondary,
+                                              color: isLight
+                                                  ? const Color(0xFF0369A1)
+                                                  : themeConfig.textSecondary,
                                               fontSize: 12.5,
                                               fontWeight: FontWeight.w800,
                                               letterSpacing: 0.2,
@@ -314,17 +378,23 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                                           ),
                                         ),
                                         const SizedBox(height: 4),
-                                        ...availableCoaches.map((entry) => _buildNewCoachContactTile(
-                                              context: context,
-                                              coachId: entry.key,
-                                              coachName: entry.value.$1,
-                                              classTitle: entry.value.$2,
-                                              user: user,
-                                              isLight: isLight,
-                                              themeConfig: themeConfig,
-                                            )),
+                                        ...availableCoaches.map(
+                                          (entry) => _buildNewCoachContactTile(
+                                            context: context,
+                                            coachId: entry.key,
+                                            coachName: entry.value.$1,
+                                            classTitle: entry.value.$2,
+                                            user: user,
+                                            isLight: isLight,
+                                            themeConfig: themeConfig,
+                                          ),
+                                        ),
                                       ] else if (coachDialogs.isEmpty) ...[
-                                        _buildNoCoachesYetState(context, isLight, themeConfig),
+                                        _buildNoCoachesYetState(
+                                          context,
+                                          isLight,
+                                          themeConfig,
+                                        ),
                                       ],
                                     ],
                                   );
@@ -347,7 +417,10 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                             gradient: LinearGradient(
                               colors: isLight
                                   ? const [Color(0xFFE6F4FE), Color(0xFFD2ECFD)]
-                                  : const [Color(0xFF0E2E50), Color(0xFF081C32)],
+                                  : const [
+                                      Color(0xFF0E2E50),
+                                      Color(0xFF081C32),
+                                    ],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
@@ -355,13 +428,20 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                             border: Border.all(
                               color: isLight
                                   ? const Color(0xFF93C5FD)
-                                  : const Color(0xFF00E5FF).withValues(alpha: 0.65),
+                                  : const Color(
+                                      0xFF00E5FF,
+                                    ).withValues(alpha: 0.65),
                               width: 1.2,
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
-                                    .withValues(alpha: isLight ? 0.10 : 0.22),
+                                color:
+                                    (isLight
+                                            ? const Color(0xFF0284C7)
+                                            : const Color(0xFF00E5FF))
+                                        .withValues(
+                                          alpha: isLight ? 0.10 : 0.22,
+                                        ),
                                 blurRadius: 12,
                                 offset: const Offset(0, 2),
                               ),
@@ -369,9 +449,13 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                           ),
                           child: Center(
                             child: Text(
-                              'parent.close'.tr() == 'parent.close' ? 'Закрити' : 'parent.close'.tr(),
+                              'parent.close'.tr() == 'parent.close'
+                                  ? 'Закрити'
+                                  : 'parent.close'.tr(),
                               style: TextStyle(
-                                color: isLight ? const Color(0xFF0C1E35) : const Color(0xFFE0F7FA),
+                                color: isLight
+                                    ? const Color(0xFF0C1E35)
+                                    : const Color(0xFFE0F7FA),
                                 fontWeight: FontWeight.w800,
                                 fontSize: 15,
                                 letterSpacing: 0.3,
@@ -391,7 +475,11 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
     );
   }
 
-  Widget _buildAdminSupportTile(BuildContext context, bool isLight, AppThemeConfig themeConfig) {
+  Widget _buildAdminSupportTile(
+    BuildContext context,
+    bool isLight,
+    AppThemeConfig themeConfig,
+  ) {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
@@ -459,15 +547,23 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                         boxShadow: [
                           BoxShadow(
                             color: isLight
-                                ? const Color(0xFF0284C7).withValues(alpha: 0.28)
-                                : const Color(0xFF00E5FF).withValues(alpha: 0.35),
+                                ? const Color(
+                                    0xFF0284C7,
+                                  ).withValues(alpha: 0.28)
+                                : const Color(
+                                    0xFF00E5FF,
+                                  ).withValues(alpha: 0.35),
                             blurRadius: 10,
                             offset: const Offset(0, 3),
                           ),
                         ],
                       ),
                       child: const Center(
-                        child: Icon(LucideIcons.shieldCheck, color: Colors.white, size: 20),
+                        child: Icon(
+                          LucideIcons.shieldCheck,
+                          color: Colors.white,
+                          size: 20,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -510,8 +606,6 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                               fontSize: 12,
                               fontWeight: FontWeight.w500,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
@@ -569,8 +663,12 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
         boxShadow: [
           BoxShadow(
             color: hasUnread
-                ? (isLight ? const Color(0xFF0284C7).withValues(alpha: 0.18) : const Color(0xFF00E5FF).withValues(alpha: 0.18))
-                : (isLight ? const Color(0xFF0284C7).withValues(alpha: 0.11) : Colors.black.withValues(alpha: 0.20)),
+                ? (isLight
+                      ? const Color(0xFF0284C7).withValues(alpha: 0.18)
+                      : const Color(0xFF00E5FF).withValues(alpha: 0.18))
+                : (isLight
+                      ? const Color(0xFF0284C7).withValues(alpha: 0.11)
+                      : Colors.black.withValues(alpha: 0.20)),
             blurRadius: 14,
             offset: const Offset(0, 4),
           ),
@@ -590,8 +688,12 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
               color: hasUnread
-                  ? (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
-                  : (isLight ? Colors.white : const Color(0xFF00E5FF).withValues(alpha: 0.20)),
+                  ? (isLight
+                        ? const Color(0xFF0284C7)
+                        : const Color(0xFF00E5FF))
+                  : (isLight
+                        ? Colors.white
+                        : const Color(0xFF00E5FF).withValues(alpha: 0.20)),
               width: hasUnread ? 1.5 : (isLight ? 1.4 : 1.0),
             ),
           ),
@@ -645,8 +747,12 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                         boxShadow: [
                           BoxShadow(
                             color: isLight
-                                ? const Color(0xFF0284C7).withValues(alpha: 0.26)
-                                : const Color(0xFF00E5FF).withValues(alpha: 0.30),
+                                ? const Color(
+                                    0xFF0284C7,
+                                  ).withValues(alpha: 0.26)
+                                : const Color(
+                                    0xFF00E5FF,
+                                  ).withValues(alpha: 0.30),
                             blurRadius: 8,
                             offset: const Offset(0, 2),
                           ),
@@ -654,7 +760,9 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                       ),
                       child: Center(
                         child: Text(
-                          displayName.isNotEmpty ? displayName[0].toUpperCase() : '?',
+                          displayName.isNotEmpty
+                              ? displayName[0].toUpperCase()
+                              : '?',
                           style: const TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.w900,
@@ -676,15 +784,21 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                                   displayName,
                                   style: TextStyle(
                                     color: themeConfig.textPrimary,
-                                    fontWeight: hasUnread ? FontWeight.w900 : FontWeight.w800,
+                                    fontWeight: hasUnread
+                                        ? FontWeight.w900
+                                        : FontWeight.w800,
                                     fontSize: 14.5,
                                   ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
+                              const SizedBox(width: 8),
                               Container(
-                                padding: isLight ? const EdgeInsets.symmetric(horizontal: 7, vertical: 2) : EdgeInsets.zero,
+                                padding: isLight
+                                    ? const EdgeInsets.symmetric(
+                                        horizontal: 7,
+                                        vertical: 2,
+                                      )
+                                    : EdgeInsets.zero,
                                 decoration: isLight
                                     ? BoxDecoration(
                                         color: const Color(0xFFE0F2FE),
@@ -699,8 +813,12 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                                   _formatTime(dialog.lastMessageTime),
                                   style: TextStyle(
                                     color: hasUnread
-                                        ? (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
-                                        : (isLight ? const Color(0xFF0369A1) : Colors.white54),
+                                        ? (isLight
+                                              ? const Color(0xFF0284C7)
+                                              : const Color(0xFF00E5FF))
+                                        : (isLight
+                                              ? const Color(0xFF0369A1)
+                                              : Colors.white54),
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -710,16 +828,22 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                           ),
                           const SizedBox(height: 3.5),
                           Text(
-                            dialog.lastMessage.isNotEmpty ? dialog.lastMessage : 'parent.dialog_created'.tr(),
+                            dialog.lastMessage.isNotEmpty
+                                ? dialog.lastMessage
+                                : 'parent.dialog_created'.tr(),
                             style: TextStyle(
                               color: hasUnread
                                   ? themeConfig.textPrimary
-                                  : (isLight ? const Color(0xFF475569) : Colors.white60),
-                              fontWeight: hasUnread ? FontWeight.w700 : FontWeight.w500,
+                                  : (isLight
+                                        ? const Color(0xFF475569)
+                                        : Colors.white60),
+                              fontWeight: hasUnread
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
                               fontSize: 12.5,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                            maxLines: 2,
+                            overflow: TextOverflow.fade,
                           ),
                         ],
                       ),
@@ -727,7 +851,10 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                     if (hasUnread) ...[
                       const SizedBox(width: 8),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 3,
+                        ),
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             colors: isLight
@@ -740,8 +867,12 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                           boxShadow: [
                             BoxShadow(
                               color: isLight
-                                  ? const Color(0xFF0284C7).withValues(alpha: 0.28)
-                                  : const Color(0xFF00E5FF).withValues(alpha: 0.45),
+                                  ? const Color(
+                                      0xFF0284C7,
+                                    ).withValues(alpha: 0.28)
+                                  : const Color(
+                                      0xFF00E5FF,
+                                    ).withValues(alpha: 0.45),
                               blurRadius: 6,
                             ),
                           ],
@@ -816,7 +947,9 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
             color: isLight ? Colors.white : const Color(0xFF0B213B),
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: isLight ? const Color(0xFFE2E8F0) : const Color(0xFF00E5FF).withValues(alpha: 0.18),
+              color: isLight
+                  ? const Color(0xFFE2E8F0)
+                  : const Color(0xFF00E5FF).withValues(alpha: 0.18),
               width: 1.0,
             ),
           ),
@@ -863,7 +996,9 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                       ),
                       child: Center(
                         child: Text(
-                          coachName.isNotEmpty ? coachName[0].toUpperCase() : '?',
+                          coachName.isNotEmpty
+                              ? coachName[0].toUpperCase()
+                              : '?',
                           style: const TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.w800,
@@ -889,23 +1024,35 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                           Text(
                             classTitle,
                             style: TextStyle(
-                              color: isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8),
+                              color: isLight
+                                  ? const Color(0xFF0284C7)
+                                  : const Color(0xFF38BDF8),
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
                       decoration: BoxDecoration(
-                        color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF)).withValues(alpha: 0.12),
+                        color:
+                            (isLight
+                                    ? const Color(0xFF0284C7)
+                                    : const Color(0xFF00E5FF))
+                                .withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
-                          color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF)).withValues(alpha: 0.35),
+                          color:
+                              (isLight
+                                      ? const Color(0xFF0284C7)
+                                      : const Color(0xFF00E5FF))
+                                  .withValues(alpha: 0.35),
                           width: 0.9,
                         ),
                       ),
@@ -915,13 +1062,17 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                           Icon(
                             LucideIcons.messageCircle,
                             size: 13,
-                            color: isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF),
+                            color: isLight
+                                ? const Color(0xFF0284C7)
+                                : const Color(0xFF00E5FF),
                           ),
                           const SizedBox(width: 4),
                           Text(
                             'parent.write_message'.tr(),
                             style: TextStyle(
-                              color: isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF),
+                              color: isLight
+                                  ? const Color(0xFF0284C7)
+                                  : const Color(0xFF00E5FF),
                               fontSize: 11.5,
                               fontWeight: FontWeight.w800,
                             ),
@@ -939,7 +1090,11 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
     );
   }
 
-  Widget _buildNoCoachesYetState(BuildContext context, bool isLight, AppThemeConfig themeConfig) {
+  Widget _buildNoCoachesYetState(
+    BuildContext context,
+    bool isLight,
+    AppThemeConfig themeConfig,
+  ) {
     return Container(
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
@@ -972,21 +1127,24 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
               gradient: LinearGradient(
                 colors: isLight
                     ? [const Color(0xFFE0F2FE), const Color(0xFFBAE6FD)]
-                    : const [
-                        Color(0xFF0E3D64),
-                        Color(0xFF082038),
-                      ],
+                    : const [Color(0xFF0E3D64), Color(0xFF082038)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
               shape: BoxShape.circle,
               border: Border.all(
-                color: isLight ? const Color(0xFF38BDF8) : const Color(0xFF00E5FF).withValues(alpha: 0.50),
+                color: isLight
+                    ? const Color(0xFF38BDF8)
+                    : const Color(0xFF00E5FF).withValues(alpha: 0.50),
                 width: 1.2,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF)).withValues(alpha: 0.16),
+                  color:
+                      (isLight
+                              ? const Color(0xFF0284C7)
+                              : const Color(0xFF00E5FF))
+                          .withValues(alpha: 0.16),
                   blurRadius: 10,
                   offset: const Offset(0, 2),
                 ),
@@ -996,7 +1154,9 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
               child: Icon(
                 LucideIcons.calendarCheck2,
                 size: 22,
-                color: isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF),
+                color: isLight
+                    ? const Color(0xFF0284C7)
+                    : const Color(0xFF00E5FF),
               ),
             ),
           ),
@@ -1037,12 +1197,18 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                     : const [Color(0xFF0E3D64), Color(0xFF082038)],
               ),
               border: Border.all(
-                color: isLight ? Colors.white.withValues(alpha: 0.4) : const Color(0xFF00E5FF).withValues(alpha: 0.65),
+                color: isLight
+                    ? Colors.white.withValues(alpha: 0.4)
+                    : const Color(0xFF00E5FF).withValues(alpha: 0.65),
                 width: 1.3,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF)).withValues(alpha: 0.22),
+                  color:
+                      (isLight
+                              ? const Color(0xFF0284C7)
+                              : const Color(0xFF00E5FF))
+                          .withValues(alpha: 0.22),
                   blurRadius: 12,
                   offset: const Offset(0, 3),
                 ),

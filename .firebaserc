@@ -1,5 +1,8 @@
 {
   "projects": {
-    "default": "city-swim"
+    "default": "city-swim",
+    "prod": "city-swim",
+    "staging": "city-swim-staging",
+    "dev": "city-swim-dev"
   }
 }

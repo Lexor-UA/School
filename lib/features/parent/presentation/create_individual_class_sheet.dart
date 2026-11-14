@@ -884,7 +884,18 @@ class _CreateIndividualClassSheetState extends ConsumerState<CreateIndividualCla
 
     final occupiedHours = <int>{};
     for (final hour in _allHours) {
-      final classesAtHour = classesOnDate.where((c) => c.branchStartTime.hour == hour).toList();
+      final slotStart = DateTime(
+        widget.selectedDate.year,
+        widget.selectedDate.month,
+        widget.selectedDate.day,
+        hour,
+      );
+      final slotEnd = slotStart.add(const Duration(hours: 1));
+      final classesAtHour = classesOnDate
+          .where(
+            (c) => c.branchStartTime.isBefore(slotEnd) && c.branchEndTime.isAfter(slotStart),
+          )
+          .toList();
       if (classesAtHour.isEmpty) continue;
 
       // 1. Participant conflict: Are any of the currently selected participants already busy at this hour?

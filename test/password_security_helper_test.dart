@@ -3,17 +3,32 @@ import 'package:swimming_school_app/shared/utils/password_security_helper.dart';
 
 void main() {
   group('PasswordSecurityHelper Tests', () {
-    test('Hashes password deterministically', () {
+    test('Hashes password with unique per-call cryptographic salt', () {
       final hash1 = PasswordSecurityHelper.hashPassword('admin123');
       final hash2 = PasswordSecurityHelper.hashPassword('admin123');
-      expect(hash1, equals(hash2));
-      expect(hash1.length, equals(64));
+      expect(hash1, isNot(equals(hash2)));
+      expect(hash1, startsWith('sha256\$'));
       expect(PasswordSecurityHelper.isHashed(hash1), isTrue);
+      expect(PasswordSecurityHelper.isHashed(hash2), isTrue);
+      expect(PasswordSecurityHelper.needsRehash(hash1), isFalse);
+      expect(PasswordSecurityHelper.verifyPassword('admin123', hash1), isTrue);
+      expect(PasswordSecurityHelper.verifyPassword('admin123', hash2), isTrue);
+    });
+
+    test('Verifies legacy 64-char SHA-256 hash and flags needsRehash', () {
+      final legacyHash = PasswordSecurityHelper.legacyHashPassword('admin123');
+      expect(legacyHash.length, equals(64));
+      expect(PasswordSecurityHelper.isHashed(legacyHash), isTrue);
+      expect(PasswordSecurityHelper.needsRehash(legacyHash), isTrue);
+      expect(PasswordSecurityHelper.verifyPassword('admin123', legacyHash), isTrue);
+      expect(PasswordSecurityHelper.verifyPassword('wrong', legacyHash), isFalse);
+      expect(PasswordSecurityHelper.verifyPassword(legacyHash, legacyHash), isFalse);
     });
 
     test('Verifies plain text password for legacy accounts (e.g. 1)', () {
       expect(PasswordSecurityHelper.verifyPassword('1', '1'), isTrue);
       expect(PasswordSecurityHelper.verifyPassword('wrong', '1'), isFalse);
+      expect(PasswordSecurityHelper.needsRehash('1'), isTrue);
     });
 
     test('Verifies hashed password correctly and blocks Pass-the-Hash', () {

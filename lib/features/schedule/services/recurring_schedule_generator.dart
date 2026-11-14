@@ -25,6 +25,9 @@ class RecurringScheduleOptions {
   final Set<int> weekdays; // 1..7 (1 = Понеділок ... 7 = Неділя)
   final int durationWeeks;
   final List<String> enrolledChildIds;
+  final Map<String, DateTime?>? participantSubscriptionExpiries;
+  final Set<String> pendingApprovalParticipantIds;
+  final Map<String, int>? participantRemainingPasses;
   final String Function(DateTime classStartUtc, int index)? idGenerator;
 
   const RecurringScheduleOptions({
@@ -45,6 +48,9 @@ class RecurringScheduleOptions {
     required this.weekdays,
     required this.durationWeeks,
     this.enrolledChildIds = const [],
+    this.participantSubscriptionExpiries,
+    this.pendingApprovalParticipantIds = const {},
+    this.participantRemainingPasses,
     this.idGenerator,
   });
 }
@@ -132,6 +138,7 @@ class RecurringScheduleGenerator {
     }
 
     int classIndex = 0;
+    final Map<String, int> allocatedPassesByParticipant = {};
 
     for (int i = 0; i < totalDays; i++) {
       final date = baseDate.add(Duration(days: i));
@@ -142,6 +149,87 @@ class RecurringScheduleGenerator {
         // 2. Точна математична конвертація в UTC для збереження з урахуванням DST
         final utcStart = BranchTimezoneHelper.toUtc(localStart, options.branchId);
         final utcEnd = utcStart.add(Duration(minutes: options.durationMinutes));
+
+        // 2.5. Перевірка місткості (overbooking) та стану абонементів учасників серії
+        ClassConflict? seriesEnrollmentConflict;
+        if (options.maxCapacity <= 0 || options.enrolledChildIds.length > options.maxCapacity) {
+          seriesEnrollmentConflict = ClassConflict(
+            type: ClassConflictType.laneConflict,
+            message: _resolveTr(
+              'schedule.booking_class_full'.tr(),
+              'schedule.booking_class_full',
+              'Кількість учасників перевищує максимальну місткість групи (${options.maxCapacity}).',
+            ),
+          );
+        } else if (options.enrolledChildIds.isNotEmpty) {
+          for (final attId in options.enrolledChildIds) {
+            if (options.pendingApprovalParticipantIds.contains(attId)) {
+              seriesEnrollmentConflict = ClassConflict(
+                type: ClassConflictType.subscriptionExpired,
+                message: _resolveTr(
+                  'schedule.err_sub_pending_approval'.tr(),
+                  'schedule.err_sub_pending_approval',
+                  'Абонемент очікує підтвердження оплати адміністратором.',
+                ),
+              );
+              break;
+            }
+
+            final expMap = options.participantSubscriptionExpiries;
+            if (expMap != null && expMap.containsKey(attId)) {
+              final exp = expMap[attId];
+              if (exp != null) {
+                final expBranch = exp.isUtc
+                    ? BranchTimezoneHelper.toBranchLocalTime(exp, options.branchId)
+                    : exp;
+                final endOfExpiryDay = DateTime(
+                  expBranch.year,
+                  expBranch.month,
+                  expBranch.day,
+                  23,
+                  59,
+                  59,
+                );
+                if (localStart.isAfter(endOfExpiryDay)) {
+                  seriesEnrollmentConflict = ClassConflict(
+                    type: ClassConflictType.subscriptionExpired,
+                    message: _resolveTr(
+                      'schedule.err_sub_expires_before_class'.tr(namedArgs: {
+                        'expiry': '${expBranch.day.toString().padLeft(2, '0')}.${expBranch.month.toString().padLeft(2, '0')}.${expBranch.year}',
+                        'date': '${localStart.day.toString().padLeft(2, '0')}.${localStart.month.toString().padLeft(2, '0')}.${localStart.year}',
+                      }),
+                      'schedule.err_sub_expires_before_class',
+                      'Термін дії абонемента спливає до дати заняття серії.',
+                    ),
+                  );
+                  break;
+                }
+              }
+            }
+
+            final remMap = options.participantRemainingPasses;
+            if (remMap != null && remMap.containsKey(attId)) {
+              final used = allocatedPassesByParticipant[attId] ?? 0;
+              if ((remMap[attId]! - used) <= 0) {
+                seriesEnrollmentConflict = ClassConflict(
+                  type: ClassConflictType.participantConflict,
+                  message: _resolveTr(
+                    'schedule.booking_no_subscription'.tr(),
+                    'schedule.booking_no_subscription',
+                    'Вичерпано доступні заняття на абонементі для запису в серію.',
+                  ),
+                );
+                break;
+              }
+            }
+          }
+        }
+
+        if (seriesEnrollmentConflict != null) {
+          skippedDates.add(localStart);
+          conflicts.add(seriesEnrollmentConflict);
+          continue;
+        }
 
         // 3. Швидка оцінка конфліктів тільки проти занять у цей же день
         final startUtc = utcStart.toUtc();
@@ -186,6 +274,11 @@ class RecurringScheduleGenerator {
             locationId: effectiveLocationId,
             poolId: effectivePoolId,
           );
+
+          for (final attId in options.enrolledChildIds) {
+            allocatedPassesByParticipant[attId] =
+                (allocatedPassesByParticipant[attId] ?? 0) + 1;
+          }
 
           newlyGenerated.add(newClass);
           addToBucket(newClass);
@@ -245,7 +338,7 @@ class RecurringScheduleGenerator {
     if (hasCoach) {
       for (final c in overlapping) {
         if (c.coachId.trim().isNotEmpty && c.coachId.trim() != 'unassigned' && c.coachId == coachId) {
-          final timeStr = c.formatBranchTime();
+          final timeStr = c.formatBranchTimeRange();
           final defaultPool = _resolveTr('schedule.pool_default'.tr(), 'schedule.pool_default', 'pool');
           final laneDisplay = c.lane.isNotEmpty ? c.lane : defaultPool;
           return ClassConflict(
@@ -270,7 +363,7 @@ class RecurringScheduleGenerator {
     if (enrolledChildIds.isNotEmpty) {
       for (final c in overlapping) {
         if (c.enrolledChildIds.any(enrolledChildIds.contains)) {
-          final timeStr = c.formatBranchTime();
+          final timeStr = c.formatBranchTimeRange();
           return ClassConflict(
             type: ClassConflictType.participantConflict,
             conflictingClass: c,
@@ -336,7 +429,7 @@ class RecurringScheduleGenerator {
       final hasLane2 = c.lane.trim().isNotEmpty && c.lane.trim() != 'Будь-яка' && c.lane.trim() != 'schedule.any_lane'.tr();
 
       if (isWholePool1 || isWholePool2) {
-        final timeStr = c.formatBranchTime();
+        final timeStr = c.formatBranchTimeRange();
         final defaultCoach = _resolveTr('common.not_specified'.tr(), 'common.not_specified', 'N/A');
         final coachNameDisplay = c.coachName.isNotEmpty ? c.coachName : defaultCoach;
         return ClassConflict(
@@ -361,7 +454,7 @@ class RecurringScheduleGenerator {
                 ),
         );
       } else if (hasLane1 && hasLane2 && l1 == l2) {
-        final timeStr = c.formatBranchTime();
+        final timeStr = c.formatBranchTimeRange();
         final defaultCoach = _resolveTr('common.not_specified'.tr(), 'common.not_specified', 'N/A');
         final coachNameDisplay = c.coachName.isNotEmpty ? c.coachName : defaultCoach;
         return ClassConflict(

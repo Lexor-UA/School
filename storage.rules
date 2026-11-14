@@ -1,0 +1,72 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedInNonAnon() {
+      return request.auth != null && (
+        !('firebase' in request.auth.token) ||
+        !('sign_in_provider' in request.auth.token.firebase) ||
+        request.auth.token.firebase.sign_in_provider != 'anonymous'
+      );
+    }
+
+    function effectiveUserId() {
+      return ('appUserId' in request.auth.token && request.auth.token.appUserId != null && request.auth.token.appUserId != '')
+          ? request.auth.token.appUserId
+          : request.auth.uid;
+    }
+
+    function hasFirestoreUser() {
+      return isSignedInNonAnon() &&
+          firestore.exists(/databases/(default)/documents/users/$(request.auth.uid));
+    }
+
+    function isStaffMember() {
+      return isSignedInNonAnon() && (
+        ('role' in request.auth.token && request.auth.token.role in ['coach', 'admin', 'owner', 'superAdmin']) ||
+        (hasFirestoreUser() &&
+          firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role in ['coach', 'admin', 'owner', 'superAdmin'])
+      );
+    }
+
+    function isStaffAdminOrOwner() {
+      return isSignedInNonAnon() && (
+        ('role' in request.auth.token && request.auth.token.role in ['admin', 'owner', 'superAdmin']) ||
+        (hasFirestoreUser() &&
+          firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role in ['admin', 'owner', 'superAdmin'])
+      );
+    }
+
+    function isValidImageUpload() {
+      // Allow delete (request.resource == null) or image upload <= 5 MB
+      return request.resource == null || (
+        request.resource.size <= 5 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/(jpeg|jpg|png|webp|gif)')
+      );
+    }
+
+    match /avatars/{userId}/{fileName} {
+      allow read: if isSignedInNonAnon();
+      allow write: if isSignedInNonAnon()
+          && (request.auth.uid == userId || effectiveUserId() == userId || isStaffAdminOrOwner())
+          && isValidImageUpload();
+    }
+
+    match /chats/{chatId}/{fileName} {
+      allow read: if isSignedInNonAnon();
+      allow write: if isSignedInNonAnon()
+          && (
+            request.auth.uid == chatId ||
+            effectiveUserId() == chatId ||
+            chatId.matches('^coach_.*_' + effectiveUserId() + '$') ||
+            isStaffMember()
+          )
+          && isValidImageUpload();
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
+

@@ -1,9 +1,13 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
+import 'package:swimming_school_app/features/auth/models/app_user.dart';
+import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
 
-class ClientBranchSelector extends StatelessWidget {
+class ClientBranchSelector extends ConsumerWidget {
   final String selectedBranchId;
   final ValueChanged<String> onBranchChanged;
   final bool isDark;
@@ -16,7 +20,59 @@ class ClientBranchSelector extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tenancyState = ref.watch(tenancyControllerProvider);
+    final currentUser = ref.watch(authControllerProvider);
+    final isOwner = currentUser?.isOwnerOrSuperAdmin == true;
+    final lang = context.locale.languageCode;
+    final visibleBranches = isOwner
+        ? tenancyState.availableBranches
+        : tenancyState.availableBranches
+            .where((b) => b.id == (currentUser?.branchId ?? selectedBranchId))
+            .toList();
+    final branches = visibleBranches.isNotEmpty
+        ? visibleBranches
+        : tenancyState.availableBranches;
+
+    Widget buildItem(dynamic b) {
+      final String bId = b.id as String;
+      final String title = bId == 'kyiv'
+          ? 'branches.kyiv_short'.tr()
+          : (bId == 'vienna'
+              ? 'branches.vienna_short'.tr()
+              : b.localizedCity(lang) as String);
+      final String subtitle = bId == 'kyiv'
+          ? 'branches.currency_uah'.tr()
+          : (bId == 'vienna'
+              ? 'Euro (€)'
+              : '${b.currency} (${b.currencySymbol})');
+      return _buildBranchOption(
+        branchId: bId,
+        title: title,
+        flag: b.flagEmoji as String,
+        subtitle: subtitle,
+        isSelected: selectedBranchId == bId,
+        isDark: isDark,
+      );
+    }
+
+    final List<Widget> rows = [];
+    for (int i = 0; i < branches.length; i += 2) {
+      if (i > 0) rows.add(const SizedBox(height: 10));
+      if (i + 1 < branches.length) {
+        rows.add(
+          Row(
+            children: [
+              Expanded(child: buildItem(branches[i])),
+              const SizedBox(width: 10),
+              Expanded(child: buildItem(branches[i + 1])),
+            ],
+          ),
+        );
+      } else {
+        rows.add(buildItem(branches[i]));
+      }
+    }
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -91,31 +147,7 @@ class ClientBranchSelector extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: _buildBranchOption(
-                  branchId: 'kyiv',
-                  title: 'branches.kyiv_short'.tr(),
-                  flag: '🇺🇦',
-                  subtitle: 'branches.currency_uah'.tr(),
-                  isSelected: selectedBranchId == 'kyiv',
-                  isDark: isDark,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _buildBranchOption(
-                  branchId: 'vienna',
-                  title: 'branches.vienna_short'.tr(),
-                  flag: '🇦🇹',
-                  subtitle: 'Euro (€)',
-                  isSelected: selectedBranchId == 'vienna',
-                  isDark: isDark,
-                ),
-              ),
-            ],
-          ),
+          ...rows,
         ],
       ),
     );

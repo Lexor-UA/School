@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:swimming_school_app/core/theme/theme.dart';
@@ -9,7 +10,9 @@ import 'package:swimming_school_app/features/auth/controllers/auth_controller.da
 import 'dart:ui';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:swimming_school_app/features/auth/utils/auth_error_localizer.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
+import 'package:swimming_school_app/features/tenancy/services/branch_invitation_service.dart';
 
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
@@ -25,10 +28,10 @@ class _ChildEntry {
   final FocusNode ageFocusNode;
 
   _ChildEntry({String? name, String? age})
-      : nameController = TextEditingController(text: name),
-        ageController = TextEditingController(text: age),
-        nameFocusNode = FocusNode(),
-        ageFocusNode = FocusNode();
+    : nameController = TextEditingController(text: name),
+      ageController = TextEditingController(text: age),
+      nameFocusNode = FocusNode(),
+      ageFocusNode = FocusNode();
 
   void dispose() {
     nameController.dispose();
@@ -56,7 +59,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   void initState() {
     super.initState();
     final user = ref.read(authControllerProvider);
-    final fbUser = FirebaseAuth.instance.currentUser;
+    final fbUser = Firebase.apps.isNotEmpty ? FirebaseAuth.instance.currentUser : null;
 
     _selectedBranchId = (user?.branchId != null && user!.branchId.isNotEmpty)
         ? user.branchId
@@ -73,11 +76,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       }
     });
 
-    final initialName = (user?.name != null && user!.name.trim().isNotEmpty && user.name != 'New User')
+    final initialName =
+        (user?.name != null &&
+            user!.name.trim().isNotEmpty &&
+            user.name != 'New User')
         ? user.name.trim()
         : (fbUser?.displayName?.trim().isNotEmpty == true
-            ? fbUser!.displayName!.trim()
-            : '');
+              ? fbUser!.displayName!.trim()
+              : '');
 
     _nameController = TextEditingController(text: initialName);
     _phoneController = TextEditingController(text: user?.phone ?? '');
@@ -119,32 +125,44 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final childrenData = _isAdultOnly
         ? null
         : _children
-            .where((c) => c.nameController.text.trim().isNotEmpty)
-            .map((c) => {
+              .where((c) => c.nameController.text.trim().isNotEmpty)
+              .map(
+                (c) => {
                   'name': c.nameController.text.trim(),
                   'age': int.tryParse(c.ageController.text.trim()),
-                })
-            .toList();
+                },
+              )
+              .toList();
 
     setState(() => _isLoading = true);
 
     try {
-      await ref.read(authControllerProvider.notifier).completeOnboarding(
-        _nameController.text.trim(),
-        _phoneController.text.trim(),
-        branchId: _selectedBranchId,
-        age: clientAge,
-        isAdultOnly: _isAdultOnly,
-        children: childrenData != null && childrenData.isNotEmpty ? childrenData : null,
-      );
+      await ref
+          .read(authControllerProvider.notifier)
+          .completeOnboarding(
+            _nameController.text.trim(),
+            _phoneController.text.trim(),
+            branchId: _selectedBranchId,
+            age: clientAge,
+            isAdultOnly: _isAdultOnly,
+            children: childrenData != null && childrenData.isNotEmpty
+                ? childrenData
+                : null,
+          );
       if (mounted) {
         context.go('/parent');
       }
     } catch (e) {
       if (mounted) {
+        final cleanError = AuthErrorLocalizer.localize(
+          e,
+          languageCode: context.locale.languageCode,
+        );
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('onboarding.registration_error'.tr(args: [e.toString()])),
+            content: Text(
+              'onboarding.registration_error'.tr(args: [cleanError]),
+            ),
             backgroundColor: Colors.redAccent,
             behavior: SnackBarBehavior.floating,
           ),
@@ -188,451 +206,687 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               children: [
                 Center(
                   child: SingleChildScrollView(
-                    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                    padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 24.0),
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20.0,
+                      vertical: 24.0,
+                    ),
                     child: ClipRRect(
-                  borderRadius: BorderRadius.circular(30),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                    child: Container(
-                      padding: const EdgeInsets.all(26),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0C223C).withValues(alpha: 0.85),
-                        borderRadius: BorderRadius.circular(30),
-                        border: Border.all(
-                          color: const Color(0xFF00E5FF).withValues(alpha: 0.3),
-                          width: 1.5,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF00E5FF).withValues(alpha: 0.12),
-                            blurRadius: 30,
-                            offset: const Offset(0, 10),
+                      borderRadius: BorderRadius.circular(30),
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                        child: Container(
+                          padding: const EdgeInsets.all(26),
+                          decoration: BoxDecoration(
+                            color: const Color(
+                              0xFF0C223C,
+                            ).withValues(alpha: 0.85),
+                            borderRadius: BorderRadius.circular(30),
+                            border: Border.all(
+                              color: const Color(
+                                0xFF00E5FF,
+                              ).withValues(alpha: 0.3),
+                              width: 1.5,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(
+                                  0xFF00E5FF,
+                                ).withValues(alpha: 0.12),
+                                blurRadius: 30,
+                                offset: const Offset(0, 10),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                      child: Form(
-                        key: _formKey,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                              'onboarding.welcome'.tr(),
-                              textAlign: TextAlign.center,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 30,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 1.5,
-                              ),
-                            ).animate().fadeIn(duration: 500.ms).slideY(begin: -0.2, end: 0),
-                            const SizedBox(height: 6),
-                            Text(
-                              'onboarding.tell_about_yourself'.tr(),
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.72),
-                                fontSize: 14.5,
-                              ),
-                            ).animate().fadeIn(delay: 150.ms, duration: 500.ms),
-                            const SizedBox(height: 22),
-
-                            // Branch Selector (VisionOS Glassmorphic Cards)
-                            _buildBranchSelector().animate().fadeIn(delay: 180.ms, duration: 400.ms),
-                            const SizedBox(height: 20),
-                            
-                            // Adult vs Children Segmented Switcher
-                            Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.08),
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
-                              ),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: GestureDetector(
-                                      onTap: () => setState(() => _isAdultOnly = true),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(vertical: 10),
-                                        decoration: BoxDecoration(
-                                          gradient: _isAdultOnly
-                                              ? const LinearGradient(
-                                                  colors: [Color(0xFF00E5FF), Color(0xFF0072FF)],
-                                                )
-                                              : null,
-                                          borderRadius: BorderRadius.circular(12),
-                                        ),
-                                        alignment: Alignment.center,
-                                        child: Row(
-                                          mainAxisAlignment: MainAxisAlignment.center,
-                                          children: [
-                                            Icon(
-                                              LucideIcons.user,
-                                              size: 16,
-                                              color: _isAdultOnly ? Colors.white : Colors.white70,
-                                            ),
-                                            const SizedBox(width: 6),
-                                            Text(
-                                              'onboarding.i_swim_myself'.tr(),
-                                              style: TextStyle(
-                                                color: _isAdultOnly ? Colors.white : Colors.white70,
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 13,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
+                          child: Form(
+                            key: _formKey,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                      'onboarding.welcome'.tr(),
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 30,
+                                        fontWeight: FontWeight.bold,
+                                        letterSpacing: 1.5,
                                       ),
-                                    ),
+                                    )
+                                    .animate()
+                                    .fadeIn(duration: 500.ms)
+                                    .slideY(begin: -0.2, end: 0),
+                                const SizedBox(height: 6),
+                                Text(
+                                  'onboarding.tell_about_yourself'.tr(),
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.72),
+                                    fontSize: 14.5,
                                   ),
-                                  Expanded(
-                                    child: GestureDetector(
-                                      onTap: () => setState(() => _isAdultOnly = false),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(vertical: 10),
-                                        decoration: BoxDecoration(
-                                          gradient: !_isAdultOnly
-                                              ? const LinearGradient(
-                                                  colors: [Color(0xFF00E5FF), Color(0xFF0072FF)],
-                                                )
-                                              : null,
-                                          borderRadius: BorderRadius.circular(12),
-                                        ),
-                                        alignment: Alignment.center,
-                                        child: Row(
-                                          mainAxisAlignment: MainAxisAlignment.center,
-                                          children: [
-                                            Icon(
-                                              LucideIcons.baby,
-                                              size: 16,
-                                              color: !_isAdultOnly ? Colors.white : Colors.white70,
-                                            ),
-                                            const SizedBox(width: 6),
-                                            Text(
-                                              'onboarding.for_my_children'.tr(),
-                                              style: TextStyle(
-                                                color: !_isAdultOnly ? Colors.white : Colors.white70,
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 13,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ).animate().fadeIn(delay: 200.ms, duration: 400.ms),
-
-                            const SizedBox(height: 20),
-
-                            _buildTextField(
-                              controller: _nameController,
-                              focusNode: _nameFocusNode,
-                              icon: LucideIcons.user,
-                              hint: 'onboarding.name_hint'.tr(),
-                              textInputAction: TextInputAction.next,
-                              validator: (v) => v == null || v.trim().isEmpty ? 'onboarding.name_error'.tr() : null,
-                            ),
-                            
-                            const SizedBox(height: 14),
-                            
-                            _buildTextField(
-                              controller: _phoneController,
-                              focusNode: _phoneFocusNode,
-                              icon: LucideIcons.phone,
-                              hint: 'onboarding.phone_hint'.tr(),
-                              keyboardType: const TextInputType.numberWithOptions(decimal: false, signed: false),
-                              textInputAction: TextInputAction.next,
-                              inputFormatters: [
-                                FilteringTextInputFormatter.digitsOnly,
-                                LengthLimitingTextInputFormatter(15),
-                              ],
-                              validator: (v) => v == null || v.trim().isEmpty ? 'onboarding.phone_error'.tr() : null,
-                            ),
-                            
-                            const SizedBox(height: 14),
-
-                            _buildTextField(
-                              controller: _ageController,
-                              focusNode: _ageFocusNode,
-                              icon: LucideIcons.calendar,
-                              hint: 'onboarding.age_hint'.tr(),
-                              keyboardType: const TextInputType.numberWithOptions(decimal: false, signed: false),
-                              textInputAction: TextInputAction.done,
-                              onFieldSubmitted: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-                              inputFormatters: [
-                                FilteringTextInputFormatter.digitsOnly,
-                                LengthLimitingTextInputFormatter(3),
-                              ],
-                              validator: (v) {
-                                if (v == null || v.trim().isEmpty) return 'onboarding.age_error'.tr();
-                                final age = int.tryParse(v.trim());
-                                if (age == null || age < 16 || age > 110) {
-                                  return age != null && age < 16
-                                      ? 'onboarding.age_min_16_error'.tr()
-                                      : 'onboarding.age_error'.tr();
-                                }
-                                return null;
-                              },
-                            ),
-                            
-                            const SizedBox(height: 22),
-
-                            // Children Section or Adult Note
-                            if (_isAdultOnly) ...[
-                              Container(
-                                padding: const EdgeInsets.all(16),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.05),
-                                  borderRadius: BorderRadius.circular(18),
-                                  border: Border.all(
-                                    color: const Color(0xFF00E5FF).withValues(alpha: 0.3),
-                                    width: 1.2,
-                                  ),
+                                ).animate().fadeIn(
+                                  delay: 150.ms,
+                                  duration: 500.ms,
                                 ),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.all(10),
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: const Color(0xFF00E5FF).withValues(alpha: 0.15),
-                                      ),
-                                      child: const Icon(LucideIcons.sparkles, color: Color(0xFF00E5FF), size: 22),
-                                    ),
-                                    const SizedBox(width: 14),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            'onboarding.adult_swimmer_title'.tr(),
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 14.5,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 3),
-                                          Text(
-                                            'onboarding.adult_swimmer_desc'.tr(),
-                                            style: const TextStyle(
-                                              color: Colors.white70,
-                                              fontSize: 12.5,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
+                                const SizedBox(height: 22),
+
+                                // Branch Selector (VisionOS Glassmorphic Cards)
+                                _buildBranchSelector().animate().fadeIn(
+                                  delay: 180.ms,
+                                  duration: 400.ms,
                                 ),
-                              ).animate().fadeIn(duration: 400.ms),
-                            ] else ...[
-                              Row(
-                                children: [
-                                  const Icon(LucideIcons.baby, color: Color(0xFF00E5FF), size: 18),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    'onboarding.children_title'.tr(),
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 15,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 12),
-                              ...List.generate(_children.length, (index) {
-                                final child = _children[index];
-                                return Container(
-                                  margin: const EdgeInsets.only(bottom: 14),
-                                  padding: const EdgeInsets.all(14),
+                                const SizedBox(height: 20),
+
+                                // Adult vs Children Segmented Switcher
+                                Container(
+                                  padding: const EdgeInsets.all(4),
                                   decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.05),
-                                    borderRadius: BorderRadius.circular(18),
+                                    color: Colors.white.withValues(alpha: 0.08),
+                                    borderRadius: BorderRadius.circular(16),
                                     border: Border.all(
-                                      color: const Color(0xFF00E5FF).withValues(alpha: 0.25),
-                                      width: 1,
+                                      color: Colors.white.withValues(
+                                        alpha: 0.15,
+                                      ),
                                     ),
                                   ),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                  child: Row(
                                     children: [
-                                      Row(
-                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Text(
-                                            'onboarding.child_index'.tr(args: ['${index + 1}']),
-                                            style: const TextStyle(
-                                              color: Color(0xFF00E5FF),
-                                              fontWeight: FontWeight.w700,
-                                              fontSize: 13.5,
+                                      Expanded(
+                                        child: GestureDetector(
+                                          onTap: () => setState(
+                                            () => _isAdultOnly = true,
+                                          ),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 10,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              gradient: _isAdultOnly
+                                                  ? const LinearGradient(
+                                                      colors: [
+                                                        Color(0xFF00E5FF),
+                                                        Color(0xFF0072FF),
+                                                      ],
+                                                    )
+                                                  : null,
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                            ),
+                                            alignment: Alignment.center,
+                                            child: Padding(
+                                              padding: const EdgeInsets.symmetric(horizontal: 6),
+                                              child: Row(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.center,
+                                                children: [
+                                                  Icon(
+                                                    LucideIcons.user,
+                                                    size: 16,
+                                                    color: _isAdultOnly
+                                                        ? Colors.white
+                                                        : Colors.white70,
+                                                  ),
+                                                  const SizedBox(width: 6),
+                                                  Flexible(
+                                                    child: FittedBox(
+                                                      fit: BoxFit.scaleDown,
+                                                      child: Text(
+                                                        'onboarding.i_swim_myself'
+                                                            .tr(),
+                                                        style: TextStyle(
+                                                          color: _isAdultOnly
+                                                              ? Colors.white
+                                                              : Colors.white70,
+                                                          fontWeight: FontWeight.bold,
+                                                          fontSize: 13,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
                                             ),
                                           ),
-                                          if (_children.length > 1)
-                                            IconButton(
-                                              icon: const Icon(LucideIcons.trash2, color: Colors.redAccent, size: 18),
-                                              padding: EdgeInsets.zero,
-                                              constraints: const BoxConstraints(),
-                                              onPressed: () => _removeChild(index),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        child: GestureDetector(
+                                          onTap: () => setState(
+                                            () => _isAdultOnly = false,
+                                          ),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 10,
                                             ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 10),
-                                      _buildTextField(
-                                        controller: child.nameController,
-                                        focusNode: child.nameFocusNode,
-                                        icon: LucideIcons.baby,
-                                        hint: 'onboarding.child_name_hint'.tr(),
-                                        textInputAction: TextInputAction.next,
-                                        validator: (v) => v == null || v.trim().isEmpty ? 'onboarding.child_name_error'.tr() : null,
-                                      ),
-                                      const SizedBox(height: 10),
-                                      _buildTextField(
-                                        controller: child.ageController,
-                                        focusNode: child.ageFocusNode,
-                                        icon: LucideIcons.calendarDays,
-                                        hint: 'onboarding.child_age_hint'.tr(),
-                                        keyboardType: const TextInputType.numberWithOptions(decimal: false, signed: false),
-                                        textInputAction: TextInputAction.done,
-                                        onFieldSubmitted: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-                                        inputFormatters: [
-                                          FilteringTextInputFormatter.digitsOnly,
-                                          LengthLimitingTextInputFormatter(2),
-                                        ],
-                                        validator: (v) {
-                                          if (v == null || v.trim().isEmpty) return 'onboarding.child_age_error'.tr();
-                                          final a = int.tryParse(v.trim());
-                                          if (a == null || a < 1 || a > 15) {
-                                            return a != null && a > 15
-                                                ? 'onboarding.child_age_max_15_error'.tr()
-                                                : 'onboarding.child_age_range_error'.tr();
-                                          }
-                                          return null;
-                                        },
+                                            decoration: BoxDecoration(
+                                              gradient: !_isAdultOnly
+                                                  ? const LinearGradient(
+                                                      colors: [
+                                                        Color(0xFF00E5FF),
+                                                        Color(0xFF0072FF),
+                                                      ],
+                                                    )
+                                                  : null,
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                            ),
+                                            alignment: Alignment.center,
+                                            child: Padding(
+                                              padding: const EdgeInsets.symmetric(horizontal: 6),
+                                              child: Row(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment.center,
+                                                children: [
+                                                  Icon(
+                                                    LucideIcons.baby,
+                                                    size: 16,
+                                                    color: !_isAdultOnly
+                                                        ? Colors.white
+                                                        : Colors.white70,
+                                                  ),
+                                                  const SizedBox(width: 6),
+                                                  Flexible(
+                                                    child: FittedBox(
+                                                      fit: BoxFit.scaleDown,
+                                                      child: Text(
+                                                        'onboarding.for_my_children'
+                                                            .tr(),
+                                                        style: TextStyle(
+                                                          color: !_isAdultOnly
+                                                              ? Colors.white
+                                                              : Colors.white70,
+                                                          fontWeight: FontWeight.bold,
+                                                          fontSize: 13,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        ),
                                       ),
                                     ],
                                   ),
-                                );
-                              }),
+                                ).animate().fadeIn(
+                                  delay: 200.ms,
+                                  duration: 400.ms,
+                                ),
 
-                              // Add Child Button
-                              Material(
-                                color: Colors.transparent,
-                                child: InkWell(
-                                  onTap: _addChild,
-                                  borderRadius: BorderRadius.circular(16),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                                const SizedBox(height: 20),
+
+                                _buildTextField(
+                                  controller: _nameController,
+                                  focusNode: _nameFocusNode,
+                                  icon: LucideIcons.user,
+                                  hint: 'onboarding.name_hint'.tr(),
+                                  textInputAction: TextInputAction.next,
+                                  validator: (v) =>
+                                      v == null || v.trim().isEmpty
+                                      ? 'onboarding.name_error'.tr()
+                                      : null,
+                                ),
+
+                                const SizedBox(height: 14),
+
+                                _buildTextField(
+                                  controller: _phoneController,
+                                  focusNode: _phoneFocusNode,
+                                  icon: LucideIcons.phone,
+                                  hint: 'onboarding.phone_hint'.tr(),
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                        decimal: false,
+                                        signed: false,
+                                      ),
+                                  textInputAction: TextInputAction.next,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                    LengthLimitingTextInputFormatter(15),
+                                  ],
+                                  validator: (v) =>
+                                      v == null || v.trim().isEmpty
+                                      ? 'onboarding.phone_error'.tr()
+                                      : null,
+                                ),
+
+                                const SizedBox(height: 14),
+
+                                _buildTextField(
+                                  controller: _ageController,
+                                  focusNode: _ageFocusNode,
+                                  icon: LucideIcons.calendar,
+                                  hint: 'onboarding.age_hint'.tr(),
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                        decimal: false,
+                                        signed: false,
+                                      ),
+                                  textInputAction: TextInputAction.done,
+                                  onFieldSubmitted: (_) => FocusManager
+                                      .instance
+                                      .primaryFocus
+                                      ?.unfocus(),
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                    LengthLimitingTextInputFormatter(3),
+                                  ],
+                                  validator: (v) {
+                                    if (v == null || v.trim().isEmpty) {
+                                      return 'onboarding.age_error'.tr();
+                                    }
+                                    final age = int.tryParse(v.trim());
+                                    if (age == null || age < 16 || age > 110) {
+                                      return age != null && age < 16
+                                          ? 'onboarding.age_min_16_error'.tr()
+                                          : 'onboarding.age_error'.tr();
+                                    }
+                                    return null;
+                                  },
+                                ),
+
+                                const SizedBox(height: 22),
+
+                                // Children Section or Adult Note
+                                if (_isAdultOnly) ...[
+                                  Container(
+                                    padding: const EdgeInsets.all(16),
                                     decoration: BoxDecoration(
-                                      color: Colors.white.withValues(alpha: 0.06),
-                                      borderRadius: BorderRadius.circular(16),
+                                      color: Colors.white.withValues(
+                                        alpha: 0.05,
+                                      ),
+                                      borderRadius: BorderRadius.circular(18),
                                       border: Border.all(
-                                        color: const Color(0xFF00E5FF).withValues(alpha: 0.35),
-                                        width: 1.1,
+                                        color: const Color(
+                                          0xFF00E5FF,
+                                        ).withValues(alpha: 0.3),
+                                        width: 1.2,
                                       ),
                                     ),
                                     child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
                                       children: [
-                                        const Icon(LucideIcons.plus, color: Color(0xFF00E5FF), size: 18),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          'onboarding.add_more_child_btn'.tr().replaceFirst(RegExp(r'^\+\s*'), ''),
-                                          style: const TextStyle(
+                                        Container(
+                                          padding: const EdgeInsets.all(10),
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: const Color(
+                                              0xFF00E5FF,
+                                            ).withValues(alpha: 0.15),
+                                          ),
+                                          child: const Icon(
+                                            LucideIcons.sparkles,
                                             color: Color(0xFF00E5FF),
-                                            fontWeight: FontWeight.w700,
-                                            fontSize: 13.5,
+                                            size: 22,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 14),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                'onboarding.adult_swimmer_title'
+                                                    .tr(),
+                                                style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 14.5,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 3),
+                                              Text(
+                                                'onboarding.adult_swimmer_desc'
+                                                    .tr(),
+                                                style: const TextStyle(
+                                                  color: Colors.white70,
+                                                  fontSize: 12.5,
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ),
                                       ],
                                     ),
-                                  ),
-                                ),
-                              ),
-                            ],
-
-                            const SizedBox(height: 28),
-                            
-                            // Submit Button
-                            Container(
-                              height: 54,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(16),
-                                gradient: const LinearGradient(
-                                  colors: [Color(0xFF00E5FF), Color(0xFF0072FF)],
-                                  begin: Alignment.centerLeft,
-                                  end: Alignment.centerRight,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: const Color(0xFF00E5FF).withValues(alpha: 0.4),
-                                    blurRadius: 18,
-                                    offset: const Offset(0, 5),
-                                  ),
-                                ],
-                              ),
-                              child: ElevatedButton(
-                                onPressed: _isLoading ? null : _submit,
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.transparent,
-                                  shadowColor: Colors.transparent,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                ),
-                                child: _isLoading
-                                    ? const SizedBox(
-                                        height: 22,
-                                        width: 22,
-                                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
-                                      )
-                                    : Text(
-                                        'onboarding.complete_registration'.tr(),
+                                  ).animate().fadeIn(duration: 400.ms),
+                                ] else ...[
+                                  Row(
+                                    children: [
+                                      const Icon(
+                                        LucideIcons.baby,
+                                        color: Color(0xFF00E5FF),
+                                        size: 18,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        'onboarding.children_title'.tr(),
                                         style: const TextStyle(
-                                          fontSize: 15.5,
-                                          fontWeight: FontWeight.bold,
-                                          letterSpacing: 1,
                                           color: Colors.white,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 15,
                                         ),
                                       ),
-                              ),
-                            ).animate().fadeIn(delay: 450.ms, duration: 400.ms),
-                          ],
+                                    ],
+                                  ),
+                                  const SizedBox(height: 12),
+                                  ...List.generate(_children.length, (index) {
+                                    final child = _children[index];
+                                    return Container(
+                                      margin: const EdgeInsets.only(bottom: 14),
+                                      padding: const EdgeInsets.all(14),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.05,
+                                        ),
+                                        borderRadius: BorderRadius.circular(18),
+                                        border: Border.all(
+                                          color: const Color(
+                                            0xFF00E5FF,
+                                          ).withValues(alpha: 0.25),
+                                          width: 1,
+                                        ),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Text(
+                                                'onboarding.child_index'.tr(
+                                                  args: ['${index + 1}'],
+                                                ),
+                                                style: const TextStyle(
+                                                  color: Color(0xFF00E5FF),
+                                                  fontWeight: FontWeight.w700,
+                                                  fontSize: 13.5,
+                                                ),
+                                              ),
+                                              if (_children.length > 1)
+                                                IconButton(
+                                                  icon: const Icon(
+                                                    LucideIcons.trash2,
+                                                    color: Colors.redAccent,
+                                                    size: 18,
+                                                  ),
+                                                  padding: EdgeInsets.zero,
+                                                  constraints:
+                                                      const BoxConstraints(),
+                                                  onPressed: () =>
+                                                      _removeChild(index),
+                                                ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 10),
+                                          _buildTextField(
+                                            controller: child.nameController,
+                                            focusNode: child.nameFocusNode,
+                                            icon: LucideIcons.baby,
+                                            hint: 'onboarding.child_name_hint'
+                                                .tr(),
+                                            textInputAction:
+                                                TextInputAction.next,
+                                            validator: (v) =>
+                                                v == null || v.trim().isEmpty
+                                                ? 'onboarding.child_name_error'
+                                                      .tr()
+                                                : null,
+                                          ),
+                                          const SizedBox(height: 10),
+                                          _buildTextField(
+                                            controller: child.ageController,
+                                            focusNode: child.ageFocusNode,
+                                            icon: LucideIcons.calendarDays,
+                                            hint: 'onboarding.child_age_hint'
+                                                .tr(),
+                                            keyboardType:
+                                                const TextInputType.numberWithOptions(
+                                                  decimal: false,
+                                                  signed: false,
+                                                ),
+                                            textInputAction:
+                                                TextInputAction.done,
+                                            onFieldSubmitted: (_) =>
+                                                FocusManager
+                                                    .instance
+                                                    .primaryFocus
+                                                    ?.unfocus(),
+                                            inputFormatters: [
+                                              FilteringTextInputFormatter
+                                                  .digitsOnly,
+                                              LengthLimitingTextInputFormatter(
+                                                2,
+                                              ),
+                                            ],
+                                            validator: (v) {
+                                              if (v == null || v.trim().isEmpty) {
+                                                return 'onboarding.child_age_error'
+                                                    .tr();
+                                              }
+                                              final a = int.tryParse(v.trim());
+                                              if (a == null ||
+                                                  a < 1 ||
+                                                  a > 15) {
+                                                return a != null && a > 15
+                                                    ? 'onboarding.child_age_max_15_error'
+                                                          .tr()
+                                                    : 'onboarding.child_age_range_error'
+                                                          .tr();
+                                              }
+                                              return null;
+                                            },
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  }),
+
+                                  // Add Child Button
+                                  Material(
+                                    color: Colors.transparent,
+                                    child: InkWell(
+                                      onTap: _addChild,
+                                      borderRadius: BorderRadius.circular(16),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 12,
+                                          horizontal: 16,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white.withValues(
+                                            alpha: 0.06,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            16,
+                                          ),
+                                          border: Border.all(
+                                            color: const Color(
+                                              0xFF00E5FF,
+                                            ).withValues(alpha: 0.35),
+                                            width: 1.1,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            const Icon(
+                                              LucideIcons.plus,
+                                              color: Color(0xFF00E5FF),
+                                              size: 18,
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Text(
+                                              'onboarding.add_more_child_btn'
+                                                  .tr()
+                                                  .replaceFirst(
+                                                    RegExp(r'^\+\s*'),
+                                                    '',
+                                                  ),
+                                              style: const TextStyle(
+                                                color: Color(0xFF00E5FF),
+                                                fontWeight: FontWeight.w700,
+                                                fontSize: 13.5,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+
+                                const SizedBox(height: 28),
+
+                                // Submit Button
+                                Container(
+                                  height: 54,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(16),
+                                    gradient: const LinearGradient(
+                                      colors: [
+                                        Color(0xFF00E5FF),
+                                        Color(0xFF0072FF),
+                                      ],
+                                      begin: Alignment.centerLeft,
+                                      end: Alignment.centerRight,
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: const Color(
+                                          0xFF00E5FF,
+                                        ).withValues(alpha: 0.4),
+                                        blurRadius: 18,
+                                        offset: const Offset(0, 5),
+                                      ),
+                                    ],
+                                  ),
+                                  child: ElevatedButton(
+                                    onPressed: _isLoading ? null : _submit,
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: Colors.transparent,
+                                      shadowColor: Colors.transparent,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(16),
+                                      ),
+                                    ),
+                                    child: _isLoading
+                                        ? const SizedBox(
+                                            height: 22,
+                                            width: 22,
+                                            child: CircularProgressIndicator(
+                                              color: Colors.white,
+                                              strokeWidth: 2,
+                                            ),
+                                          )
+                                        : Text(
+                                            'onboarding.complete_registration'
+                                                .tr(),
+                                            style: const TextStyle(
+                                              fontSize: 15.5,
+                                              fontWeight: FontWeight.bold,
+                                              letterSpacing: 1,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                  ),
+                                ).animate().fadeIn(
+                                  delay: 450.ms,
+                                  duration: 400.ms,
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
+                Positioned(
+                  top: 16,
+                  left: 16,
+                  child: IconButton(
+                    icon: const Icon(
+                      LucideIcons.arrowLeft,
+                      color: Colors.white,
+                      size: 28,
+                    ),
+                    onPressed: () async {
+                      final router = GoRouter.of(context);
+                      await ref.read(authControllerProvider.notifier).logout();
+                      if (mounted) router.go('/?skipSplash=true');
+                    },
+                  ),
+                ),
+              ],
             ),
-            Positioned(
-              top: 16,
-              left: 16,
-              child: IconButton(
-                icon: const Icon(LucideIcons.arrowLeft, color: Colors.white, size: 28),
-                onPressed: () async {
-                  final router = GoRouter.of(context);
-                  await ref.read(authControllerProvider.notifier).logout();
-                  if (mounted) router.go('/?skipSplash=true');
-                },
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
-    ],
-  ),
-);
-}
+    );
+  }
 
   Widget _buildBranchSelector() {
+    final tenancyState = ref.watch(tenancyControllerProvider);
+    final branches = tenancyState.availableBranches;
+    final lang = context.locale.languageCode;
+
+    Widget buildCardForBranch(dynamic b) {
+      final String id = b.id as String;
+      final bool isKyiv = id == 'kyiv';
+      final bool isVienna = id == 'vienna';
+      final invDetails = (!isKyiv && !isVienna)
+          ? BranchInvitationService.getInvitationDetails(id)
+          : null;
+      return _buildBranchCard(
+        id: id,
+        flag: b.flagEmoji as String,
+        city: isKyiv
+            ? 'onboarding.city_kyiv'.tr()
+            : (isVienna
+                  ? 'onboarding.city_vienna'.tr()
+                  : b.localizedCity(lang) as String),
+        pool: '',
+        address: isKyiv
+            ? 'onboarding.address_kyiv'.tr()
+            : (isVienna
+                  ? 'In der Au 1'
+                  : (invDetails?.address ?? b.city as String)),
+        subAddress: isKyiv
+            ? 'onboarding.city_kyiv'.tr()
+            : (isVienna ? 'Klosterneuburg' : (b.city as String)),
+        currencyBadge: '${b.currencySymbol} ${b.currency}',
+        isSelected: _selectedBranchId == id,
+        onTap: () => setState(() => _selectedBranchId = id),
+      );
+    }
+
+    final List<Widget> rows = [];
+    for (int i = 0; i < branches.length; i += 2) {
+      if (i > 0) rows.add(const SizedBox(height: 10));
+      if (i + 1 < branches.length) {
+        rows.add(
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: buildCardForBranch(branches[i])),
+                const SizedBox(width: 10),
+                Expanded(child: buildCardForBranch(branches[i + 1])),
+              ],
+            ),
+          ),
+        );
+      } else {
+        rows.add(buildCardForBranch(branches[i]));
+      }
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -640,53 +894,27 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           padding: const EdgeInsets.only(left: 4, bottom: 8),
           child: Row(
             children: [
-              const Icon(LucideIcons.mapPin, size: 14, color: Color(0xFF00E5FF)),
+              const Icon(
+                LucideIcons.mapPin,
+                size: 14,
+                color: Color(0xFF00E5FF),
+              ),
               const SizedBox(width: 6),
-              Text(
-                'onboarding.branch_and_pool_label'.tr(),
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.9),
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.2,
+              Expanded(
+                child: Text(
+                  'onboarding.branch_and_pool_label'.tr(),
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.9),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.2,
+                  ),
                 ),
               ),
             ],
           ),
         ),
-        Row(
-          children: [
-            // Kyiv
-            Expanded(
-              child: _buildBranchCard(
-                id: 'kyiv',
-                flag: '🇺🇦',
-                city: 'onboarding.city_kyiv'.tr(),
-                pool: '',
-                address: 'onboarding.address_kyiv'.tr(),
-                subAddress: 'onboarding.city_kyiv'.tr(),
-                currencyBadge: '₴ UAH',
-                isSelected: _selectedBranchId == 'kyiv',
-                onTap: () => setState(() => _selectedBranchId = 'kyiv'),
-              ),
-            ),
-            const SizedBox(width: 10),
-            // Vienna
-            Expanded(
-              child: _buildBranchCard(
-                id: 'vienna',
-                flag: '🇦🇹',
-                city: 'onboarding.city_vienna'.tr(),
-                pool: '',
-                address: 'In der Au 1',
-                subAddress: 'Klosterneuburg',
-                currencyBadge: '€ EUR',
-                isSelected: _selectedBranchId == 'vienna',
-                onTap: () => setState(() => _selectedBranchId = 'vienna'),
-              ),
-            ),
-          ],
-        ),
+        ...rows,
       ],
     );
   }
@@ -711,10 +939,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         decoration: BoxDecoration(
           gradient: isSelected
               ? const LinearGradient(
-                  colors: [
-                    Color(0xFF0C3B6E),
-                    Color(0xFF042042),
-                  ],
+                  colors: [Color(0xFF0C3B6E), Color(0xFF042042)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 )
@@ -726,7 +951,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 ),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: isSelected ? const Color(0xFF00E5FF) : Colors.white.withValues(alpha: 0.15),
+            color: isSelected
+                ? const Color(0xFF00E5FF)
+                : Colors.white.withValues(alpha: 0.15),
             width: isSelected ? 1.6 : 1.0,
           ),
           boxShadow: isSelected
@@ -741,104 +968,123 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(flag, style: const TextStyle(fontSize: 19)),
-                    const SizedBox(width: 6),
-                    Text(
-                      city,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 14.5,
-                        letterSpacing: 0.2,
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Text(flag, style: const TextStyle(fontSize: 19)),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              city,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 14.5,
+                                letterSpacing: 0.2,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
+                    ),
+                    const SizedBox(width: 4),
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      width: 18,
+                      height: 18,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: isSelected
+                            ? const Color(0xFF00E5FF)
+                            : Colors.transparent,
+                        border: Border.all(
+                          color: isSelected
+                              ? const Color(0xFF00E5FF)
+                              : Colors.white38,
+                          width: 1.5,
+                        ),
+                      ),
+                      child: isSelected
+                          ? const Icon(
+                              LucideIcons.check,
+                              size: 12,
+                              color: Color(0xFF001F3F),
+                            )
+                          : null,
                     ),
                   ],
                 ),
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  width: 18,
-                  height: 18,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isSelected ? const Color(0xFF00E5FF) : Colors.transparent,
-                    border: Border.all(
-                      color: isSelected ? const Color(0xFF00E5FF) : Colors.white38,
-                      width: 1.5,
+                const SizedBox(height: 6),
+                if (pool.isNotEmpty) ...[
+                  Text(
+                    pool,
+                    style: TextStyle(
+                      color: isSelected ? const Color(0xFF00E5FF) : Colors.white70,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      height: 1.25,
                     ),
                   ),
-                  child: isSelected
-                      ? const Icon(LucideIcons.check, size: 12, color: Color(0xFF001F3F))
-                      : null,
-                ),
+                  const SizedBox(height: 2),
+                  Text(
+                    address,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.55),
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w400,
+                      height: 1.25,
+                    ),
+                  ),
+                ] else ...[
+                  Text(
+                    address,
+                    style: TextStyle(
+                      color: isSelected
+                          ? const Color(0xFF00E5FF)
+                          : Colors.white.withValues(alpha: 0.90),
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      height: 1.25,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subAddress ?? city,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.55),
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w400,
+                      height: 1.25,
+                    ),
+                  ),
+                ],
               ],
             ),
-            const SizedBox(height: 6),
-            if (pool.isNotEmpty) ...[
-              Text(
-                pool,
-                style: TextStyle(
-                  color: isSelected ? const Color(0xFF00E5FF) : Colors.white70,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? const Color(0xFF00E5FF).withValues(alpha: 0.15)
+                      : Colors.white.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(6),
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 2),
-              Text(
-                address,
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.55),
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w400,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ] else ...[
-              Text(
-                address,
-                style: TextStyle(
-                  color: isSelected ? const Color(0xFF00E5FF) : Colors.white.withValues(alpha: 0.90),
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 2),
-              Text(
-                subAddress ?? city,
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.55),
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w400,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-            const SizedBox(height: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? const Color(0xFF00E5FF).withValues(alpha: 0.15)
-                    : Colors.white.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                currencyBadge,
-                style: TextStyle(
-                  color: isSelected ? const Color(0xFF00E5FF) : Colors.white60,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
+                child: Text(
+                  currencyBadge,
+                  style: TextStyle(
+                    color: isSelected ? const Color(0xFF00E5FF) : Colors.white60,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
@@ -876,10 +1122,19 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           fontSize: 14,
         ),
         prefixIcon: Icon(icon, color: Colors.white70, size: 20),
-        prefixIconConstraints: const BoxConstraints(minWidth: 42, minHeight: 42),
+        prefixIconConstraints: const BoxConstraints(
+          minWidth: 42,
+          minHeight: 42,
+        ),
         suffixIcon: suffixIcon,
-        suffixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        suffixIconConstraints: const BoxConstraints(
+          minWidth: 40,
+          minHeight: 40,
+        ),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 14,
+        ),
         isDense: true,
         filled: true,
         fillColor: Colors.white.withValues(alpha: 0.1),

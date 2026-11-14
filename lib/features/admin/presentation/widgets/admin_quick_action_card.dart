@@ -130,10 +130,15 @@ class AdminQuickActionCardState extends ConsumerState<AdminQuickActionCard> {
               borderRadius: BorderRadius.circular(18),
               splashColor: widget.accentColor.withValues(alpha: isDark ? 0.25 : 0.15),
               highlightColor: widget.accentColor.withValues(alpha: isDark ? 0.12 : 0.08),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                child: Row(
-                  children: [
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 68),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final showChevron = constraints.maxWidth >= 195;
+                      return Row(
+                        children: [
                           // Vibrant Glowing Jewel Emblem — 3D gemstone badge
                           Container(
                             width: 38,
@@ -167,7 +172,7 @@ class AdminQuickActionCardState extends ConsumerState<AdminQuickActionCard> {
                               child: Icon(widget.icon, color: Colors.white, size: isDark ? 20 : 21),
                             ),
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 9),
                           // Titles
                           Expanded(
                             child: Column(
@@ -195,51 +200,54 @@ class AdminQuickActionCardState extends ConsumerState<AdminQuickActionCard> {
                                     color: isDark
                                         ? const Color(0xFFB0D4EC)
                                         : const Color(0xFF526D82),
-                                    fontSize: 11.5,
+                                    fontSize: 11,
+                                    height: 1.18,
                                     fontWeight: FontWeight.w600,
                                   ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ],
                             ),
                           ),
-                          const SizedBox(width: 4),
-                          // Chevron capsule with unified Ice-Azure tint for light theme
-                          Container(
-                            width: 24,
-                            height: 24,
-                            decoration: BoxDecoration(
-                              color: isDark
-                                  ? Colors.white.withValues(alpha: _isHovered ? 0.16 : 0.08)
-                                  : (_isHovered
-                                      ? const Color(0xFFE0F2FE)
-                                      : const Color(0xFFF0F8FF)),
-                              shape: BoxShape.circle,
-                              border: Border.all(
+                          if (showChevron) ...[
+                            const SizedBox(width: 4),
+                            Container(
+                              width: 24,
+                              height: 24,
+                              decoration: BoxDecoration(
                                 color: isDark
-                                    ? Colors.white.withValues(alpha: 0.20)
+                                    ? Colors.white.withValues(alpha: _isHovered ? 0.16 : 0.08)
                                     : (_isHovered
-                                        ? const Color(0xFF7DD3FC)
-                                        : const Color(0xFFBAE6FD)),
-                                width: 1.0,
+                                        ? const Color(0xFFE0F2FE)
+                                        : const Color(0xFFF0F8FF)),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: isDark
+                                      ? Colors.white.withValues(alpha: 0.20)
+                                      : (_isHovered
+                                          ? const Color(0xFF7DD3FC)
+                                          : const Color(0xFFBAE6FD)),
+                                  width: 1.0,
+                                ),
+                              ),
+                              child: Center(
+                                child: Icon(
+                                  LucideIcons.chevronRight,
+                                  size: 12,
+                                  color: isDark
+                                      ? (_isHovered
+                                          ? widget.accentColor
+                                          : const Color(0xFF00E5FF).withValues(alpha: 0.75))
+                                      : const Color(0xFF0284C7),
+                                ),
                               ),
                             ),
-                            child: Center(
-                              child: Icon(
-                                LucideIcons.chevronRight,
-                                size: 12,
-                                color: isDark
-                                    ? (_isHovered
-                                        ? widget.accentColor
-                                        : const Color(0xFF00E5FF).withValues(alpha: 0.75))
-                                    : const Color(0xFF0284C7),
-                              ),
-                            ),
-                          ),
+                          ],
                         ],
-                      ),
-                    ),
+                      );
+                    },
+                  ),
+                ),
+              ),
                   ),
                 ),
               ),

@@ -21,8 +21,10 @@ Future<void> showAddDiscountDialog({
   final isDark = ref.read(appThemeControllerProvider).isDark;
   // Default selection
   String selectedOwner = 'all'; // 'all' or specific owner name
-  String selectedService = 'all'; // 'all' or specific service name
   String discountMode = 'fixedPrice'; // 'fixedPrice' or 'percent'
+  String selectedService = services.isNotEmpty
+      ? (services.first['name']?.toString() ?? 'all')
+      : 'all'; // specific service for fixedPrice, or 'all' / specific for percent
 
   final priceController = TextEditingController();
   final percentController = TextEditingController();
@@ -191,14 +193,17 @@ Future<void> showAddDiscountDialog({
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
-                                  child: Text(
-                                    'admin.whole_family_option'.tr(),
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 13,
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      'admin.whole_family_option'.tr(),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13,
+                                      ),
+                                      maxLines: 1,
                                     ),
-                                    overflow: TextOverflow.ellipsis,
-                                    maxLines: 1,
                                   ),
                                 ),
                               ],
@@ -229,11 +234,14 @@ Future<void> showAddDiscountDialog({
                                     ),
                                     const SizedBox(width: 8),
                                     Expanded(
-                                      child: Text(
-                                        '$name (${isParent ? 'admin.adult_role_lower'.tr() : 'admin.child_role_with_age'.tr(namedArgs: {'age': '${age ?? ''}'})})',
-                                        style: const TextStyle(fontSize: 13),
-                                        overflow: TextOverflow.ellipsis,
-                                        maxLines: 1,
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        alignment: Alignment.centerLeft,
+                                        child: Text(
+                                          '$name (${isParent ? 'admin.adult_role_lower'.tr() : 'admin.child_role_with_age'.tr(namedArgs: {'age': '${age ?? ''}'})})',
+                                          style: const TextStyle(fontSize: 13),
+                                          maxLines: 1,
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -274,9 +282,13 @@ Future<void> showAddDiscountDialog({
                       children: [
                         Expanded(
                           child: GestureDetector(
-                            onTap: () => setStateDialog(
-                              () => discountMode = 'fixedPrice',
-                            ),
+                            onTap: () => setStateDialog(() {
+                              discountMode = 'fixedPrice';
+                              localError = null;
+                              if (selectedService == 'all' && services.isNotEmpty) {
+                                selectedService = services.first['name']?.toString() ?? 'all';
+                              }
+                            }),
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 180),
                               padding: const EdgeInsets.symmetric(vertical: 8),
@@ -322,8 +334,10 @@ Future<void> showAddDiscountDialog({
                         ),
                         Expanded(
                           child: GestureDetector(
-                            onTap: () =>
-                                setStateDialog(() => discountMode = 'percent'),
+                            onTap: () => setStateDialog(() {
+                              discountMode = 'percent';
+                              localError = null;
+                            }),
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 180),
                               padding: const EdgeInsets.symmetric(vertical: 8),
@@ -368,6 +382,109 @@ Future<void> showAddDiscountDialog({
                           ),
                         ),
                       ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // 3. Target Subscription Package Selector
+                  Text(
+                    'admin.subscription_label'.tr(),
+                    style: TextStyle(
+                      color: isDark ? Colors.white70 : const Color(0xFF475569),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.15)
+                            : const Color(0xFFCBD5E1),
+                      ),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        dropdownColor: isDark
+                            ? const Color(0xFF1E293B)
+                            : Colors.white,
+                        isExpanded: true,
+                        value: (() {
+                          final validNames = <String>{
+                            if (discountMode == 'percent') 'all',
+                            ...services
+                                .map((s) => s['name']?.toString() ?? '')
+                                .where((n) => n.isNotEmpty),
+                          };
+                          if (!validNames.contains(selectedService)) {
+                            selectedService = validNames.isNotEmpty ? validNames.first : 'all';
+                          }
+                          return selectedService;
+                        })(),
+                        icon: Icon(
+                          LucideIcons.chevronDown,
+                          size: 18,
+                          color: isDark
+                              ? const Color(0xFF00E5FF)
+                              : const Color(0xFF0284C7),
+                        ),
+                        items: [
+                          if (discountMode == 'percent')
+                            DropdownMenuItem<String>(
+                              value: 'all',
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  'admin.discount_all_services_option'.tr(),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                  ),
+                                  maxLines: 1,
+                                ),
+                              ),
+                            ),
+                          ...(() {
+                            final seenSvc = <String>{};
+                            return services
+                                .where((s) {
+                                  final n = s['name']?.toString() ?? '';
+                                  return n.isNotEmpty && seenSvc.add(n);
+                                })
+                                .map((s) {
+                                  final sName = s['name'].toString();
+                                  final sPrice = getBasePrice(sName);
+                                  return DropdownMenuItem<String>(
+                                    value: sName,
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: Text(
+                                        sPrice > 0 ? '$sName ($sPrice $currSymbol)' : sName,
+                                        style: const TextStyle(fontSize: 13),
+                                        maxLines: 1,
+                                      ),
+                                    ),
+                                  );
+                                });
+                          })(),
+                        ],
+                        onChanged: (val) {
+                          if (val != null) {
+                            setStateDialog(() {
+                              selectedService = val;
+                              localError = null;
+                            });
+                          }
+                        },
+                      ),
                     ),
                   ),
                   const SizedBox(height: 14),

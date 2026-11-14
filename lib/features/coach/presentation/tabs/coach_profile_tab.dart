@@ -33,6 +33,31 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
   String _currencySymbol = '₴';
   String _currencyLabel = '₴';
 
+  String? _cachedUserId;
+  String? _cachedClassesScopeKey;
+  Stream<DocumentSnapshot<Map<String, dynamic>>>? _userDocStream;
+  Stream<QuerySnapshot<Map<String, dynamic>>>? _classesStream;
+
+  void _ensureStreams(AppUser user, String coachBranch) {
+    if (_cachedUserId != user.id || _userDocStream == null) {
+      _cachedUserId = user.id;
+      _userDocStream = FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.id)
+          .snapshots();
+    }
+    final isSingleBranchCoach = user.branchIds.length <= 1 && coachBranch.isNotEmpty;
+    final scopeKey = isSingleBranchCoach ? 'branch:$coachBranch' : 'all';
+    if (_cachedClassesScopeKey != scopeKey || _classesStream == null) {
+      _cachedClassesScopeKey = scopeKey;
+      Query<Map<String, dynamic>> query = FirebaseFirestore.instance.collection('classes');
+      if (isSingleBranchCoach) {
+        query = query.where('branchId', isEqualTo: coachBranch);
+      }
+      _classesStream = query.snapshots();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authControllerProvider);
@@ -40,33 +65,41 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
 
     _themeConfig = ref.watch(appThemeControllerProvider);
     _isLight = !_themeConfig.isDark;
-    final activeBranch = ref.watch(effectiveBranchProvider);
-    final isEur = activeBranch.currency.toUpperCase() == 'EUR' ||
-        user.branchId == 'vienna' ||
-        (user.branchId.isEmpty && activeBranch.id == 'vienna');
-    _currencySymbol = isEur ? '€' : '₴';
-    _currencyLabel = isEur ? '€' : 'common.uah_short'.tr();
+    final tenancyState = ref.watch(tenancyControllerProvider);
+    final activeBranch = tenancyState.effectiveBranch;
+    final coachBranchId = user.branchId.isNotEmpty ? user.branchId : activeBranch.id;
+    final resolvedBranch = tenancyState.availableBranches
+        .where((b) => b.id == coachBranchId)
+        .firstOrNull ?? activeBranch;
 
-    final int defaultGroupRate = isEur ? 25 : 400;
-    final int defaultIndividualRate = isEur ? 35 : 450;
-    final int defaultSplitRate = isEur ? 45 : 600;
+    final upperCode = resolvedBranch.currency.toUpperCase();
+    _currencySymbol = resolvedBranch.currencySymbol.trim().isNotEmpty
+        ? resolvedBranch.currencySymbol.trim()
+        : '₴';
+    _currencyLabel = upperCode == 'UAH' ? 'common.uah_short'.tr() : _currencySymbol;
+
+    final int defaultGroupRate = upperCode == 'UAH' ? 400 : (upperCode == 'PLN' ? 90 : 25);
+    final int defaultIndividualRate = upperCode == 'UAH' ? 450 : (upperCode == 'PLN' ? 130 : 35);
+    final int defaultSplitRate = upperCode == 'UAH' ? 600 : (upperCode == 'PLN' ? 160 : 45);
+
+    _ensureStreams(user, coachBranchId);
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: StreamBuilder<DocumentSnapshot>(
-        stream: FirebaseFirestore.instance.collection('users').doc(user.id).snapshots(),
+      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+        stream: _userDocStream,
         builder: (context, userDocSnap) {
-          final userData = userDocSnap.data?.data() as Map<String, dynamic>? ?? {};
+          final userData = userDocSnap.data?.data() ?? {};
           final int rateGroup = (userData['rateGroup'] as num?)?.toInt() ?? defaultGroupRate;
           final int rateIndividual = (userData['rateIndividual'] as num?)?.toInt() ?? defaultIndividualRate;
           final int rateSplit = (userData['rateSplit'] as num?)?.toInt() ?? defaultSplitRate;
 
-          return StreamBuilder<QuerySnapshot>(
-            stream: FirebaseFirestore.instance.collection('classes').snapshots(),
+          return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: _classesStream,
             builder: (context, classSnap) {
               final classDocs = classSnap.data?.docs ?? [];
               final List<GroupClass> coachClasses = [];
-              final coachBranch = user.branchId.isNotEmpty ? user.branchId : activeBranch.id;
+              final coachBranch = coachBranchId;
 
               for (final d in classDocs) {
                 final data = Map<String, dynamic>.from(d.data() as Map);
@@ -145,6 +178,20 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
               final scheduledSum = (scheduledGroup * rateGroup) + (scheduledIndividual * rateIndividual) + (scheduledSplit * rateSplit);
               final totalScheduled = scheduledGroup + scheduledIndividual + scheduledSplit;
 
+              // Чесний KPI відвідуваності по проведених/минулих заняттях обраного періоду
+              int kpiEnrolledTotal = 0;
+              int kpiAttendedTotal = 0;
+              for (final c in filteredClasses) {
+                if (c.enrolledChildIds.isEmpty) continue;
+                if (c.attendedChildIds.isNotEmpty || c.branchEndTime.isBefore(now)) {
+                  kpiEnrolledTotal += c.enrolledChildIds.length;
+                  kpiAttendedTotal += c.attendedChildIds.length.clamp(0, c.enrolledChildIds.length);
+                }
+              }
+              final String attendanceKpiText = kpiEnrolledTotal > 0
+                  ? '${((kpiAttendedTotal / kpiEnrolledTotal) * 100).round().clamp(0, 100)}%'
+                  : '—';
+
               final todayClasses = coachClasses.where((c) {
                 return c.branchStartTime.year == now.year &&
                        c.branchStartTime.month == now.month &&
@@ -193,7 +240,7 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
                       children: [
                         Expanded(
                           child: _buildKpiCard(
-                            '96%',
+                            attendanceKpiText,
                             'coach.kpi_attendance'.tr(),
                             LucideIcons.trendingUp,
                             _isLight ? const Color(0xFF059669) : const Color(0xFF10B981),
@@ -556,8 +603,6 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
                           fontSize: 12,
                           fontWeight: FontWeight.w900,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 1),
                       Text(
@@ -567,8 +612,6 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
                           fontSize: 9.5,
                           fontWeight: FontWeight.w700,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ],
                   ),
@@ -804,45 +847,40 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Row 1: Coach Name gets 100% full width
                 Text(
                   displayName,
                   style: TextStyle(
                     color: _isLight ? const Color(0xFF0F172A) : Colors.white,
-                    fontSize: 18.5,
+                    fontSize: 18,
                     fontWeight: FontWeight.w900,
                     letterSpacing: 0.2,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
 
                 const SizedBox(height: 5),
 
                 // Row 2: Pro Rank Title · Online Status
-                Row(
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 4,
+                  runSpacing: 2,
                   children: [
                     Icon(
                       LucideIcons.shieldCheck,
                       color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF),
                       size: 13,
                     ),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(
-                        'coach.pro_rank'.tr(),
-                        style: TextStyle(
-                          color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.2,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                    Text(
+                      'coach.pro_rank'.tr(),
+                      style: TextStyle(
+                        color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.2,
                       ),
                     ),
                     Text(
-                      ' · ',
+                      '·',
                       style: TextStyle(
                         color: _isLight ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                         fontSize: 12,
@@ -1064,8 +1102,6 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
                               fontWeight: FontWeight.w700,
                               letterSpacing: 0.1,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
@@ -1192,7 +1228,7 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.symmetric(vertical: 5.5),
+          padding: const EdgeInsets.symmetric(vertical: 5.5, horizontal: 4),
           decoration: BoxDecoration(
             gradient: isSelected
                 ? LinearGradient(
@@ -1222,15 +1258,19 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
                 : null,
           ),
           child: Center(
-            child: Text(
-              label,
-              style: TextStyle(
-                color: isSelected
-                    ? Colors.white
-                    : (_isLight ? const Color(0xFF1E293B) : const Color(0xFFCBD5E1)),
-                fontSize: 11.5,
-                fontWeight: isSelected ? FontWeight.w900 : FontWeight.w800,
-                letterSpacing: isSelected ? 0.2 : 0,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: TextStyle(
+                  color: isSelected
+                      ? Colors.white
+                      : (_isLight ? const Color(0xFF1E293B) : const Color(0xFFCBD5E1)),
+                  fontSize: 11.5,
+                  fontWeight: isSelected ? FontWeight.w900 : FontWeight.w800,
+                  letterSpacing: isSelected ? 0.2 : 0,
+                ),
               ),
             ),
           ),
@@ -1370,47 +1410,61 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
                     : (_isLight ? const Color(0xFF64748B) : Colors.white60),
               ),
               const SizedBox(width: 3.5),
-              Text(
-                title,
-                style: TextStyle(
-                  color: hasEarnings
-                      ? (_isLight ? const Color(0xFF0F172A) : Colors.white)
-                      : (_isLight ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: hasEarnings
+                          ? (_isLight ? const Color(0xFF0F172A) : Colors.white)
+                          : (_isLight ? const Color(0xFF334155) : const Color(0xFFCBD5E1)),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 3.5),
-          Text(
-            _isIncomeHidden ? '••••' : '${currencyFormat.format(sum)} $_currencySymbol',
-            style: TextStyle(
-              color: hasEarnings
-                  ? accentColor
-                  : (_isLight ? const Color(0xFF475569) : Colors.white60),
-              fontSize: 14,
-              fontWeight: FontWeight.w900,
-              letterSpacing: -0.2,
-              shadows: (hasEarnings && !_isLight)
-                  ? [
-                      Shadow(
-                        color: accentColor.withValues(alpha: 0.65),
-                        blurRadius: 6,
-                      ),
-                    ]
-                  : null,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              _isIncomeHidden ? '••••' : '${currencyFormat.format(sum)} $_currencySymbol',
+              maxLines: 1,
+              style: TextStyle(
+                color: hasEarnings
+                    ? accentColor
+                    : (_isLight ? const Color(0xFF475569) : Colors.white60),
+                fontSize: 14,
+                fontWeight: FontWeight.w900,
+                letterSpacing: -0.2,
+                shadows: (hasEarnings && !_isLight)
+                    ? [
+                        Shadow(
+                          color: accentColor.withValues(alpha: 0.65),
+                          blurRadius: 6,
+                        ),
+                      ]
+                    : null,
+              ),
             ),
           ),
           const SizedBox(height: 2),
-          Text(
-            _formatClassesCount(count),
-            style: TextStyle(
-              color: hasEarnings
-                  ? (_isLight ? const Color(0xFF334155) : Colors.white70)
-                  : (_isLight ? const Color(0xFF64748B) : Colors.white60),
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              _formatClassesCount(count),
+              maxLines: 1,
+              style: TextStyle(
+                color: hasEarnings
+                    ? (_isLight ? const Color(0xFF334155) : Colors.white70)
+                    : (_isLight ? const Color(0xFF64748B) : Colors.white60),
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],
@@ -1636,8 +1690,6 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
                                           fontSize: 13.5,
                                           fontWeight: FontWeight.w800,
                                         ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
                                       ),
                                       const SizedBox(height: 3),
                                       Row(
@@ -1792,16 +1844,19 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
                     ],
                   ),
                 ] else ...[
-                  Text(
-                    value,
-                    style: TextStyle(
-                      color: _isLight ? const Color(0xFF0F172A) : Colors.white,
-                      fontSize: 17.5,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -0.2,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      value,
+                      style: TextStyle(
+                        color: _isLight ? const Color(0xFF0F172A) : Colors.white,
+                        fontSize: 17.5,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -0.2,
+                      ),
+                      maxLines: 1,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ],
                 const SizedBox(height: 1.5),
@@ -1813,8 +1868,6 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
                     fontWeight: FontWeight.w700,
                     height: 1.15,
                   ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),

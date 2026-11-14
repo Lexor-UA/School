@@ -69,10 +69,110 @@ class BranchPaymentConfig {
     },
   );
 
+  /// Динамічний реєстр платіжних конфігурацій для 3-ї+ філій мережі (SaaS)
+  static final Map<String, BranchPaymentConfig> _customConfigs = {};
+
+  static String defaultTaxIdLabelForCountry(String countryCode) {
+    switch (countryCode.trim().toUpperCase()) {
+      case 'UA':
+        return 'ЄДРПОУ';
+      case 'AT':
+      case 'DE':
+        return 'UID-Nummer';
+      case 'PL':
+        return 'NIP';
+      case 'GB':
+        return 'VAT Number';
+      case 'US':
+        return 'EIN';
+      default:
+        return 'Tax ID';
+    }
+  }
+
+  /// Реєструє дефолтну банківську конфігурацію для кастомної 3-ї+ філії.
+  /// За замовчуванням для всіх не-київських філій активується IBAN (BankTransfer) з підтвердженням адміном.
+  static void registerBranchConfig({
+    required String branchId,
+    String organizationId = 'cityswim',
+    required String branchName,
+    required String city,
+    required String country,
+    required String currency,
+    required String currencySymbol,
+    String? provider,
+    Map<String, String>? legalEntityDetails,
+  }) {
+    final normalizedId = branchId.trim().toLowerCase();
+    if (normalizedId.isEmpty || normalizedId == 'kyiv' || normalizedId == 'vienna') {
+      return;
+    }
+
+    final rawProvider = (provider ?? '').trim().toLowerCase();
+    final effectiveProvider = (rawProvider.isEmpty || rawProvider == 'liqpay')
+        ? 'bank_transfer'
+        : rawProvider;
+    final effectiveGatewayName = effectiveProvider == 'stripe'
+        ? 'Stripe'
+        : 'BankTransfer';
+    final displayTitle = branchName.trim().toLowerCase().startsWith('cityswim')
+        ? branchName.trim()
+        : 'CitySwim ${branchName.trim()}';
+
+    final existing = _customConfigs[normalizedId];
+    final mergedDetails = <String, String>{
+      ...?existing?.legalEntityDetails,
+      ...?legalEntityDetails,
+    };
+
+    _customConfigs[normalizedId] = BranchPaymentConfig(
+      branchId: normalizedId,
+      organizationId: organizationId,
+      provider: effectiveProvider,
+      gatewayName: effectiveGatewayName,
+      currency: currency.trim().toUpperCase(),
+      currencySymbol: currencySymbol.trim(),
+      supportedMethods: const ['bank_transfer', 'sepa', 'card'],
+      isTestMode: true,
+      legalEntityDetails: {
+        'companyName': (mergedDetails['companyName'] ?? '').trim().isNotEmpty
+            ? mergedDetails['companyName']!
+            : displayTitle,
+        'branchName': displayTitle,
+        'taxIdLabel': (mergedDetails['taxIdLabel'] ?? '').trim().isNotEmpty
+            ? mergedDetails['taxIdLabel']!
+            : defaultTaxIdLabelForCountry(country),
+        'taxId': mergedDetails['taxId'] ?? '',
+        'address': (mergedDetails['address'] ?? '').trim().isNotEmpty
+            ? mergedDetails['address']!
+            : city.trim(),
+        'iban': mergedDetails['iban'] ?? '',
+        'bankName': mergedDetails['bankName'] ?? '',
+        'country': country.trim().toUpperCase(),
+      },
+    );
+  }
+
+  /// Видаляє кастомну конфігурацію при видаленні філії
+  static void removeBranchConfig(String branchId) {
+    final normalizedId = branchId.trim().toLowerCase();
+    if (normalizedId != 'kyiv' && normalizedId != 'vienna') {
+      _customConfigs.remove(normalizedId);
+    }
+  }
+
   /// Отримати конфігурацію для відповідної філії
   static BranchPaymentConfig forBranch(String branchId) {
-    if (branchId == 'vienna') {
+    final normalizedId = branchId.trim().toLowerCase();
+    if (normalizedId == 'vienna') {
       return vienna;
+    }
+    if (normalizedId == 'kyiv') {
+      return kyiv;
+    }
+    final custom = _customConfigs[normalizedId];
+    if (custom != null) {
+      return custom;
     }
     return kyiv;
   }

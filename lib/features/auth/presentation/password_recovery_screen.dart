@@ -53,17 +53,25 @@ class _PasswordRecoveryScreenState
   Future<void> _initDialogId() async {
     await _ensureRecoveryAuth();
     final prefs = await SharedPreferences.getInstance();
-    String? storedId = prefs.getString('password_recovery_dialog_id');
-
-    if (storedId == null || storedId.isEmpty) {
-      final randSuffix = DateTime.now().millisecondsSinceEpoch.toRadixString(36);
-      storedId = 'recovery_$randSuffix';
-      await prefs.setString('password_recovery_dialog_id', storedId);
+    final authUid = FirebaseAuth.instance.currentUser?.uid;
+    final String resolvedDialogId;
+    if (authUid != null && authUid.trim().isNotEmpty) {
+      resolvedDialogId = 'recovery_${authUid.trim()}';
+      await prefs.setString('password_recovery_dialog_id', resolvedDialogId);
+    } else {
+      String? storedId = prefs.getString('password_recovery_dialog_id');
+      if (storedId == null || storedId.isEmpty) {
+        final randSuffix =
+            DateTime.now().millisecondsSinceEpoch.toRadixString(36);
+        storedId = 'recovery_$randSuffix';
+        await prefs.setString('password_recovery_dialog_id', storedId);
+      }
+      resolvedDialogId = storedId;
     }
 
     if (mounted) {
       setState(() {
-        _dialogId = storedId!;
+        _dialogId = resolvedDialogId;
         _isInit = true;
       });
 
@@ -278,22 +286,24 @@ class _PasswordRecoveryScreenState
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        _t(
-                          'auth.password_recovery_title',
-                          uk: 'Відновлення пароля',
-                          en: 'Password Recovery',
-                          de: 'Passwort-Wiederherstellung',
-                          ru: 'Восстановление пароля',
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          _t(
+                            'auth.password_recovery_title',
+                            uk: 'Відновлення пароля',
+                            en: 'Password Recovery',
+                            de: 'Passwort-Wiederherstellung',
+                            ru: 'Восстановление пароля',
+                          ),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.2,
+                          ),
                         ),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.2,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
                       const SizedBox(height: 2),
                       Row(
@@ -327,8 +337,6 @@ class _PasswordRecoveryScreenState
                                 fontSize: 12,
                                 fontWeight: FontWeight.w500,
                               ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ],

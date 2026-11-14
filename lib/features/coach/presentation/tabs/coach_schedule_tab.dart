@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
+import 'package:swimming_school_app/features/auth/utils/auth_error_localizer.dart';
 import 'package:swimming_school_app/features/schedule/controllers/schedule_controller.dart';
 import 'package:swimming_school_app/features/schedule/models/group_class.dart';
 import 'package:swimming_school_app/shared/widgets/avatar_picker.dart';
@@ -90,7 +91,15 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                               fit: BoxFit.scaleDown,
                               alignment: Alignment.centerLeft,
                               child: Text(
-                                'coach.greeting'.tr(args: [user?.name ?? 'coach.title'.tr()]),
+                                'coach.greeting'.tr(
+                                  args: [
+                                    AuthErrorLocalizer.localizeStaffOrRoleName(
+                                      user?.name,
+                                      role: 'coach',
+                                      languageCode: context.locale.languageCode,
+                                    ),
+                                  ],
+                                ),
                                 style: TextStyle(
                                   color: themeConfig.textPrimary,
                                   fontSize: 20,
@@ -1236,8 +1245,6 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                   fontWeight: FontWeight.w800,
                   letterSpacing: 0.2,
                 ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: 4),
               Row(
@@ -1252,8 +1259,6 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                     child: Text(
                       'coach.assigned_coach'.tr(args: [gClass.coachName.isNotEmpty ? gClass.coachName : 'coach.title'.tr()]),
                       style: TextStyle(color: themeConfig.textMuted, fontSize: 12, fontWeight: FontWeight.w500),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],
@@ -1269,8 +1274,6 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                     child: Text(
                       'coach.enrolled_and_present_fmt'.tr(args: ['$enrolledCount', '$maxCap', '$attendedCount']),
                       style: TextStyle(color: themeConfig.textSecondary, fontSize: 12, fontWeight: FontWeight.w600),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                   const SizedBox(width: 8),

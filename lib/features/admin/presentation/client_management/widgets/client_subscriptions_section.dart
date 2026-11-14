@@ -8,6 +8,7 @@ import 'package:swimming_school_app/features/auth/controllers/auth_controller.da
 import 'package:swimming_school_app/features/admin/controllers/admin_dashboard_controller.dart';
 import 'package:swimming_school_app/features/subscription/controllers/subscription_controller.dart';
 import 'package:swimming_school_app/features/subscription/models/subscription.dart';
+import 'package:swimming_school_app/features/parent/models/child.dart';
 import 'package:swimming_school_app/features/parent/models/family.dart';
 import 'package:swimming_school_app/features/admin/presentation/client_management/dialogs/add_subscription_dialog.dart';
 import 'package:flutter_animate/flutter_animate.dart';
@@ -240,6 +241,7 @@ class _ClientSubscriptionsSectionState
           builder: (context, snapshot) {
             List<Map<String, dynamic>> familyMembers = [
               {
+                'id': widget.clientId,
                 'name': widget.clientName,
                 'isParent': true,
                 'age': widget.clientAge,
@@ -249,10 +251,12 @@ class _ClientSubscriptionsSectionState
 
             if (family != null && family.isPaired) {
               final partnerName = family.getOtherParentName(widget.clientId);
+              final partnerId = family.getOtherParentId(widget.clientId);
               if (partnerName != null &&
                   partnerName.isNotEmpty &&
                   !availableOwners.contains(partnerName)) {
                 familyMembers.add({
+                  'id': partnerId,
                   'name': partnerName,
                   'isParent': true,
                   'age': null,
@@ -263,14 +267,21 @@ class _ClientSubscriptionsSectionState
 
             if (snapshot.hasData && snapshot.data!.docs.isNotEmpty) {
               for (var doc in snapshot.data!.docs) {
-                final cData = doc.data() as Map<String, dynamic>;
-                final cName = (cData['name'] as String? ?? 'common.child_default'.tr()).trim();
-                familyMembers.add({
-                  'name': cName,
-                  'isParent': false,
-                  'age': cData['age'],
-                });
-                availableOwners.add(cName);
+                final cData = Map<String, dynamic>.from(doc.data() as Map);
+                cData['id'] = doc.id;
+                final parsedChild = Child.fromJson(cData);
+                final cName = parsedChild.name.trim().isNotEmpty
+                    ? parsedChild.name.trim()
+                    : 'common.child_default'.tr();
+                if (!availableOwners.contains(cName)) {
+                  familyMembers.add({
+                    'id': doc.id,
+                    'name': cName,
+                    'isParent': false,
+                    'age': parsedChild.currentAge ?? (cData['age'] as num?)?.toInt(),
+                  });
+                  availableOwners.add(cName);
+                }
               }
             }
 
@@ -292,10 +303,6 @@ class _ClientSubscriptionsSectionState
               if (!a.isActive && b.isActive) return 1;
               return 0;
             });
-
-            final hasActiveSubForMember = memberSubs.any(
-              (s) => s.isActive && s.remainingClasses > 0,
-            );
 
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -772,9 +779,7 @@ class _ClientSubscriptionsSectionState
                           : const Color(0xFF059669),
                     ),
                     label: Text(
-                      hasActiveSubForMember
-                          ? 'admin.assign_new_sub_replace_btn'.tr()
-                          : 'admin.assign_sub_for_owner_btn'.tr(namedArgs: {'owner': effectiveOwner}),
+                      'admin.assign_sub_for_owner_btn'.tr(namedArgs: {'owner': effectiveOwner}),
                       style: TextStyle(
                         color: isDark
                             ? const Color(0xFF00E5FF)
@@ -803,6 +808,7 @@ class _ClientSubscriptionsSectionState
                       availableOwners: availableOwners,
                       familyMembers: familyMembers,
                       preselectedOwner: effectiveOwner,
+                      parentIds: parentIds,
                     ),
                   ),
                 ),

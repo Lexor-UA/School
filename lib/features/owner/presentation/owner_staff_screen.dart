@@ -2,19 +2,24 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/services.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
 import 'package:swimming_school_app/shared/widgets/theme_header_button.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
+import 'package:swimming_school_app/features/auth/utils/auth_error_localizer.dart';
+import 'package:swimming_school_app/features/owner/controllers/owner_analytics_controller.dart';
 import 'package:swimming_school_app/features/owner/presentation/owner_add_staff_sheet.dart';
 import 'package:swimming_school_app/features/owner/presentation/owner_edit_salary_sheet.dart';
+import 'package:swimming_school_app/features/owner/presentation/widgets/owner_staff_item_card.dart';
+import 'package:swimming_school_app/features/owner/services/owner_payroll_calculator.dart';
 import 'package:swimming_school_app/features/schedule/models/group_class.dart';
 import 'package:swimming_school_app/shared/widgets/animated_water_background.dart';
 import 'package:swimming_school_app/shared/widgets/water_particles.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
+import 'package:swimming_school_app/features/tenancy/models/branch.dart';
+import 'package:swimming_school_app/shared/utils/password_security_helper.dart';
 import 'package:go_router/go_router.dart';
 
 class OwnerStaffScreen extends ConsumerStatefulWidget {
@@ -53,10 +58,20 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
 
   String _formatMoney(int amount, String currencySymbol) {
     final formatted = _formatNumber(amount);
-    return currencySymbol == '€' ? '€ $formatted' : '$formatted ₴';
+    final sym = currencySymbol.trim().isEmpty ? '₴' : currencySymbol.trim();
+    if (sym == '€' || sym == r'$' || sym == '£') {
+      return '$sym $formatted';
+    }
+    return '$formatted $sym';
   }
 
   String _formatLessonsCount(int count) {
+    final lang = context.locale.languageCode.toLowerCase();
+    if (lang == 'en' || lang == 'de') {
+      return count == 1
+          ? 'coach.profile.lessons_one'.tr(namedArgs: {'count': '$count'})
+          : 'coach.profile.lessons_many'.tr(namedArgs: {'count': '$count'});
+    }
     final mod10 = count % 10;
     final mod100 = count % 100;
     if (mod100 >= 11 && mod100 <= 19) {
@@ -115,7 +130,9 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => OwnerAddStaffSheet(
-        initialBranchId: activeBranchId == 'vienna' ? 'vienna' : 'kyiv',
+        initialBranchId: (activeBranchId != null && activeBranchId.isNotEmpty)
+            ? activeBranchId
+            : 'kyiv',
       ),
     );
   }
@@ -137,10 +154,22 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
     required String password,
   }) {
     final roleLabel = role == 'coach' ? 'owner.role_coach'.tr() : 'owner.role_admin_full'.tr();
-    final copyText = '🏊 City Swim — Доступ для персоналу\n'
-        '👤 $name ($roleLabel)\n'
-        '🔑 Логін: $loginId\n'
-        '🔒 Пароль: $password';
+    final localizedName = AuthErrorLocalizer.localizeStaffOrRoleName(
+      name,
+      role: role,
+      languageCode: context.locale.languageCode,
+    );
+    final trimmedPass = password.trim();
+    final isMasked = trimmedPass.isEmpty ||
+        trimmedPass == PasswordSecurityHelper.maskedPlaceholder ||
+        PasswordSecurityHelper.isHashed(trimmedPass);
+    final displayPass = isMasked
+        ? 'owner.staff.password_hidden_copy_hint'.tr()
+        : trimmedPass;
+    final copyText = '${'owner.staff.copy_staff_header'.tr()}\n'
+        '👤 $localizedName ($roleLabel)\n'
+        '${'owner.staff.copy_login_line'.tr(namedArgs: {'login': loginId})}\n'
+        '${'owner.staff.copy_password_line'.tr(namedArgs: {'secret': displayPass})}';
     Clipboard.setData(ClipboardData(text: copyText));
     HapticFeedback.mediumImpact();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -150,7 +179,7 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
             const Icon(LucideIcons.copyCheck, color: Colors.white, size: 18),
             const SizedBox(width: 10),
             Expanded(
-              child: Text('owner.staff.credentials_copied'.tr(namedArgs: {'name': name})),
+              child: Text('owner.staff.credentials_copied'.tr(namedArgs: {'name': localizedName})),
             ),
           ],
         ),
@@ -161,14 +190,109 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
     );
   }
 
+  String _branchShortLabel(Branch b) {
+    if (b.id == 'kyiv') return 'branches.city_kyiv'.tr();
+    if (b.id == 'vienna') return 'branches.city_vienna'.tr();
+    return b.city.isNotEmpty ? b.city : b.name;
+  }
+
   Widget _buildSegmentedBranchSwitcher(TenancyState tenancyState, AppThemeConfig themeConfig) {
     final isDark = themeConfig.isDark;
+    final branches = tenancyState.availableBranches.isNotEmpty
+        ? tenancyState.availableBranches
+        : Branch.defaultBranches;
 
-    final tabs = [
-      {'id': 'all', 'label': 'owner.all_network'.tr(), 'flag': '🌐', 'currency': '₴ / €'},
-      {'id': 'kyiv', 'label': 'branches.city_kyiv'.tr(), 'flag': '🇺🇦', 'currency': '₴'},
-      {'id': 'vienna', 'label': 'branches.city_vienna'.tr(), 'flag': '🇦🇹', 'currency': '€'},
+    final tabs = <Map<String, String>>[
+      {'id': 'all', 'label': 'owner.all_network'.tr(), 'flag': '🌐'},
+      for (final b in branches)
+        {'id': b.id, 'label': _branchShortLabel(b), 'flag': b.flagEmoji},
     ];
+    final isScrollable = tabs.length > 3;
+
+    Widget buildTabButton(Map<String, String> tab) {
+      final tabId = tab['id']!;
+      final isSelected = (tabId == 'all' && tenancyState.isAllLocations) ||
+          (!tenancyState.isAllLocations && tenancyState.activeBranch?.id == tabId);
+
+      final LinearGradient selectedGradient = tabId == 'all'
+          ? const LinearGradient(colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)])
+          : (tabId == 'kyiv'
+              ? LinearGradient(
+                  colors: isDark
+                      ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                      : const [Color(0xFF0284C7), Color(0xFF0369A1)],
+                )
+              : (tabId == 'vienna'
+                  ? const LinearGradient(colors: [Color(0xFFA855F7), Color(0xFF7C3AED)])
+                  : const LinearGradient(colors: [Color(0xFF10B981), Color(0xFF059669)])));
+      final Color glowColor = tabId == 'all'
+          ? const Color(0xFF6366F1)
+          : (tabId == 'kyiv'
+              ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+              : (tabId == 'vienna' ? const Color(0xFFA855F7) : const Color(0xFF10B981)));
+
+      return GestureDetector(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          ref.read(tenancyControllerProvider.notifier).switchBranch(tabId);
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          padding: EdgeInsets.symmetric(vertical: 9, horizontal: isScrollable ? 14 : 6),
+          decoration: BoxDecoration(
+            gradient: isSelected ? selectedGradient : null,
+            borderRadius: BorderRadius.circular(14),
+            border: isSelected
+                ? Border.all(color: Colors.white.withValues(alpha: 0.45), width: 1)
+                : Border.all(color: Colors.transparent),
+            boxShadow: isSelected
+                ? [
+                    BoxShadow(
+                      color: glowColor.withValues(alpha: isDark ? 0.38 : 0.24),
+                      blurRadius: 10,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (tabId == 'all')
+                Icon(
+                  LucideIcons.globe,
+                  size: 15,
+                  color: isSelected
+                      ? Colors.white
+                      : (isDark ? const Color(0xFF67E8F9) : const Color(0xFF0284C7)),
+                )
+              else
+                Text(tab['flag']!, style: const TextStyle(fontSize: 14)),
+              const SizedBox(width: 6),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    tab['label']!,
+                    style: TextStyle(
+                      color: isSelected
+                          ? Colors.white
+                          : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
+                      fontSize: 12.5,
+                      fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
+                      letterSpacing: 0.2,
+                    ),
+                    maxLines: 1,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(18),
@@ -191,95 +315,24 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
               ),
             ],
           ),
-          child: Row(
-            children: tabs.map((tab) {
-              final tabId = tab['id']!;
-              final isSelected = (tabId == 'all' && tenancyState.isAllLocations) ||
-                  (!tenancyState.isAllLocations && tenancyState.activeBranch?.id == tabId);
-
-              return Expanded(
-                child: GestureDetector(
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    ref.read(tenancyControllerProvider.notifier).switchBranch(tabId);
-                  },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    decoration: BoxDecoration(
-                      gradient: isSelected
-                          ? (tabId == 'all'
-                              ? const LinearGradient(
-                                  colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
-                                )
-                              : (tabId == 'kyiv'
-                                  ? LinearGradient(
-                                      colors: isDark
-                                          ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
-                                          : const [Color(0xFF0284C7), Color(0xFF0369A1)],
-                                    )
-                                  : const LinearGradient(
-                                      colors: [Color(0xFFA855F7), Color(0xFF7C3AED)],
-                                    )))
-                          : null,
-                      borderRadius: BorderRadius.circular(14),
-                      border: isSelected
-                          ? Border.all(
-                              color: Colors.white.withValues(alpha: 0.45),
-                              width: 1,
-                            )
-                          : Border.all(color: Colors.transparent),
-                      boxShadow: isSelected
-                          ? [
-                              BoxShadow(
-                                color: (tabId == 'all'
-                                        ? const Color(0xFF6366F1)
-                                        : (tabId == 'kyiv'
-                                            ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                                            : const Color(0xFFA855F7)))
-                                    .withValues(alpha: isDark ? 0.38 : 0.24),
-                                blurRadius: 10,
-                                offset: const Offset(0, 2),
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        if (tabId == 'all')
-                          Icon(
-                            LucideIcons.globe,
-                            size: 15,
-                            color: isSelected
-                                ? Colors.white
-                                : (isDark ? const Color(0xFF67E8F9) : const Color(0xFF0284C7)),
-                          )
-                        else
-                          Text(
-                            tab['flag']!,
-                            style: const TextStyle(fontSize: 14),
-                          ),
-                        const SizedBox(width: 6),
-                        Text(
-                          tab['label']!,
-                          style: TextStyle(
-                            color: isSelected
-                                ? Colors.white
-                                : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
-                            fontSize: 12.5,
-                            fontWeight: isSelected ? FontWeight.w900 : FontWeight.w700,
-                            letterSpacing: 0.2,
-                          ),
-                        ),
+          child: isScrollable
+              ? SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  child: Row(
+                    children: [
+                      for (int i = 0; i < tabs.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 4),
+                        buildTabButton(tabs[i]),
                       ],
-                    ),
+                    ],
                   ),
+                )
+              : Row(
+                  children: tabs
+                      .map((tab) => Expanded(child: buildTabButton(tab)))
+                      .toList(),
                 ),
-              );
-            }).toList(),
-          ),
         ),
       ),
     );
@@ -292,7 +345,19 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
     final tenancyState = ref.watch(tenancyControllerProvider);
     final activeBranchId = tenancyState.activeBranchId;
     final isAllLocations = tenancyState.isAllLocations;
-    final currencySymbol = tenancyState.activeBranch?.id == 'vienna' ? '€' : '₴';
+    final currencySymbol = tenancyState.activeBranch?.currencySymbol ?? '₴';
+    final staffAsync = ref.watch(ownerStaffStreamProvider);
+    final allNetworkClasses = ref.watch(ownerClassesProvider);
+
+    final allClasses = (isAllLocations || activeBranchId == null)
+        ? allNetworkClasses
+        : allNetworkClasses
+            .where((c) => c.branchId.toLowerCase() == activeBranchId.toLowerCase())
+            .toList();
+
+    final availableBranches = tenancyState.availableBranches.isNotEmpty
+        ? tenancyState.availableBranches
+        : Branch.defaultBranches;
 
     return Scaffold(
       backgroundColor: widget.isEmbedded ? Colors.transparent : themeConfig.scaffoldBg,
@@ -312,262 +377,280 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
                 ),
                 if (_isSearchVisible) _buildSearchBar(themeConfig),
                 Expanded(
-                  child: StreamBuilder<QuerySnapshot>(
-                    stream: FirebaseFirestore.instance
-                        .collection('users')
-                        .where('role', whereIn: ['coach', 'Coach', 'admin', 'Admin', 'administrator'])
-                        .snapshots(),
-                    builder: (context, userSnap) {
-                      if (userSnap.connectionState == ConnectionState.waiting) {
-                        return const Center(child: CircularProgressIndicator(color: Colors.cyanAccent));
-                      }
+                  child: staffAsync.isLoading && !staffAsync.hasValue
+                      ? const Center(child: CircularProgressIndicator(color: Colors.cyanAccent))
+                      : Builder(
+                          builder: (context) {
+                            final staffDocs = staffAsync.value ?? const <StaffRawDoc>[];
+                            final Map<String, int> payrollByCurrency = {};
+                            final Map<String, int> scheduledByCurrency = {};
+                            final Map<String, String> flagByCurrency = {
+                              for (final b in availableBranches) b.currencySymbol: b.flagEmoji,
+                            };
+                            final preferredCurrencies = [
+                              for (final b in availableBranches) b.currencySymbol,
+                            ];
 
-                      final staffDocs = userSnap.data?.docs ?? [];
+                            int totalConductedClasses = 0;
+                            int coachCount = 0;
+                            int adminCount = 0;
+                            final List<Map<String, dynamic>> staffList = [];
 
-                      return StreamBuilder<QuerySnapshot>(
-                        stream: FirebaseFirestore.instance.collection('classes').snapshots(),
-                        builder: (context, classSnap) {
-                          final classDocs = classSnap.data?.docs ?? [];
-                          final List<GroupClass> allClasses = [];
+                            for (final doc in staffDocs) {
+                              final data = doc.data;
+                              if (data['aliasOf'] != null) continue;
+                              final String staffBranchId =
+                                  ((data['branchId'] as String?) ?? 'kyiv').toLowerCase();
+                              final List<String> staffBranchIds = (data['branchIds'] as List<dynamic>?)
+                                      ?.map((e) => e.toString().toLowerCase())
+                                      .toList() ??
+                                  [staffBranchId];
 
-                          for (final d in classDocs) {
-                            try {
-                              final data = Map<String, dynamic>.from(d.data() as Map);
-                              data['id'] = d.id;
-                              final c = GroupClass.fromJson(data);
-                              if (isAllLocations || activeBranchId == null || c.branchId == activeBranchId) {
-                                allClasses.add(c);
+                              if (!isAllLocations && activeBranchId != null) {
+                                final target = activeBranchId.toLowerCase();
+                                final matchesBranch =
+                                    staffBranchId == target || staffBranchIds.contains(target);
+                                if (!matchesBranch) continue;
                               }
-                            } catch (_) {}
-                          }
 
-                          // Calculate metrics across staff for the current month
-                          int totalPayrollFundUah = 0;
-                          int totalPayrollFundEur = 0;
-                          int totalScheduledCoachFundUah = 0;
-                          int totalScheduledCoachFundEur = 0;
-                          int totalConductedClasses = 0;
-                          int coachCount = 0;
-                          int adminCount = 0;
+                              final matchedBranch = availableBranches
+                                  .where((b) => b.id.toLowerCase() == staffBranchId)
+                                  .firstOrNull;
+                              final staffCurrency = (data['currency'] as String?)?.trim().isNotEmpty == true
+                                  ? (data['currency'] as String).trim()
+                                  : (matchedBranch?.currencySymbol ??
+                                      OwnerPayrollCalculator.defaultCurrencyForBranch(
+                                        staffBranchId,
+                                        const {},
+                                      ));
+                              final defaults = OwnerPayrollCalculator.defaultRatesForCurrency(
+                                staffBranchId == 'vienna' ? '€' : staffCurrency,
+                              );
 
-                          // Pre-compute staff stats
-                          final List<Map<String, dynamic>> staffList = [];
+                              final roleRaw = (data['role'] as String?)?.toLowerCase() ?? '';
+                              final rawLoginId = (data['loginId'] as String?)?.trim() ?? '';
+                              final bool isAdmin = roleRaw == 'admin' ||
+                                  roleRaw == 'administrator' ||
+                                  rawLoginId.toLowerCase() == 'admin';
+                              final role = isAdmin ? 'admin' : 'coach';
+                              final loginId = rawLoginId.isNotEmpty
+                                  ? rawLoginId
+                                  : (isAdmin ? 'admin_$staffBranchId' : 'coach');
+                              final name = (data['name'] as String?) ??
+                                  (isAdmin ? 'auth.default_admin'.tr() : 'owner.staff.no_name'.tr());
+                              final phone = (data['phone'] as String?) ?? '';
+                              final avatarUrl = (data['avatarUrl'] as String?) ??
+                                  (isAdmin
+                                      ? 'https://ui-avatars.com/api/?name=Admin&background=8b5cf6&color=ffffff'
+                                      : 'https://ui-avatars.com/api/?name=${Uri.encodeComponent(name)}&background=0284c7&color=ffffff');
 
-                          for (final doc in staffDocs) {
-                            final data = doc.data() as Map<String, dynamic>? ?? {};
-                            if (data['aliasOf'] != null) continue;
-                            final String staffBranchId = (data['branchId'] as String?) ?? 'kyiv';
-                            final List<dynamic> staffBranchIds = (data['branchIds'] as List<dynamic>?) ?? [staffBranchId];
+                              final rateGroup =
+                                  (data['rateGroup'] as num?)?.toInt() ?? defaults.rateGroup;
+                              final rateIndividual =
+                                  (data['rateIndividual'] as num?)?.toInt() ?? defaults.rateIndividual;
+                              final rateSplit =
+                                  (data['rateSplit'] as num?)?.toInt() ?? defaults.rateSplit;
+                              final adminSalary =
+                                  (data['adminSalary'] as num?)?.toInt() ?? defaults.adminSalary;
 
-                            // Strict branch isolation
-                            if (!isAllLocations && activeBranchId != null) {
-                              final matchesBranch = staffBranchId == activeBranchId || staffBranchIds.contains(activeBranchId);
-                              if (!matchesBranch) continue;
-                            }
-
-                            final isViennaStaff = staffBranchId == 'vienna';
-                            final staffCurrency = (data['currency'] as String?)?.isNotEmpty == true
-                                ? (data['currency'] as String)
-                                : (isViennaStaff ? '€' : '₴');
-
-                            final roleRaw = (data['role'] as String?)?.toLowerCase() ?? '';
-                            final rawLoginId = (data['loginId'] as String?)?.trim() ?? '';
-                            final bool isAdmin = roleRaw == 'admin' || roleRaw == 'administrator' || rawLoginId.toLowerCase() == 'admin';
-                            final role = isAdmin ? 'admin' : 'coach';
-                            final loginId = rawLoginId.isNotEmpty
-                                ? rawLoginId
-                                : (isAdmin
-                                    ? (doc.id == 'admin_vienna' ? 'admin_vienna' : 'admin_kyiv')
-                                    : 'coach');
-                            final rawPass = (data['password'] as String?)?.trim() ?? '';
-                            final password = (rawPass.isNotEmpty && rawPass.length < 40) ? rawPass : '1';
-                            final name = (data['name'] as String?) ?? (isAdmin ? 'auth.default_admin'.tr() : 'owner.staff.no_name'.tr());
-                            final phone = (data['phone'] as String?) ?? '';
-                            final avatarUrl = (data['avatarUrl'] as String?) ??
-                                (isAdmin
-                                    ? 'https://ui-avatars.com/api/?name=Admin&background=8b5cf6&color=ffffff'
-                                    : 'https://ui-avatars.com/api/?name=${Uri.encodeComponent(name)}&background=0284c7&color=ffffff');
-
-                            final defaultRateGroup = isViennaStaff ? 25 : 400;
-                            final defaultRateIndividual = isViennaStaff ? 35 : 450;
-                            final defaultRateSplit = isViennaStaff ? 45 : 600;
-                            final defaultAdminSalary = isViennaStaff ? 1800 : 20000;
-
-                            final rateGroup = (data['rateGroup'] as num?)?.toInt() ?? defaultRateGroup;
-                            final rateIndividual = (data['rateIndividual'] as num?)?.toInt() ?? defaultRateIndividual;
-                            final rateSplit = (data['rateSplit'] as num?)?.toInt() ?? defaultRateSplit;
-                            final adminSalary = (data['adminSalary'] as num?)?.toInt() ?? defaultAdminSalary;
-
-                            if (role == 'admin') {
-                              adminCount++;
-                              if (isViennaStaff || staffCurrency == '€') {
-                                totalPayrollFundEur += adminSalary;
+                              if (role == 'admin') {
+                                adminCount++;
+                                payrollByCurrency[staffCurrency] =
+                                    (payrollByCurrency[staffCurrency] ?? 0) + adminSalary;
+                                staffList.add({
+                                  'id': doc.id,
+                                  'name': name,
+                                  'role': role,
+                                  'phone': phone,
+                                  'loginId': loginId,
+                                  'avatarUrl': avatarUrl,
+                                  'branchId': staffBranchId,
+                                  'currency': staffCurrency,
+                                  'adminSalary': adminSalary,
+                                  'earnedSum': adminSalary,
+                                  'scheduledSum': 0,
+                                  'conductedTotal': 0,
+                                  'rateGroup': rateGroup,
+                                  'rateIndividual': rateIndividual,
+                                  'rateSplit': rateSplit,
+                                });
                               } else {
-                                totalPayrollFundUah += adminSalary;
-                              }
-                              staffList.add({
-                                'id': doc.id,
-                                'name': name,
-                                'role': role,
-                                'phone': phone,
-                                'loginId': loginId,
-                                'password': password,
-                                'avatarUrl': avatarUrl,
-                                'branchId': staffBranchId,
-                                'currency': staffCurrency,
-                                'adminSalary': adminSalary,
-                                'earnedSum': adminSalary,
-                                'scheduledSum': 0,
-                                'conductedTotal': 0,
-                                'rateGroup': rateGroup,
-                                'rateIndividual': rateIndividual,
-                                'rateSplit': rateSplit,
-                              });
-                            } else {
-                              coachCount++;
-                              // Find classes for this coach
-                              final coachClasses = allClasses.where((c) {
-                                final cBranch = (c.branchId.isEmpty ? 'kyiv' : c.branchId).toLowerCase();
-                                if (cBranch != staffBranchId) return false;
-                                final matchesId = c.coachId == doc.id;
-                                final matchesName = c.coachId.isEmpty &&
-                                    c.coachName.isNotEmpty &&
-                                    (c.coachName.toLowerCase().contains(name.toLowerCase()) ||
-                                     name.toLowerCase().contains(c.coachName.toLowerCase()));
-                                return matchesId || matchesName;
-                              }).where((c) => c.branchStartTime.year == now.year && c.branchStartTime.month == now.month).toList();
+                                coachCount++;
+                                final coachClasses = allClasses
+                                    .where((c) {
+                                      final cBranch =
+                                          (c.branchId.isEmpty ? 'kyiv' : c.branchId).toLowerCase();
+                                      if (cBranch != staffBranchId) return false;
+                                      final matchesId = c.coachId == doc.id;
+                                      final matchesName = c.coachId.isEmpty &&
+                                          c.coachName.isNotEmpty &&
+                                          (c.coachName.toLowerCase().contains(name.toLowerCase()) ||
+                                              name.toLowerCase().contains(c.coachName.toLowerCase()));
+                                      return matchesId || matchesName;
+                                    })
+                                    .where((c) =>
+                                        c.branchStartTime.year == now.year &&
+                                        c.branchStartTime.month == now.month)
+                                    .toList();
 
-                              int conductedG = 0, conductedI = 0, conductedS = 0;
-                              int scheduledG = 0, scheduledI = 0, scheduledS = 0;
+                                int conductedG = 0, conductedI = 0, conductedS = 0;
+                                int scheduledG = 0, scheduledI = 0, scheduledS = 0;
 
-                              for (final c in coachClasses) {
-                                final isConducted = c.attendedChildIds.isNotEmpty;
-                                final tLower = c.title.toLowerCase();
-                                final cLower = c.category.toLowerCase();
-                                final isSplit = tLower.contains('\u0441\u043f\u043b\u0456\u0442') || tLower.contains('split') || (cLower.contains('\u0456\u043d\u0434\u0438\u0432\u0456\u0434\u0443\u0430\u043b') && c.maxCapacity == 2);
-                                final isIndividual = !isSplit && (cLower.contains('\u0456\u043d\u0434\u0438\u0432\u0456\u0434\u0443\u0430\u043b') || tLower.contains('\u0456\u043d\u0434\u0438\u0432\u0456\u0434\u0443\u0430\u043b') || c.maxCapacity == 1);
+                                for (final c in coachClasses) {
+                                  final isConducted = c.attendedChildIds.isNotEmpty;
+                                  final isSplit = OwnerPayrollCalculator.isSplitClass(c);
+                                  final isIndividual = !isSplit && OwnerPayrollCalculator.isIndividualClass(c);
 
-                                if (isConducted) {
-                                  if (isSplit) {
-                                    conductedS++;
-                                  } else if (isIndividual) {
-                                    conductedI++;
+                                  if (isConducted) {
+                                    if (isSplit) {
+                                      conductedS++;
+                                    } else if (isIndividual) {
+                                      conductedI++;
+                                    } else {
+                                      conductedG++;
+                                    }
                                   } else {
-                                    conductedG++;
-                                  }
-                                } else {
-                                  if (isSplit) {
-                                    scheduledS++;
-                                  } else if (isIndividual) {
-                                    scheduledI++;
-                                  } else {
-                                    scheduledG++;
+                                    if (isSplit) {
+                                      scheduledS++;
+                                    } else if (isIndividual) {
+                                      scheduledI++;
+                                    } else {
+                                      scheduledG++;
+                                    }
                                   }
                                 }
+
+                                final conductedTotal = conductedG + conductedI + conductedS;
+                                final scheduledTotal = scheduledG + scheduledI + scheduledS;
+                                final earnedSum = (conductedG * rateGroup) +
+                                    (conductedI * rateIndividual) +
+                                    (conductedS * rateSplit);
+                                final scheduledSum = (scheduledG * rateGroup) +
+                                    (scheduledI * rateIndividual) +
+                                    (scheduledS * rateSplit);
+
+                                totalConductedClasses += conductedTotal;
+                                payrollByCurrency[staffCurrency] =
+                                    (payrollByCurrency[staffCurrency] ?? 0) + earnedSum;
+                                scheduledByCurrency[staffCurrency] =
+                                    (scheduledByCurrency[staffCurrency] ?? 0) + scheduledSum;
+
+                                staffList.add({
+                                  'id': doc.id,
+                                  'name': name,
+                                  'role': role,
+                                  'phone': phone,
+                                  'loginId': loginId,
+                                  'avatarUrl': avatarUrl,
+                                  'branchId': staffBranchId,
+                                  'currency': staffCurrency,
+                                  'rateGroup': rateGroup,
+                                  'rateIndividual': rateIndividual,
+                                  'rateSplit': rateSplit,
+                                  'adminSalary': adminSalary,
+                                  'earnedSum': earnedSum,
+                                  'scheduledSum': scheduledSum,
+                                  'conductedTotal': conductedTotal,
+                                  'scheduledTotal': scheduledTotal,
+                                  'conductedG': conductedG,
+                                  'conductedI': conductedI,
+                                  'conductedS': conductedS,
+                                });
                               }
-
-                              final conductedTotal = conductedG + conductedI + conductedS;
-                              final scheduledTotal = scheduledG + scheduledI + scheduledS;
-                              final earnedSum = (conductedG * rateGroup) + (conductedI * rateIndividual) + (conductedS * rateSplit);
-                              final scheduledSum = (scheduledG * rateGroup) + (scheduledI * rateIndividual) + (scheduledS * rateSplit);
-
-                              totalConductedClasses += conductedTotal;
-                              if (isViennaStaff || staffCurrency == '€') {
-                                totalPayrollFundEur += earnedSum;
-                                totalScheduledCoachFundEur += scheduledSum;
-                              } else {
-                                totalPayrollFundUah += earnedSum;
-                                totalScheduledCoachFundUah += scheduledSum;
-                              }
-
-                              staffList.add({
-                                'id': doc.id,
-                                'name': name,
-                                'role': role,
-                                'phone': phone,
-                                'loginId': loginId,
-                                'password': password,
-                                'avatarUrl': avatarUrl,
-                                'branchId': staffBranchId,
-                                'currency': staffCurrency,
-                                'rateGroup': rateGroup,
-                                'rateIndividual': rateIndividual,
-                                'rateSplit': rateSplit,
-                                'adminSalary': adminSalary,
-                                'earnedSum': earnedSum,
-                                'scheduledSum': scheduledSum,
-                                'conductedTotal': conductedTotal,
-                                'scheduledTotal': scheduledTotal,
-                                'conductedG': conductedG,
-                                'conductedI': conductedI,
-                                'conductedS': conductedS,
-                              });
                             }
-                          }
 
-                          // Filter by role tab
-                          var filteredList = staffList.where((item) {
-                            if (_selectedFilter == 1) return item['role'] == 'coach';
-                            if (_selectedFilter == 2) return item['role'] == 'admin';
-                            return true;
-                          }).toList();
-
-                          // Filter by search query
-                          if (_searchQuery.trim().isNotEmpty) {
-                            final q = _searchQuery.trim().toLowerCase();
-                            filteredList = filteredList.where((item) {
-                              final n = (item['name'] as String).toLowerCase();
-                              final p = (item['phone'] as String).toLowerCase();
-                              final l = (item['loginId'] as String).toLowerCase();
-                              return n.contains(q) || p.contains(q) || l.contains(q);
+                            var filteredList = staffList.where((item) {
+                              if (_selectedFilter == 1) return item['role'] == 'coach';
+                              if (_selectedFilter == 2) return item['role'] == 'admin';
+                              return true;
                             }).toList();
-                          }
 
-                          return ListView(
-                            physics: const BouncingScrollPhysics(),
-                            padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
-                            children: [
-                              _buildPayrollTelemetryCard(
-                                totalPayrollFundUah: totalPayrollFundUah,
-                                totalPayrollFundEur: totalPayrollFundEur,
-                                totalScheduledCoachFundUah: totalScheduledCoachFundUah,
-                                totalScheduledCoachFundEur: totalScheduledCoachFundEur,
-                                isAllLocations: isAllLocations,
-                                totalConductedClasses: totalConductedClasses,
-                                coachCount: coachCount,
-                                adminCount: adminCount,
-                                currencySymbol: currencySymbol,
-                                now: now,
-                                themeConfig: themeConfig,
-                              ).animate().fadeIn(duration: 400.ms).slideY(begin: 0.08),
+                            if (_searchQuery.trim().isNotEmpty) {
+                              final q = _searchQuery.trim().toLowerCase();
+                              filteredList = filteredList.where((item) {
+                                final n = (item['name'] as String).toLowerCase();
+                                final p = (item['phone'] as String).toLowerCase();
+                                final l = (item['loginId'] as String).toLowerCase();
+                                return n.contains(q) || p.contains(q) || l.contains(q);
+                              }).toList();
+                            }
 
-                              const SizedBox(height: 14),
+                            return ListView(
+                              physics: const BouncingScrollPhysics(),
+                              padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
+                              children: [
+                                _buildPayrollTelemetryCard(
+                                  payrollByCurrency: payrollByCurrency,
+                                  scheduledByCurrency: scheduledByCurrency,
+                                  preferredCurrencies: preferredCurrencies,
+                                  flagByCurrency: flagByCurrency,
+                                  isAllLocations: isAllLocations,
+                                  totalConductedClasses: totalConductedClasses,
+                                  coachCount: coachCount,
+                                  adminCount: adminCount,
+                                  currencySymbol: currencySymbol,
+                                  now: now,
+                                  themeConfig: themeConfig,
+                                ).animate().fadeIn(duration: 400.ms).slideY(begin: 0.08),
 
-                              _buildOwnerStaffActionsRow(activeBranchId, themeConfig),
+                                const SizedBox(height: 14),
 
-                              const SizedBox(height: 16),
+                                _buildOwnerStaffActionsRow(activeBranchId, themeConfig),
 
-                              _buildFilterBar(coachCount, adminCount, staffList.length, themeConfig),
+                                const SizedBox(height: 16),
 
-                              const SizedBox(height: 18),
+                                _buildFilterBar(coachCount, adminCount, staffList.length, themeConfig),
 
-                              if (filteredList.isEmpty)
-                                _buildEmptyState(themeConfig)
-                              else
-                                ...filteredList.asMap().entries.map((entry) {
-                                  final index = entry.key;
-                                  final staff = entry.value;
-                                  final staffCur = staff['currency'] as String? ?? currencySymbol;
-                                  return _buildStaffItemCard(staff, staffCur, index, themeConfig);
-                                }),
+                                const SizedBox(height: 18),
 
-                              SizedBox(height: widget.isEmbedded ? 180 : 48),
-                            ],
-                          );
-                        },
-                      );
-                    },
-                  ),
+                                if (filteredList.isEmpty)
+                                  _buildEmptyState(themeConfig)
+                                else
+                                  ...filteredList.map((staff) {
+                                    final staffCur = staff['currency'] as String? ?? currencySymbol;
+                                    return OwnerStaffItemCard(
+                                      staff: staff,
+                                      currencySymbol: staffCur,
+                                      availableBranches: availableBranches,
+                                      themeConfig: themeConfig,
+                                      branchShortLabel: _branchShortLabel,
+                                      formatMoney: _formatMoney,
+                                      formatLessonsCount: _formatLessonsCount,
+                                      onEditSalary: ({
+                                        required String staffId,
+                                        required String name,
+                                        required String role,
+                                        required String phone,
+                                        required String loginId,
+                                        required String password,
+                                        required int rateGroup,
+                                        required int rateIndividual,
+                                        required int rateSplit,
+                                        required int adminSalary,
+                                        required String currencySymbol,
+                                      }) =>
+                                          _openEditSalarySheet(
+                                        staffId: staffId,
+                                        name: name,
+                                        role: role,
+                                        phone: phone,
+                                        loginId: loginId,
+                                        password: password,
+                                        rateGroup: rateGroup,
+                                        rateIndividual: rateIndividual,
+                                        rateSplit: rateSplit,
+                                        adminSalary: adminSalary,
+                                        currencySymbol: currencySymbol,
+                                      ),
+                                      onCopyCredentials: _copyStaffCredentials,
+                                    );
+                                  }),
+
+                                SizedBox(height: widget.isEmbedded ? 180 : 48),
+                              ],
+                            );
+                          },
+                        ),
                 ),
               ],
             ),
@@ -647,8 +730,6 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
                           fontWeight: FontWeight.w900,
                           letterSpacing: -0.2,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ],
                   ),
@@ -762,10 +843,10 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
   }
 
   Widget _buildPayrollTelemetryCard({
-    required int totalPayrollFundUah,
-    required int totalPayrollFundEur,
-    required int totalScheduledCoachFundUah,
-    required int totalScheduledCoachFundEur,
+    required Map<String, int> payrollByCurrency,
+    required Map<String, int> scheduledByCurrency,
+    required List<String> preferredCurrencies,
+    required Map<String, String> flagByCurrency,
     required bool isAllLocations,
     required int totalConductedClasses,
     required int coachCount,
@@ -775,6 +856,17 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
     required AppThemeConfig themeConfig,
   }) {
     final isDark = themeConfig.isDark;
+    final orderedCurrencies = <String>[
+      for (final c in preferredCurrencies)
+        if (c.trim().isNotEmpty) c.trim(),
+    ];
+    for (final c in payrollByCurrency.keys) {
+      if (!orderedCurrencies.contains(c)) orderedCurrencies.add(c);
+    }
+    final uniqueCurrencies = orderedCurrencies.toSet().toList();
+    final hasScheduledAny = scheduledByCurrency.values.any((v) => v > 0);
+    final singleBranchPayroll = payrollByCurrency[currencySymbol] ?? 0;
+    final singleBranchScheduled = scheduledByCurrency[currencySymbol] ?? 0;
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(26),
@@ -822,10 +914,8 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
                               color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                               fontSize: 11,
                               fontWeight: FontWeight.w800,
-                              letterSpacing: 1.2,
+                              letterSpacing: 1.0,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ],
@@ -873,42 +963,29 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
                   spacing: 10,
                   runSpacing: 6,
                   children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        const Text('🇺🇦 ', style: TextStyle(fontSize: 15)),
-                        Text(
-                          _formatMoney(totalPayrollFundUah, '₴'),
-                          style: TextStyle(
-                            color: themeConfig.textPrimary,
-                            fontSize: 24,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -0.5,
+                    for (int i = 0; i < uniqueCurrencies.length; i++) ...[
+                      if (i > 0)
+                        Text('•', style: TextStyle(color: themeConfig.textSecondary, fontSize: 18)),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text('${flagByCurrency[uniqueCurrencies[i]] ?? '🌐'} ', style: const TextStyle(fontSize: 15)),
+                          Text(
+                            _formatMoney(payrollByCurrency[uniqueCurrencies[i]] ?? 0, uniqueCurrencies[i]),
+                            style: TextStyle(
+                              color: i == 0
+                                  ? themeConfig.textPrimary
+                                  : (isDark ? const Color(0xFF38BDF8) : themeConfig.textPrimary),
+                              fontSize: uniqueCurrencies.length > 2 ? 21 : 24,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: -0.5,
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                    Text('•', style: TextStyle(color: themeConfig.textSecondary, fontSize: 18)),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.start,
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        const Text('🇦🇹 ', style: TextStyle(fontSize: 15)),
-                        Text(
-                          _formatMoney(totalPayrollFundEur, '€'),
-                          style: TextStyle(
-                            color: isDark ? const Color(0xFF38BDF8) : themeConfig.textPrimary,
-                            fontSize: 24,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -0.5,
-                          ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
+                    ],
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                       decoration: BoxDecoration(
@@ -922,23 +999,26 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
                     ),
                   ],
                 ),
-                if (totalScheduledCoachFundUah > 0 || totalScheduledCoachFundEur > 0) ...[
+                if (hasScheduledAny) ...[
                   const SizedBox(height: 4),
                   Text(
-                    'owner.staff.scheduled_dual'.tr(namedArgs: {
-                      'uah': _formatMoney(totalScheduledCoachFundUah, '₴'),
-                      'eur': _formatMoney(totalScheduledCoachFundEur, '€'),
+                    'owner.staff.scheduled_end_of_month'.tr(namedArgs: {
+                      'amount': OwnerPayrollCalculator.formatMultiCurrencyMap(
+                        scheduledByCurrency,
+                        preferredCurrencies: uniqueCurrencies,
+                      ),
                     }),
                     style: TextStyle(color: themeConfig.textSecondary, fontSize: 12),
                   ),
                 ],
               ] else ...[
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 10,
+                  runSpacing: 6,
                   children: [
                     Text(
-                      _formatMoney(currencySymbol == '€' ? totalPayrollFundEur : totalPayrollFundUah, currencySymbol),
+                      _formatMoney(singleBranchPayroll, currencySymbol),
                       style: TextStyle(
                         color: themeConfig.textPrimary,
                         fontSize: 32,
@@ -946,7 +1026,6 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
                         letterSpacing: -1,
                       ),
                     ),
-                    const SizedBox(width: 10),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
@@ -960,11 +1039,11 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
                     ),
                   ],
                 ),
-                if ((currencySymbol == '€' ? totalScheduledCoachFundEur : totalScheduledCoachFundUah) > 0) ...[
+                if (singleBranchScheduled > 0) ...[
                   const SizedBox(height: 4),
                   Text(
                     'owner.staff.scheduled_end_of_month'.tr(namedArgs: {
-                      'amount': _formatMoney(currencySymbol == '€' ? totalScheduledCoachFundEur : totalScheduledCoachFundUah, currencySymbol),
+                      'amount': _formatMoney(singleBranchScheduled, currencySymbol),
                     }),
                     style: TextStyle(color: themeConfig.textSecondary, fontSize: 12),
                   ),
@@ -1045,9 +1124,21 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
           ],
         ),
         const SizedBox(height: 2),
-        Text(label, style: TextStyle(color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.w600)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(label, style: TextStyle(color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.w600)),
+          ),
+        ),
         const SizedBox(height: 1),
-        Text(sub, style: TextStyle(color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8), fontSize: 10, fontWeight: FontWeight.w500)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(sub, style: TextStyle(color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8), fontSize: 10, fontWeight: FontWeight.w500)),
+          ),
+        ),
       ],
     );
   }
@@ -1061,7 +1152,8 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
           child: GestureDetector(
             onTap: _openOwnerCredentialsSheet,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              height: 46,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
               decoration: BoxDecoration(
                 color: isDark
                     ? const Color(0xFFFFB300).withValues(alpha: 0.14)
@@ -1080,17 +1172,19 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
                     size: 16,
                     color: isDark ? const Color(0xFFFFB300) : const Color(0xFFB45309),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 7),
                   Flexible(
-                    child: Text(
-                      'owner.staff.my_owner_credentials_btn'.tr(),
-                      style: TextStyle(
-                        color: isDark ? Colors.white : const Color(0xFF78350F),
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'owner.staff.my_owner_credentials_btn'.tr(),
+                        style: TextStyle(
+                          color: isDark ? Colors.white : const Color(0xFF78350F),
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                        maxLines: 1,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],
@@ -1103,7 +1197,8 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
           child: GestureDetector(
             onTap: () => _openAddStaffSheet(activeBranchId),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              height: 46,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: isDark
@@ -1125,17 +1220,19 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   const Icon(LucideIcons.userPlus, size: 16, color: Colors.white),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 7),
                   Flexible(
-                    child: Text(
-                      'owner.staff.add_staff_btn'.tr(),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w900,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'owner.staff.add_staff_btn'.tr(),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w900,
+                        ),
+                        maxLines: 1,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],
@@ -1203,7 +1300,7 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.symmetric(vertical: 9),
+        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 5),
         decoration: BoxDecoration(
           gradient: isSelected
               ? (index == 0
@@ -1245,608 +1342,21 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
             ),
             const SizedBox(width: 5),
             Flexible(
-              child: Text(
-                label,
-                style: TextStyle(
-                  color: isSelected ? Colors.white : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
-                  fontSize: 12,
-                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: isSelected ? Colors.white : (isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
+                    fontSize: 12,
+                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  ),
+                  maxLines: 1,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildFallbackAvatar(String name, bool isCoach) {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: isCoach
-            ? const LinearGradient(colors: [Color(0xFF06B6D4), Color(0xFF0284C7)])
-            : const LinearGradient(colors: [Color(0xFFA855F7), Color(0xFF7C3AED)]),
-      ),
-      child: Center(
-        child: Text(
-          name.isNotEmpty ? name.characters.first.toUpperCase() : '?',
-          style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white, fontSize: 18),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStaffItemCard(
-    Map<String, dynamic> staff,
-    String currencySymbol,
-    int index,
-    AppThemeConfig themeConfig,
-  ) {
-    final isDark = themeConfig.isDark;
-    final isCoach = staff['role'] == 'coach';
-    final name = staff['name'] as String;
-    final avatarUrl = staff['avatarUrl'] as String;
-    final earnedSum = staff['earnedSum'] as int;
-    final scheduledSum = staff['scheduledSum'] as int;
-    final conductedTotal = staff['conductedTotal'] as int;
-    final phone = staff['phone'] as String;
-    final loginId = staff['loginId'] as String;
-    final password = staff['password'] as String? ?? '1';
-
-    final rateGroup = staff['rateGroup'] as int;
-    final rateIndividual = staff['rateIndividual'] as int;
-    final rateSplit = staff['rateSplit'] as int;
-    final adminSalary = staff['adminSalary'] as int;
-    final staffBranchId = staff['branchId'] as String? ?? 'kyiv';
-    final isVienna = staffBranchId == 'vienna';
-    final effectiveCurrency = staff['currency'] as String? ?? (isVienna ? '€' : '₴');
-
-    final accentColor = isCoach
-        ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-        : const Color(0xFFA855F7);
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF081C30).withValues(alpha: 0.85) : Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: isDark
-              ? accentColor.withValues(alpha: 0.25)
-              : (isCoach ? const Color(0xFFBAE6FD) : const Color(0xFFE9D5FF)),
-          width: 1.1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: isDark ? Colors.black.withValues(alpha: 0.35) : const Color(0xFF0F172A).withValues(alpha: 0.05),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-          BoxShadow(
-            color: accentColor.withValues(alpha: isDark ? 0.07 : 0.04),
-            blurRadius: 14,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Top Row: Avatar + Info + Role & Branch Badges
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 50,
-                      height: 50,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: (avatarUrl.isNotEmpty && !avatarUrl.contains('ui-avatars.com') && avatarUrl.startsWith('http'))
-                            ? null
-                            : (isCoach
-                                ? const LinearGradient(
-                                    colors: [Color(0xFF06B6D4), Color(0xFF0284C7)],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  )
-                                : const LinearGradient(
-                                    colors: [Color(0xFFA855F7), Color(0xFF7C3AED)],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  )),
-                        boxShadow: [
-                          BoxShadow(
-                            color: accentColor.withValues(alpha: isDark ? 0.35 : 0.25),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: ClipOval(
-                        child: (avatarUrl.isNotEmpty && !avatarUrl.contains('ui-avatars.com') && avatarUrl.startsWith('http'))
-                            ? Image.network(
-                                avatarUrl,
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) => _buildFallbackAvatar(name, isCoach),
-                              )
-                            : Center(
-                                child: Text(
-                                  name.isNotEmpty ? name.characters.first.toUpperCase() : '?',
-                                  style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.white, fontSize: 18),
-                                ),
-                              ),
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            name,
-                            style: TextStyle(
-                              color: themeConfig.textPrimary,
-                              fontSize: 16.5,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: -0.2,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 5),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 4,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6.5, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: isCoach
-                                      ? const Color(0xFF06B6D4).withValues(alpha: isDark ? 0.16 : 0.12)
-                                      : const Color(0xFFA855F7).withValues(alpha: isDark ? 0.16 : 0.12),
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(
-                                    color: isCoach
-                                        ? const Color(0xFF06B6D4).withValues(alpha: 0.35)
-                                        : const Color(0xFFA855F7).withValues(alpha: 0.35),
-                                    width: 0.8,
-                                  ),
-                                ),
-                                child: Text(
-                                  isCoach ? 'owner.staff.role_coach_upper'.tr() : 'owner.staff.role_admin_upper'.tr(),
-                                  style: TextStyle(
-                                    color: isCoach
-                                        ? (isDark ? const Color(0xFF22D3EE) : const Color(0xFF0284C7))
-                                        : (isDark ? const Color(0xFFC084FC) : const Color(0xFF7C3AED)),
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.5,
-                                  ),
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: isVienna
-                                      ? const Color(0xFFA855F7).withValues(alpha: isDark ? 0.16 : 0.12)
-                                      : (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.16 : 0.10),
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(
-                                    color: isVienna
-                                        ? const Color(0xFFA855F7).withValues(alpha: 0.35)
-                                        : (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.35 : 0.30),
-                                    width: 0.8,
-                                  ),
-                                ),
-                                child: Text(
-                                  isVienna ? '🇦🇹 ${'branches.city_vienna'.tr()}' : '🇺🇦 ${'branches.city_kyiv'.tr()}',
-                                  style: TextStyle(
-                                    color: isVienna
-                                        ? (isDark ? const Color(0xFFD8B4FE) : const Color(0xFF9333EA))
-                                        : (isDark ? const Color(0xFF67E8F9) : const Color(0xFF0284C7)),
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.3,
-                                  ),
-                                ),
-                              ),
-                              Text(
-                                phone.isNotEmpty
-                                    ? phone
-                                    : (loginId.isNotEmpty
-                                        ? 'owner.staff.login_with_id'.tr(namedArgs: {'login': loginId})
-                                        : 'owner.staff.staff_fallback'.tr()),
-                                style: TextStyle(
-                                  color: themeConfig.textSecondary,
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    // Action button to edit salary
-                    InkWell(
-                      onTap: () => _openEditSalarySheet(
-                        staffId: staff['id'],
-                        name: name,
-                        role: staff['role'],
-                        phone: phone,
-                        loginId: loginId,
-                        password: password,
-                        rateGroup: rateGroup,
-                        rateIndividual: rateIndividual,
-                        rateSplit: rateSplit,
-                        adminSalary: adminSalary,
-                        currencySymbol: effectiveCurrency,
-                      ),
-                      borderRadius: BorderRadius.circular(14),
-                      child: Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: isDark ? Colors.white.withValues(alpha: 0.07) : const Color(0xFFF8FAFC),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFBAE6FD),
-                          ),
-                        ),
-                        child: Icon(LucideIcons.slidersHorizontal, color: accentColor, size: 18),
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 16),
-                Container(
-                  height: 1,
-                  color: isDark ? Colors.white.withValues(alpha: 0.07) : const Color(0xFFF1F5F9),
-                ),
-                const SizedBox(height: 14),
-
-                // Middle: Rates / Salary config pills
-                if (isCoach) ...[
-                  Row(
-                    children: [
-                      Text(
-                        'owner.staff.coach_rates_upper'.tr(),
-                        style: TextStyle(
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1.1,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      _buildRateBadge('owner.staff.rate_group'.tr(), _formatMoney(rateGroup, effectiveCurrency), LucideIcons.users, isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7), isDark),
-                      _buildRateBadge('owner.staff.rate_indiv'.tr(), _formatMoney(rateIndividual, effectiveCurrency), LucideIcons.user, isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706), isDark),
-                      _buildRateBadge('owner.staff.rate_split'.tr(), _formatMoney(rateSplit, effectiveCurrency), LucideIcons.userPlus, isDark ? const Color(0xFFA855F7) : const Color(0xFF7C3AED), isDark),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  // Month Telemetry
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    decoration: BoxDecoration(
-                      color: isDark ? Colors.black.withValues(alpha: 0.32) : const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: isDark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFE2E8F0),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'owner.staff.accrued_this_month'.tr(),
-                              style: TextStyle(
-                                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Row(
-                              children: [
-                                Text(
-                                  _formatMoney(earnedSum, effectiveCurrency),
-                                  style: const TextStyle(
-                                    color: Color(0xFF10B981),
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w900,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  '(${_formatLessonsCount(conductedTotal)})',
-                                  style: TextStyle(
-                                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                        if (scheduledSum > 0)
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              Text(
-                                'owner.staff.plan_until_end_of_month'.tr(),
-                                style: TextStyle(
-                                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '+ ${_formatMoney(scheduledSum, effectiveCurrency)}',
-                                style: TextStyle(
-                                  color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ],
-                          ),
-                      ],
-                    ),
-                  ),
-                ] else ...[
-                  // Admin Salary Card
-                  Row(
-                    children: [
-                      Text(
-                        'owner.staff.admin_salary_upper'.tr(),
-                        style: TextStyle(
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1.1,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    decoration: BoxDecoration(
-                      color: isDark ? Colors.black.withValues(alpha: 0.32) : const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: const Color(0xFFA855F7).withValues(alpha: isDark ? 0.25 : 0.20),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFA855F7).withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: const Icon(LucideIcons.landmark, color: Color(0xFFA855F7), size: 18),
-                            ),
-                            const SizedBox(width: 12),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'owner.staff.fixed_salary'.tr(),
-                                  style: TextStyle(
-                                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  '${_formatMoney(adminSalary, effectiveCurrency)} / ${'owner.salary_sheet.per_month_short'.tr()}',
-                                  style: TextStyle(
-                                    color: themeConfig.textPrimary,
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w900,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFA855F7).withValues(alpha: isDark ? 0.15 : 0.10),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: const Color(0xFFA855F7).withValues(alpha: 0.3),
-                              width: 0.8,
-                            ),
-                          ),
-                          child: Text(
-                            'owner.staff.rate_badge'.tr(),
-                            style: const TextStyle(
-                              color: Color(0xFFA855F7),
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-
-                const SizedBox(height: 12),
-
-                // Credentials Pill (Owner Exclusive)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                  decoration: BoxDecoration(
-                    color: isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF8FAFC),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: isDark ? accentColor.withValues(alpha: 0.25) : const Color(0xFFCBD5E1),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(LucideIcons.keyRound, size: 15, color: accentColor),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          '${'owner.staff.login_label'.tr()}: $loginId   •   ${'owner.staff.password_label'.tr()}: $password',
-                          style: TextStyle(
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      InkWell(
-                        onTap: () => _copyStaffCredentials(
-                          name: name,
-                          role: staff['role'],
-                          loginId: loginId,
-                          password: password,
-                        ),
-                        borderRadius: BorderRadius.circular(8),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: accentColor.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: accentColor.withValues(alpha: 0.35)),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(LucideIcons.copy, size: 12.5, color: accentColor),
-                              const SizedBox(width: 4),
-                              Text(
-                                'owner.staff.copy_short_btn'.tr(),
-                                style: TextStyle(
-                                  color: accentColor,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 12),
-
-                // Bottom Action Button
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: () => _openEditSalarySheet(
-                      staffId: staff['id'],
-                      name: name,
-                      role: staff['role'],
-                      phone: phone,
-                      loginId: loginId,
-                      password: password,
-                      rateGroup: rateGroup,
-                      rateIndividual: rateIndividual,
-                      rateSplit: rateSplit,
-                      adminSalary: adminSalary,
-                      currencySymbol: effectiveCurrency,
-                    ),
-                    icon: const Icon(LucideIcons.pencil, size: 14),
-                    label: Text(
-                      isCoach ? 'owner.staff.configure_rates_btn'.tr() : 'owner.staff.change_salary_btn'.tr(),
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: isCoach
-                          ? (isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.12) : const Color(0xFFE0F2FE))
-                          : (isDark ? const Color(0xFFA855F7).withValues(alpha: 0.14) : const Color(0xFFF3E8FF)),
-                      foregroundColor: isCoach
-                          ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                          : (isDark ? const Color(0xFFC084FC) : const Color(0xFF7C3AED)),
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        side: BorderSide(
-                          color: isCoach
-                              ? (isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.35) : const Color(0xFFBAE6FD))
-                              : (isDark ? const Color(0xFFA855F7).withValues(alpha: 0.35) : const Color(0xFFDDD6FE)),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildRateBadge(String title, String rate, IconData icon, Color color, bool isDark) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: isDark ? 0.10 : 0.08),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: isDark ? 0.30 : 0.25)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 12, color: color),
-          const SizedBox(width: 5),
-          Text(
-            '$title: ',
-            style: TextStyle(
-              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          Text(
-            rate,
-            style: TextStyle(
-              color: color,
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ],
       ),
     );
   }

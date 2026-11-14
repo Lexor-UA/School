@@ -32,6 +32,13 @@ class CoachRatingNotifier extends Notifier<CoachRatingState> {
   static const String _prefKey = 'cached_coach_ratings_v1';
   StreamSubscription? _firestoreSub;
 
+  static String _canonicalKey(CoachRating r, String fallbackDocId) {
+    if (r.classId.trim().isNotEmpty && r.clientId.trim().isNotEmpty) {
+      return '${r.classId.trim()}_${r.clientId.trim()}';
+    }
+    return fallbackDocId;
+  }
+
   @override
   CoachRatingState build() {
     final map = <String, CoachRating>{};
@@ -42,7 +49,12 @@ class CoachRatingNotifier extends Notifier<CoachRatingState> {
         final decoded = jsonDecode(cachedJson) as Map<String, dynamic>;
         decoded.forEach((k, v) {
           if (v is Map<String, dynamic>) {
-            map[k] = CoachRating.fromMap(v, k);
+            final r = CoachRating.fromMap(v, k);
+            final normKey = _canonicalKey(r, k);
+            final existing = map[normKey];
+            if (existing == null || !r.updatedAt.isBefore(existing.updatedAt)) {
+              map[normKey] = r;
+            }
           }
         });
       }
@@ -60,8 +72,18 @@ class CoachRatingNotifier extends Notifier<CoachRatingState> {
         for (final change in snapshot.docChanges) {
           if (change.type == DocumentChangeType.removed) {
             updated.remove(change.doc.id);
+            final data = change.doc.data();
+            if (data != null) {
+              final r = CoachRating.fromMap(data, change.doc.id);
+              updated.remove(_canonicalKey(r, change.doc.id));
+            }
           } else if (change.doc.data() != null) {
-            updated[change.doc.id] = CoachRating.fromMap(change.doc.data()!, change.doc.id);
+            final r = CoachRating.fromMap(change.doc.data()!, change.doc.id);
+            final normKey = _canonicalKey(r, change.doc.id);
+            final existing = updated[normKey];
+            if (existing == null || !r.updatedAt.isBefore(existing.updatedAt)) {
+              updated[normKey] = r;
+            }
           }
         }
         state = state.copyWith(ratings: updated);
@@ -132,36 +154,13 @@ class CoachRatingNotifier extends Notifier<CoachRatingState> {
     await _persistLocalCache();
 
     // 3. Sync to Firestore (resilient against offline / mock mode)
+    // Server-side Cloud Function `onCoachRatingWritten` aggregates `rating` & `ratingCount` onto `users/{coachId}` and `coaches/{coachId}`.
     try {
       final firestore = FirebaseFirestore.instance;
       await firestore.collection('coach_ratings').doc(key).set(
             rating.toMap(),
             SetOptions(merge: true),
           );
-
-      // Recalculate coach average rating in users collection if coachId is valid
-      if (coachId.isNotEmpty && coachId != 'unassigned') {
-        try {
-          final querySnap = await firestore
-              .collection('coach_ratings')
-              .where('coachId', isEqualTo: coachId)
-              .get();
-
-          if (querySnap.docs.isNotEmpty) {
-            double totalStars = 0;
-            for (final d in querySnap.docs) {
-              totalStars += ((d.data()['stars'] as num?)?.toInt() ?? 5);
-            }
-            final avgRating = totalStars / querySnap.docs.length;
-            await firestore.collection('users').doc(coachId).set({
-              'rating': double.parse(avgRating.toStringAsFixed(1)),
-              'ratingCount': querySnap.docs.length,
-            }, SetOptions(merge: true));
-          }
-        } catch (_) {
-          // Non-critical background aggregation
-        }
-      }
     } catch (e) {
       debugPrint('[CoachRatingNotifier] Firestore sync ignored or offline: $e');
     }

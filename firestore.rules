@@ -1,69 +1,99 @@
 rules_version = '2';
 
+// ===============================================================
+// CitySwim Zero-Trust Security Architecture (Phase A)
+// ===============================================================
+//
+// Core Security Invariants:
+// 1. Zero-Trust Auth Gateway: All staff ('superAdmin', 'owner', 'admin', 'coach')
+//    and custom-login clients authenticate via Firebase Custom Tokens / Claims
+//    issued by `authGateway` Cloud Function (`role`, `appUserId`, `branchId`, `branchIds`).
+//    All legacy `@cityswim.app` email-pattern privilege checks are removed.
+// 2. Secret Isolation: Password hashes & TOTP secrets reside exclusively in
+//    server-only `/user_secrets/{docId}`; rate-limit state in `/auth_rate_limits/{docId}`;
+//    LiqPay keys in `/payment_secrets/{docId}`. Client SDKs cannot read or write
+//    `password` or `totpSecret` on `/users` or `/coaches`.
+// 3. Anonymous Session Lockdown: Anonymous Firebase Auth is restricted solely to
+//    password recovery chat `/chats/recovery_{authUid}` and its messages.
+// 4. Financial Integrity: Clients cannot mint active subscriptions (`isActive: true`,
+//    `pendingApproval: false`) or completed payments (`status: 'completed'`).
+// 5. Default Deny: Unmatched collections/documents are strictly denied (`if false`).
+// ===============================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
     // ==========================================
-    // 1. Helper functions: Auth & RBAC
+    // 1. Helper functions: Auth, Identity & RBAC
     // ==========================================
     function isAuthenticated() {
       return request.auth != null;
     }
 
+    function isNonAnonymous() {
+      return request.auth != null && (
+        !('firebase' in request.auth.token) ||
+        !('sign_in_provider' in request.auth.token.firebase) ||
+        request.auth.token.firebase.sign_in_provider != 'anonymous'
+      );
+    }
+
     function isSignedIn() {
-      return isAuthenticated();
+      return isNonAnonymous();
+    }
+
+    function effectiveAuthUserId() {
+      return (
+        request.auth != null &&
+        'appUserId' in request.auth.token &&
+        request.auth.token.appUserId is string &&
+        request.auth.token.appUserId != ''
+      ) ? request.auth.token.appUserId : request.auth.uid;
     }
 
     function hasUserData() {
-      return isAuthenticated() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+      return isNonAnonymous() && (
+        exists(/databases/$(database)/documents/users/$(effectiveAuthUserId())) ||
+        exists(/databases/$(database)/documents/users/$(request.auth.uid))
+      );
     }
 
     function getUserData() {
-      return hasUserData() ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data : {};
+      return !isNonAnonymous() ? {} : (
+        exists(/databases/$(database)/documents/users/$(effectiveAuthUserId()))
+          ? get(/databases/$(database)/documents/users/$(effectiveAuthUserId())).data
+          : (
+              exists(/databases/$(database)/documents/users/$(request.auth.uid))
+                ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data
+                : {}
+            )
+      );
     }
 
     function isSuperAdmin() {
-      return isAuthenticated() && (
+      return isNonAnonymous() && (
         ('role' in request.auth.token && request.auth.token.role == 'superAdmin') ||
-        ('email' in request.auth.token && request.auth.token.email != null && (
-          request.auth.token.email == 'superadmin@cityswim.app' ||
-          request.auth.token.email.matches('^superadmin.*@cityswim\\.app$')
-        )) ||
         (hasUserData() && 'role' in getUserData() && getUserData().role == 'superAdmin')
       );
     }
 
     function isOwner() {
-      return isAuthenticated() && (
+      return isNonAnonymous() && (
         ('role' in request.auth.token && request.auth.token.role == 'owner') ||
-        ('email' in request.auth.token && request.auth.token.email != null && (
-          request.auth.token.email == 'owner@cityswim.app' ||
-          request.auth.token.email.matches('^owner.*@cityswim\\.app$')
-        )) ||
         (hasUserData() && 'role' in getUserData() && getUserData().role == 'owner')
       );
     }
 
     function isAdmin() {
-      return isAuthenticated() && (
+      return isNonAnonymous() && (
         ('role' in request.auth.token && request.auth.token.role == 'admin') ||
-        ('email' in request.auth.token && request.auth.token.email != null && (
-          request.auth.token.email == 'admin.kyiv@cityswim.app' ||
-          request.auth.token.email == 'admin.vienna@cityswim.app' ||
-          request.auth.token.email.matches('^admin.*@cityswim\\.app$')
-        )) ||
         (hasUserData() && 'role' in getUserData() && getUserData().role == 'admin')
       );
     }
-    
+
     function isCoach() {
-      return isAuthenticated() && (
+      return isNonAnonymous() && (
         ('role' in request.auth.token && request.auth.token.role == 'coach') ||
-        ('email' in request.auth.token && request.auth.token.email != null && (
-          request.auth.token.email == 'coach.kyiv@cityswim.app' ||
-          request.auth.token.email == 'coach.vienna@cityswim.app' ||
-          request.auth.token.email.matches('^coach.*@cityswim\\.app$')
-        )) ||
         (hasUserData() && 'role' in getUserData() && getUserData().role == 'coach')
       );
     }
@@ -73,14 +103,31 @@ service cloud.firestore {
     }
 
     function isResourceOwnerOrFamily(ownerId) {
-      return isAuthenticated() && (
-        ownerId == null ||
-        ownerId == '' ||
-        request.auth.uid == ownerId ||
-        (hasUserData() && 'aliasOf' in getUserData() && getUserData().aliasOf == ownerId) ||
-        (hasUserData() && 'familyId' in getUserData() && getUserData().familyId != null) ||
-        ('email' in request.auth.token && request.auth.token.email != null && request.auth.token.email.matches('^client\\..*@cityswim\\.app$'))
-      );
+      return isNonAnonymous() &&
+        ownerId is string &&
+        ownerId != '' && (
+          request.auth.uid == ownerId ||
+          effectiveAuthUserId() == ownerId ||
+          (hasUserData() && 'aliasOf' in getUserData() && getUserData().aliasOf == ownerId) ||
+          (
+            hasUserData() &&
+            'familyId' in getUserData() &&
+            getUserData().familyId is string &&
+            getUserData().familyId != '' &&
+            exists(/databases/$(database)/documents/users/$(ownerId)) &&
+            'familyId' in get(/databases/$(database)/documents/users/$(ownerId)).data &&
+            get(/databases/$(database)/documents/users/$(ownerId)).data.familyId == getUserData().familyId
+          )
+        );
+    }
+
+    function NoClientSecretsInCreate() {
+      return !('password' in request.resource.data) &&
+        !('totpSecret' in request.resource.data);
+    }
+
+    function NoClientSecretsInUpdate() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['password', 'totpSecret']);
     }
 
     // ==========================================
@@ -92,75 +139,171 @@ service cloud.firestore {
         isOwner() ||
         branchId == null ||
         branchId == '' ||
-        ('email' in request.auth.token && request.auth.token.email != null && (
-          (branchId == 'kyiv' && (
-            request.auth.token.email == 'admin.kyiv@cityswim.app' ||
-            request.auth.token.email == 'coach.kyiv@cityswim.app' ||
-            request.auth.token.email.matches('^admin.*kyiv.*@cityswim\\.app$') ||
-            request.auth.token.email.matches('^coach.*kyiv.*@cityswim\\.app$')
-          )) ||
-          (branchId == 'vienna' && (
-            request.auth.token.email == 'admin.vienna@cityswim.app' ||
-            request.auth.token.email == 'coach.vienna@cityswim.app' ||
-            request.auth.token.email.matches('^admin.*vienna.*@cityswim\\.app$') ||
-            request.auth.token.email.matches('^coach.*vienna.*@cityswim\\.app$')
-          ))
-        )) ||
+        ('branchId' in request.auth.token && request.auth.token.branchId == branchId) ||
+        ('branchIds' in request.auth.token && request.auth.token.branchIds is list && request.auth.token.branchIds.hasAny([branchId])) ||
         (hasUserData() && (
           ('branchId' in getUserData() && getUserData().branchId == branchId) ||
-          ('branchIds' in getUserData() && getUserData().branchIds != null && getUserData().branchIds.hasAny([branchId]))
+          ('branchIds' in getUserData() && getUserData().branchIds is list && getUserData().branchIds.hasAny([branchId]))
         ))
       );
     }
 
     // ==========================================
-    // 3. Organization & Branch Branding
+    // 3. Organization, Branch Branding & Pools
     // ==========================================
     match /branches/{branchId} {
       allow read: if true;
       allow write: if isSuperAdmin() || isOwner();
     }
-    
+
     match /branch_configs/{configId} {
       allow read: if true;
       allow write: if isSuperAdmin() || isOwner();
     }
-    
+
     match /organizations/{orgId} {
       allow read: if true;
       allow write: if isSuperAdmin() || isOwner();
     }
 
-    // ==========================================
-    // 4. User Profiles (/users)
-    // ==========================================
-    match /users/{userId} {
-      allow read: if isAuthenticated();
-      
-      // Create: user self-registers as parent OR staff creates user for authorized branch OR staff syncs their own profile
-      allow create: if (
-        request.auth.uid == userId && 
-        (request.resource.data.role == 'parent' || !('role' in request.resource.data) || isStaff())
-      ) || isSuperAdmin() || isOwner() || (
+    match /pools/{poolId} {
+      allow read: if true;
+      allow write: if isSuperAdmin() || isOwner() || (
         isAdmin() && (
           !('branchId' in request.resource.data) ||
-          request.resource.data.branchId == null ||
-          request.resource.data.branchId == '' ||
           staffBelongsToBranch(request.resource.data.branchId)
         )
       );
+    }
 
-      // Update: staff/admin/owner/superAdmin OR authenticated user without escalating role
-      allow update: if isSuperAdmin() || isOwner() || isAdmin() || (
-        isAuthenticated() && (
-          !('role' in request.resource.data) ||
-          !('role' in resource.data) ||
-          request.resource.data.role == resource.data.role ||
-          request.resource.data.role == 'parent'
+    // ==========================================
+    // 4. User Profiles (/users) & Coaches (/coaches)
+    // ==========================================
+    match /users/{userId} {
+      allow read: if isStaff() ||
+        isResourceOwnerOrFamily(userId) ||
+        (isNonAnonymous() && 'role' in resource.data && resource.data.role in ['coach', 'admin']);
+
+      allow create: if NoClientSecretsInCreate() && (
+        isSuperAdmin() ||
+        isOwner() || (
+          isAdmin() &&
+          !('adminSalary' in request.resource.data) && (
+            !('role' in request.resource.data) ||
+            request.resource.data.role in ['parent', 'coach']
+          ) && (
+            !('branchId' in request.resource.data) ||
+            request.resource.data.branchId == null ||
+            request.resource.data.branchId == '' ||
+            staffBelongsToBranch(request.resource.data.branchId)
+          )
+        ) || (
+          isNonAnonymous() &&
+          (request.auth.uid == userId || effectiveAuthUserId() == userId) &&
+          (!('role' in request.resource.data) || request.resource.data.role == 'parent') &&
+          !('adminSalary' in request.resource.data) &&
+          !('subscriptionDiscounts' in request.resource.data) &&
+          !('rateGroup' in request.resource.data) &&
+          !('rateIndividual' in request.resource.data) &&
+          !('rateSplit' in request.resource.data) &&
+          !('mergedInto' in request.resource.data) &&
+          !('aliasOf' in request.resource.data)
         )
       );
 
-      // Delete: superAdmin, owner, OR admin for their branch (or missing branch)
+      allow update: if NoClientSecretsInUpdate() && (
+        isSuperAdmin() ||
+        isOwner() || (
+          isAdmin() && (
+            (
+              (!('role' in resource.data) || resource.data.role in ['parent', 'coach']) &&
+              (!('role' in request.resource.data) || request.resource.data.role in ['parent', 'coach']) &&
+              (!('branchId' in resource.data) || staffBelongsToBranch(resource.data.branchId)) &&
+              (!('branchId' in request.resource.data) || staffBelongsToBranch(request.resource.data.branchId)) &&
+              !request.resource.data.diff(resource.data).affectedKeys().hasAny(['adminSalary'])
+            ) || (
+              'role' in resource.data &&
+              resource.data.role == 'admin' &&
+              (request.auth.uid == userId || effectiveAuthUserId() == userId || (!('branchId' in resource.data) || staffBelongsToBranch(resource.data.branchId))) &&
+              'role' in request.resource.data &&
+              request.resource.data.role == 'admin' &&
+              (
+                !request.resource.data.diff(resource.data).affectedKeys().hasAny(['adminSalary']) ||
+                !('adminSalary' in resource.data) ||
+                resource.data.adminSalary == null
+              )
+            )
+          )
+        ) || (
+          isCoach() &&
+          (request.auth.uid == userId || effectiveAuthUserId() == userId) &&
+          (!('role' in resource.data) || resource.data.role == 'coach') &&
+          (!('role' in request.resource.data) || request.resource.data.role == 'coach') &&
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+            'role', 'password', 'totpSecret', 'totpEnabled',
+            'rateGroup', 'rateIndividual', 'rateSplit', 'adminSalary', 'subscriptionDiscounts'
+          ])
+        ) || (
+          isNonAnonymous() &&
+          isResourceOwnerOrFamily(userId) &&
+          (!('role' in resource.data) || resource.data.role == 'parent') &&
+          (!('role' in request.resource.data) || request.resource.data.role == 'parent') &&
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+            'role', 'password', 'mergedInto', 'mergedAt', 'aliasOf',
+            'subscriptionDiscounts', 'adminSalary', 'rateGroup', 'rateIndividual', 'rateSplit',
+            'totpSecret', 'totpEnabled'
+          ])
+        )
+      );
+
+      allow delete: if isSuperAdmin() || isOwner() || (
+        isAdmin() && (
+          !('branchId' in resource.data) ||
+          resource.data.branchId == null ||
+          resource.data.branchId == '' ||
+          staffBelongsToBranch(resource.data.branchId)
+        )
+      );
+    }
+
+    match /coaches/{coachId} {
+      allow read: if isNonAnonymous();
+
+      allow create: if NoClientSecretsInCreate() && (
+        isSuperAdmin() ||
+        isOwner() || (
+          isAdmin() && (
+            !('branchId' in request.resource.data) ||
+            request.resource.data.branchId == null ||
+            request.resource.data.branchId == '' ||
+            staffBelongsToBranch(request.resource.data.branchId)
+          )
+        )
+      );
+
+      allow update: if NoClientSecretsInUpdate() && (
+        isSuperAdmin() ||
+        isOwner() || (
+          isAdmin() && (
+            !('branchId' in resource.data) ||
+            resource.data.branchId == null ||
+            resource.data.branchId == '' ||
+            staffBelongsToBranch(resource.data.branchId)
+          ) && (
+            !('branchId' in request.resource.data) ||
+            request.resource.data.branchId == null ||
+            request.resource.data.branchId == '' ||
+            staffBelongsToBranch(request.resource.data.branchId)
+          )
+        ) || (
+          isCoach() &&
+          (request.auth.uid == coachId || effectiveAuthUserId() == coachId) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'id', 'avatarUrl', 'updatedAt', 'fcmToken', 'fcmTokenUpdatedAt'
+          ])
+        )
+      );
+
       allow delete: if isSuperAdmin() || isOwner() || (
         isAdmin() && (
           !('branchId' in resource.data) ||
@@ -175,48 +318,81 @@ service cloud.firestore {
     // 5. Family Accounts & Connections
     // ==========================================
     match /families/{familyId} {
-      allow read: if isAuthenticated();
-      allow write: if isAuthenticated();
+      allow read: if isNonAnonymous();
+
+      allow create: if isStaff() || (
+        isNonAnonymous() &&
+        'parentIds' in request.resource.data &&
+        request.resource.data.parentIds is list &&
+        request.resource.data.parentIds.size() <= 2 &&
+        request.resource.data.parentIds.hasAny([request.auth.uid, effectiveAuthUserId()])
+      );
+
+      allow update: if isStaff() || (
+        isNonAnonymous() && (
+          (
+            'parentIds' in resource.data &&
+            resource.data.parentIds is list &&
+            resource.data.parentIds.hasAny([request.auth.uid, effectiveAuthUserId()])
+          ) || (
+            'parentIds' in request.resource.data &&
+            request.resource.data.parentIds is list &&
+            request.resource.data.parentIds.hasAny([request.auth.uid, effectiveAuthUserId()]) &&
+            (!('parentIds' in resource.data) || resource.data.parentIds.size() < 2) &&
+            request.resource.data.parentIds.size() <= 2
+          )
+        )
+      );
+
+      allow delete: if isStaff() || (
+        isNonAnonymous() &&
+        'parentIds' in resource.data &&
+        resource.data.parentIds is list &&
+        resource.data.parentIds.hasAny([request.auth.uid, effectiveAuthUserId()])
+      );
     }
 
     match /family_connections/{connId} {
-      allow read: if isAuthenticated();
-      allow write: if isAuthenticated();
+      allow read: if isNonAnonymous();
+      allow create, update, delete: if isStaff() || isNonAnonymous();
     }
 
     // ==========================================
     // 6. Children & Graduated Children
     // ==========================================
     match /children/{childId} {
-      allow read: if isAuthenticated();
-      
-      allow create: if isSuperAdmin() || isOwner() || isStaff() || (
-        isAuthenticated() && (
-          'parentId' in request.resource.data && 
-          request.resource.data.parentId != null && 
-          request.resource.data.parentId != ''
-        )
+      allow read: if isStaff() ||
+        ('parentId' in resource.data && isResourceOwnerOrFamily(resource.data.parentId)) ||
+        (isNonAnonymous() && 'parentIds' in resource.data && resource.data.parentIds is list && resource.data.parentIds.hasAny([request.auth.uid, effectiveAuthUserId()]));
+
+      allow create: if isStaff() || (
+        isNonAnonymous() &&
+        'parentId' in request.resource.data &&
+        isResourceOwnerOrFamily(request.resource.data.parentId)
       );
 
-      allow update: if isSuperAdmin() || isOwner() || isStaff() || isAuthenticated();
-
-      allow delete: if isSuperAdmin() || isOwner() || isStaff() ||
-        isResourceOwnerOrFamily(resource.data.parentId) ||
-        ('parentIds' in resource.data && resource.data.parentIds != null && resource.data.parentIds.hasAny([request.auth.uid]));
+      allow update, delete: if isStaff() ||
+        ('parentId' in resource.data && isResourceOwnerOrFamily(resource.data.parentId)) ||
+        (isNonAnonymous() && 'parentIds' in resource.data && resource.data.parentIds is list && resource.data.parentIds.hasAny([request.auth.uid, effectiveAuthUserId()]));
     }
 
     match /graduated_children/{childId} {
-      allow read: if isAuthenticated();
-      allow write: if isAuthenticated();
+      allow read: if isStaff() ||
+        ('parentId' in resource.data && isResourceOwnerOrFamily(resource.data.parentId)) ||
+        ('adultUserId' in resource.data && isResourceOwnerOrFamily(resource.data.adultUserId));
+      allow write: if isSuperAdmin() || isOwner() || isAdmin();
     }
 
     // ==========================================
     // 7. Subscriptions & Personal Discounts
     // ==========================================
     match /subscriptions/{subscriptionId} {
-      allow read: if isAuthenticated();
-      
-      // Allow creation by authenticated users with valid client purchase payloads, or branch administrators
+      allow read: if isStaff() ||
+        ('userId' in resource.data && isResourceOwnerOrFamily(resource.data.userId)) ||
+        ('user_id' in resource.data && isResourceOwnerOrFamily(resource.data.user_id));
+
+      // Clients may only create unapproved pending IBAN subscriptions (`pendingApproval == true && isActive == false`).
+      // Paid LiqPay subscriptions are minted server-side via Firebase Admin SDK.
       allow create: if isSuperAdmin() || isOwner() || (
         isAdmin() && (
           !('branchId' in request.resource.data) ||
@@ -225,24 +401,67 @@ service cloud.firestore {
           staffBelongsToBranch(request.resource.data.branchId)
         )
       ) || (
-        isAuthenticated() && (
-          ('userId' in request.resource.data && request.resource.data.userId != null && request.resource.data.userId != '') ||
-          ('user_id' in request.resource.data && request.resource.data.user_id != null && request.resource.data.user_id != '')
+        isNonAnonymous() &&
+        (
+          ('userId' in request.resource.data && isResourceOwnerOrFamily(request.resource.data.userId)) ||
+          ('user_id' in request.resource.data && isResourceOwnerOrFamily(request.resource.data.user_id))
+        ) &&
+        'pendingApproval' in request.resource.data &&
+        request.resource.data.pendingApproval == true &&
+        'isActive' in request.resource.data &&
+        request.resource.data.isActive == false
+      );
+
+      allow update: if isStaff() || (
+        isNonAnonymous() &&
+        (
+          ('userId' in resource.data && isResourceOwnerOrFamily(resource.data.userId)) ||
+          ('user_id' in resource.data && isResourceOwnerOrFamily(resource.data.user_id))
+        ) &&
+        !(
+          'pendingApproval' in resource.data &&
+          resource.data.pendingApproval == true &&
+          (!('pendingApproval' in request.resource.data) || request.resource.data.pendingApproval == false)
+        ) &&
+        !(
+          'isActive' in resource.data &&
+          resource.data.isActive == false &&
+          'isActive' in request.resource.data &&
+          request.resource.data.isActive == true
+        ) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          'userId', 'user_id', 'totalClasses', 'expiryDate', 'branchId'
+        ]) &&
+        (
+          !('remainingClasses' in request.resource.data) || (
+            request.resource.data.remainingClasses >= 0 &&
+            (!('remainingClasses' in resource.data) || request.resource.data.remainingClasses <= resource.data.remainingClasses) &&
+            (!('totalClasses' in resource.data) || request.resource.data.remainingClasses <= resource.data.totalClasses)
+          )
         )
       );
 
-      allow update: if isSuperAdmin() || isOwner() || isStaff() || isAuthenticated();
-
-      allow delete: if isSuperAdmin() || isOwner() || isStaff() ||
-        ('userId' in resource.data && isResourceOwnerOrFamily(resource.data.userId)) ||
-        ('user_id' in resource.data && isResourceOwnerOrFamily(resource.data.user_id));
+      allow delete: if isSuperAdmin() || isOwner() || (
+        isAdmin() && (
+          !('branchId' in resource.data) ||
+          staffBelongsToBranch(resource.data.branchId)
+        )
+      ) || (
+        isNonAnonymous() &&
+        'pendingApproval' in resource.data &&
+        resource.data.pendingApproval == true &&
+        (
+          ('userId' in resource.data && isResourceOwnerOrFamily(resource.data.userId)) ||
+          ('user_id' in resource.data && isResourceOwnerOrFamily(resource.data.user_id))
+        )
+      );
     }
 
     match /subscription_discounts/{discountId} {
-      allow read: if isAuthenticated();
+      allow read: if isNonAnonymous();
       allow write: if isSuperAdmin() || isOwner() || (
         isAdmin() && (
-          !('branchId' in request.resource.data) || 
+          !('branchId' in request.resource.data) ||
           staffBelongsToBranch(request.resource.data.branchId)
         )
       );
@@ -252,9 +471,8 @@ service cloud.firestore {
     // 8. Schedule, Classes & Activities
     // ==========================================
     match /classes/{classId} {
-      allow read: if isAuthenticated();
-      
-      // Creating classes is allowed for branch admin/owner/superAdmin, or authenticated clients booking personal/custom trainings
+      allow read: if isNonAnonymous();
+
       allow create: if isSuperAdmin() || isOwner() || (
         isAdmin() && (
           !('branchId' in request.resource.data) ||
@@ -263,13 +481,21 @@ service cloud.firestore {
           staffBelongsToBranch(request.resource.data.branchId)
         )
       ) || (
-        isAuthenticated() && 
-        (!('branchId' in request.resource.data) || request.resource.data.branchId != '')
+        isNonAnonymous() &&
+        (
+          ('isCustomBooking' in request.resource.data && request.resource.data.isCustomBooking == true) ||
+          ('createdByRole' in request.resource.data && request.resource.data.createdByRole == 'parent')
+        ) &&
+        (!('attendedChildIds' in request.resource.data) || request.resource.data.attendedChildIds.size() == 0)
       );
 
-      allow update: if isAuthenticated();
+      allow update: if isStaff() || (
+        isNonAnonymous() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'enrolledChildIds', 'bookedSubscriptions', 'updatedAt'
+        ])
+      );
 
-      // Deleting classes allowed for branch admin/owner/superAdmin, or clients deleting their own custom bookings
       allow delete: if isSuperAdmin() || isOwner() || (
         isAdmin() && (
           !('branchId' in resource.data) ||
@@ -278,29 +504,70 @@ service cloud.firestore {
           staffBelongsToBranch(resource.data.branchId)
         )
       ) || (
-        isAuthenticated() && 
-        (('isCustomBooking' in resource.data && resource.data.isCustomBooking == true) || 
-         ('createdByRole' in resource.data && resource.data.createdByRole == 'parent'))
+        isNonAnonymous() &&
+        (
+          ('isCustomBooking' in resource.data && resource.data.isCustomBooking == true) ||
+          ('createdByRole' in resource.data && resource.data.createdByRole == 'parent')
+        ) &&
+        (!('attendedChildIds' in resource.data) || resource.data.attendedChildIds.size() == 0) &&
+        (!('enrolledChildIds' in resource.data) || resource.data.enrolledChildIds.size() <= 1)
       );
     }
-    
+
     match /class_activities/{activityId} {
-      allow read: if isAuthenticated();
-      allow write: if isSuperAdmin() || isOwner() || (
-        isStaff() && (
-          !('branchId' in request.resource.data) || 
-          staffBelongsToBranch(request.resource.data.branchId)
+      allow read: if isNonAnonymous();
+      allow create: if isStaff() || (
+        isNonAnonymous() && (
+          !('actorId' in request.resource.data) ||
+          isResourceOwnerOrFamily(request.resource.data.actorId)
         )
-      ) || isAuthenticated();
+      );
+      allow update, delete: if isStaff();
     }
 
     // ==========================================
     // 9. Coach Star Ratings
     // ==========================================
     match /coach_ratings/{ratingId} {
-      allow read: if isAuthenticated();
-      allow create, update: if isAuthenticated() &&
-        (!('stars' in request.resource.data) || (request.resource.data.stars >= 1 && request.resource.data.stars <= 5));
+      allow read: if isNonAnonymous();
+
+      allow create: if isStaff() || (
+        isNonAnonymous() &&
+        'clientId' in request.resource.data &&
+        request.resource.data.clientId is string &&
+        isResourceOwnerOrFamily(request.resource.data.clientId) &&
+        'classId' in request.resource.data &&
+        request.resource.data.classId is string &&
+        request.resource.data.classId != '' &&
+        'coachId' in request.resource.data &&
+        request.resource.data.coachId is string &&
+        request.resource.data.coachId != '' &&
+        ratingId == request.resource.data.classId + '_' + request.resource.data.clientId &&
+        'stars' in request.resource.data &&
+        request.resource.data.stars >= 1 &&
+        request.resource.data.stars <= 5
+      );
+
+      allow update: if isStaff() || (
+        isNonAnonymous() &&
+        'clientId' in request.resource.data &&
+        request.resource.data.clientId is string &&
+        isResourceOwnerOrFamily(request.resource.data.clientId) &&
+        'classId' in request.resource.data &&
+        request.resource.data.classId is string &&
+        request.resource.data.classId != '' &&
+        'coachId' in request.resource.data &&
+        request.resource.data.coachId is string &&
+        request.resource.data.coachId != '' &&
+        ratingId == request.resource.data.classId + '_' + request.resource.data.clientId &&
+        request.resource.data.clientId == resource.data.clientId &&
+        request.resource.data.classId == resource.data.classId &&
+        request.resource.data.coachId == resource.data.coachId &&
+        'stars' in request.resource.data &&
+        request.resource.data.stars >= 1 &&
+        request.resource.data.stars <= 5
+      );
+
       allow delete: if isSuperAdmin() || isOwner() || isAdmin() ||
         ('clientId' in resource.data && isResourceOwnerOrFamily(resource.data.clientId));
     }
@@ -309,41 +576,99 @@ service cloud.firestore {
     // 10. Financials: Payments & Payouts
     // ==========================================
     match /payments/{paymentId} {
-      allow read: if isAuthenticated();
-      
-      // Allow creation of payment records by authenticated users with valid client payloads, or administrators
+      allow read: if isStaff() ||
+        ('clientId' in resource.data && isResourceOwnerOrFamily(resource.data.clientId)) ||
+        ('client_id' in resource.data && isResourceOwnerOrFamily(resource.data.client_id));
+
+      // Clients may only create `'pending'` IBAN payment records for themselves/family.
       allow create: if isSuperAdmin() || isOwner() || (
         isAdmin() && (
-          staffBelongsToBranch(request.resource.data.branchId) ||
+          ('branchId' in request.resource.data && staffBelongsToBranch(request.resource.data.branchId)) ||
           ('branch_id' in request.resource.data && staffBelongsToBranch(request.resource.data.branch_id))
         )
       ) || (
-        isAuthenticated() && (
-          ('clientId' in request.resource.data && request.resource.data.clientId != null && request.resource.data.clientId != '') ||
-          ('client_id' in request.resource.data && request.resource.data.client_id != null && request.resource.data.client_id != '')
-        )
+        isNonAnonymous() &&
+        (
+          ('clientId' in request.resource.data && isResourceOwnerOrFamily(request.resource.data.clientId)) ||
+          ('client_id' in request.resource.data && isResourceOwnerOrFamily(request.resource.data.client_id))
+        ) &&
+        'status' in request.resource.data &&
+        request.resource.data.status == 'pending'
       );
 
-      allow update: if isSuperAdmin() || isOwner() || isStaff() || isAuthenticated();
+      allow update: if isSuperAdmin() || isOwner() || (
+        isAdmin() && (
+          (!('branchId' in resource.data) || staffBelongsToBranch(resource.data.branchId)) ||
+          ('branch_id' in resource.data && staffBelongsToBranch(resource.data.branch_id))
+        )
+      );
 
       allow delete: if isSuperAdmin() || isOwner();
     }
 
     match /payouts/{payoutId} {
-      allow read: if isSuperAdmin() || isOwner() || isStaff() || isAuthenticated();
-      allow write: if isSuperAdmin() || isOwner() || isStaff();
+      allow read: if isStaff();
+      allow create, update, delete: if isSuperAdmin() || isOwner();
     }
 
     // ==========================================
     // 11. Communications: Chats & Nested Messages
     // ==========================================
     match /chats/{chatId} {
-      allow read: if isAuthenticated();
-      allow write: if isAuthenticated();
+      allow read: if isStaff() ||
+        (isAuthenticated() && chatId == 'recovery_' + request.auth.uid) ||
+        (
+          isNonAnonymous() && (
+            chatId == request.auth.uid ||
+            chatId == effectiveAuthUserId() ||
+            ('clientId' in resource.data && isResourceOwnerOrFamily(resource.data.clientId)) ||
+            ('participantIds' in resource.data && resource.data.participantIds is list && resource.data.participantIds.hasAny([request.auth.uid, effectiveAuthUserId()]))
+          )
+        );
+
+      allow create: if isStaff() ||
+        (isAuthenticated() && chatId == 'recovery_' + request.auth.uid) ||
+        (
+          isNonAnonymous() && (
+            chatId == request.auth.uid ||
+            chatId == effectiveAuthUserId() ||
+            ('clientId' in request.resource.data && isResourceOwnerOrFamily(request.resource.data.clientId)) ||
+            ('participantIds' in request.resource.data && request.resource.data.participantIds is list && request.resource.data.participantIds.hasAny([request.auth.uid, effectiveAuthUserId()]))
+          )
+        );
+
+      allow update: if isStaff() ||
+        (isAuthenticated() && chatId == 'recovery_' + request.auth.uid) ||
+        (
+          isNonAnonymous() && (
+            chatId == request.auth.uid ||
+            chatId == effectiveAuthUserId() ||
+            ('clientId' in resource.data && isResourceOwnerOrFamily(resource.data.clientId)) ||
+            ('participantIds' in resource.data && resource.data.participantIds is list && resource.data.participantIds.hasAny([request.auth.uid, effectiveAuthUserId()]))
+          )
+        );
+
+      allow delete: if isSuperAdmin() || isOwner() || isAdmin();
 
       match /messages/{messageId} {
-        allow read: if isAuthenticated();
-        allow write: if isAuthenticated();
+        allow read, create, update: if isStaff() ||
+          (isAuthenticated() && chatId == 'recovery_' + request.auth.uid) ||
+          (
+            isNonAnonymous() && (
+              chatId == request.auth.uid ||
+              chatId == effectiveAuthUserId() ||
+              chatId.matches('^coach_.*_' + request.auth.uid + '$') ||
+              chatId.matches('^coach_.*_' + effectiveAuthUserId() + '$') ||
+              (
+                exists(/databases/$(database)/documents/chats/$(chatId)) && (
+                  ('clientId' in get(/databases/$(database)/documents/chats/$(chatId)).data && isResourceOwnerOrFamily(get(/databases/$(database)/documents/chats/$(chatId)).data.clientId)) ||
+                  ('participantIds' in get(/databases/$(database)/documents/chats/$(chatId)).data && get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds is list && get(/databases/$(database)/documents/chats/$(chatId)).data.participantIds.hasAny([request.auth.uid, effectiveAuthUserId()]))
+                )
+              )
+            )
+          );
+
+        allow delete: if isSuperAdmin() || isOwner() || isAdmin();
       }
     }
 
@@ -351,45 +676,65 @@ service cloud.firestore {
     // 12. Notifications
     // ==========================================
     match /notifications/{notificationId} {
-      allow read: if isAuthenticated();
-      allow create, update: if isAuthenticated();
-      allow delete: if isSuperAdmin() || isOwner() || isStaff() ||
+      allow read: if isStaff() ||
+        ('userId' in resource.data && isResourceOwnerOrFamily(resource.data.userId));
+
+      allow create: if isStaff() || (
+        isNonAnonymous() &&
+        'userId' in request.resource.data &&
+        request.resource.data.userId is string &&
+        request.resource.data.userId != ''
+      );
+
+      allow update, delete: if isStaff() ||
         ('userId' in resource.data && isResourceOwnerOrFamily(resource.data.userId));
     }
 
     // ==========================================
-    // 13. Administrative Audits & Tasks
+    // 13. Administrative Audits, Tasks & Configs
     // ==========================================
+    match /admin_logs/{logId} {
+      allow read, create: if isStaff();
+      allow update, delete: if isSuperAdmin() || isOwner();
+    }
+
     match /activity_logs/{logId} {
-      allow read: if isStaff();
-      allow write: if isStaff();
+      allow read, create: if isStaff();
+      allow update, delete: if isSuperAdmin() || isOwner();
     }
 
     match /admin_tasks/{taskId} {
-      allow read: if isStaff();
-      allow write: if isStaff();
+      allow read, write: if isStaff();
     }
 
     match /branch_payment_configs/{branchId} {
-      allow read: if isAuthenticated();
+      allow read: if isNonAnonymous();
       allow write: if isSuperAdmin() || isOwner() || (isAdmin() && staffBelongsToBranch(branchId));
     }
 
     // ==========================================
-    // 14. Server-side LiqPay Secrets & Orders
+    // 14. Server-only Secrets & LiqPay Orders
     // ==========================================
+    match /user_secrets/{docId} {
+      allow read, write: if false;
+    }
+
+    match /auth_rate_limits/{docId} {
+      allow read, write: if false;
+    }
+
     match /payment_secrets/{docId} {
       allow read, write: if false;
     }
 
     match /liqpay_orders/{orderId} {
-      allow read: if isSignedIn() && (isStaff() || isResourceOwnerOrFamily(resource.data.clientId));
-      allow create: if isSignedIn() &&
+      allow read: if isNonAnonymous() && (isStaff() || isResourceOwnerOrFamily(resource.data.clientId));
+      allow create: if isNonAnonymous() &&
         isResourceOwnerOrFamily(request.resource.data.clientId) &&
         request.resource.data.branchId == 'kyiv' &&
         request.resource.data.currency == 'UAH' &&
         request.resource.data.status == 'creating';
-      allow update: if isSignedIn() && (
+      allow update: if isNonAnonymous() && (
         isStaff() || (
           isResourceOwnerOrFamily(resource.data.clientId) &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['checkRequestedAt', 'updatedAt'])
@@ -398,9 +743,11 @@ service cloud.firestore {
       allow delete: if isStaff();
     }
 
-    // Fallback: deny public access, allow superAdmin/owner
+    // ==========================================
+    // 15. Root Default-Deny Catch-All
+    // ==========================================
     match /{document=**} {
-      allow read, write: if isSuperAdmin() || isOwner();
+      allow read, write: if false;
     }
   }
 }

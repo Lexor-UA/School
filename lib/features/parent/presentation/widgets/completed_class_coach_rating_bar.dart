@@ -172,8 +172,6 @@ class CompletedClassCoachRatingBar extends ConsumerWidget {
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.2,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),

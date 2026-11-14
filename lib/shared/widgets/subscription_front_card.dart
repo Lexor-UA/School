@@ -38,8 +38,12 @@ class SubscriptionFrontCard extends ConsumerWidget {
               onTap: onTap,
               enableHologram: false,
               borderRadius: BorderRadius.circular(24),
-              shadowColor: isDark ? null : const Color(0xFF0369A1).withValues(alpha: 0.24),
-              glowColor: isDark ? null : const Color(0xFF0EA5E9).withValues(alpha: 0.14),
+              shadowColor: isDark
+                  ? null
+                  : const Color(0xFF0369A1).withValues(alpha: 0.24),
+              glowColor: isDark
+                  ? null
+                  : const Color(0xFF0EA5E9).withValues(alpha: 0.14),
               child: cardContent,
             ),
           ),
@@ -50,10 +54,7 @@ class SubscriptionFrontCard extends ConsumerWidget {
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 380),
-        child: AspectRatio(
-          aspectRatio: aspectRatio,
-          child: cardContent,
-        ),
+        child: AspectRatio(aspectRatio: aspectRatio, child: cardContent),
       ),
     );
   }
@@ -74,7 +75,9 @@ class SubscriptionFrontCard extends ConsumerWidget {
         ),
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.28) : Colors.white.withValues(alpha: 0.85),
+          color: isDark
+              ? const Color(0xFF00E5FF).withValues(alpha: 0.28)
+              : Colors.white.withValues(alpha: 0.85),
           width: isDark ? 1.2 : 1.2,
         ),
         boxShadow: isInteractive
@@ -88,7 +91,11 @@ class SubscriptionFrontCard extends ConsumerWidget {
                   offset: const Offset(0, 8),
                 ),
                 BoxShadow(
-                  color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0EA5E9)).withValues(alpha: isDark ? 0.10 : 0.05),
+                  color:
+                      (isDark
+                              ? const Color(0xFF00E5FF)
+                              : const Color(0xFF0EA5E9))
+                          .withValues(alpha: isDark ? 0.10 : 0.05),
                   blurRadius: 16,
                   offset: const Offset(0, 2),
                 ),
@@ -119,32 +126,38 @@ class SubscriptionFrontCard extends ConsumerWidget {
           Positioned.fill(
             child: ClipRRect(
               borderRadius: BorderRadius.circular(24),
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Colors.white.withValues(alpha: 0.0),
-                      Colors.white.withValues(alpha: 0.0),
-                      Colors.white.withValues(alpha: 0.1),
-                      Colors.white.withValues(alpha: 0.0),
-                      Colors.white.withValues(alpha: 0.0),
-                    ],
-                    stops: const [0.0, 0.4, 0.5, 0.6, 1.0],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                ),
-              ).animate(onPlay: (c) => c.repeat(reverse: true)).slide(
-                    begin: const Offset(-1.2, -1.2),
-                    end: const Offset(1.2, 1.2),
-                    duration: 3.seconds,
-                    curve: Curves.easeInOutSine,
-                  ),
+              child:
+                  Container(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [
+                              Colors.white.withValues(alpha: 0.0),
+                              Colors.white.withValues(alpha: 0.0),
+                              Colors.white.withValues(alpha: 0.1),
+                              Colors.white.withValues(alpha: 0.0),
+                              Colors.white.withValues(alpha: 0.0),
+                            ],
+                            stops: const [0.0, 0.4, 0.5, 0.6, 1.0],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                        ),
+                      )
+                      .animate(onPlay: (c) => c.repeat(reverse: true))
+                      .slide(
+                        begin: const Offset(-1.2, -1.2),
+                        end: const Offset(1.2, 1.2),
+                        duration: 3.seconds,
+                        curve: Curves.easeInOutSine,
+                      ),
             ),
           ),
 
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 20.0,
+              vertical: 16.0,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -153,25 +166,41 @@ class SubscriptionFrontCard extends ConsumerWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
-                          colors: [Colors.cyan.shade600, Colors.cyan.shade400],
+                          colors: currentSub?.pendingApproval == true
+                              ? [
+                                  const Color(0xFFD97706),
+                                  const Color(0xFFF59E0B),
+                                ]
+                              : [Colors.cyan.shade600, Colors.cyan.shade400],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
                         borderRadius: BorderRadius.circular(12),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.cyan.withValues(alpha: 0.3),
+                            color:
+                                (currentSub?.pendingApproval == true
+                                        ? Colors.amber
+                                        : Colors.cyan)
+                                    .withValues(alpha: 0.3),
                             blurRadius: 12,
                             offset: const Offset(0, 4),
                           ),
                         ],
                       ),
-                      child: const Text(
-                        'PREMIUM PASS',
-                        style: TextStyle(
+                      child: Text(
+                        currentSub?.pendingApproval == true
+                            ? 'parent.payment_under_review_short'
+                                  .tr()
+                                  .toUpperCase()
+                            : 'PREMIUM PASS',
+                        style: const TextStyle(
                           color: Colors.white,
                           fontSize: 10,
                           letterSpacing: 2.0,
@@ -185,9 +214,14 @@ class SubscriptionFrontCard extends ConsumerWidget {
                         shape: BoxShape.circle,
                         color: Colors.white.withValues(alpha: 0.1),
                       ),
-                      child: const Icon(LucideIcons.radio, color: Colors.white70, size: 20)
-                          .animate(onPlay: (c) => c.repeat(reverse: true))
-                          .fade(begin: 0.5, end: 1.0, duration: 1.seconds),
+                      child:
+                          const Icon(
+                                LucideIcons.radio,
+                                color: Colors.white70,
+                                size: 20,
+                              )
+                              .animate(onPlay: (c) => c.repeat(reverse: true))
+                              .fade(begin: 0.5, end: 1.0, duration: 1.seconds),
                     ),
                   ],
                 ),
@@ -219,7 +253,9 @@ class SubscriptionFrontCard extends ConsumerWidget {
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
                             letterSpacing: 2.0,
-                            shadows: [Shadow(color: Colors.black45, blurRadius: 8)],
+                            shadows: [
+                              Shadow(color: Colors.black45, blurRadius: 8),
+                            ],
                           ),
                         ),
                       ],
@@ -228,17 +264,22 @@ class SubscriptionFrontCard extends ConsumerWidget {
                       Flexible(
                         child: Padding(
                           padding: const EdgeInsets.only(bottom: 2, left: 12),
-                          child: Text(
-                            ownerName.toUpperCase(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.end,
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.85),
-                              fontSize: 11,
-                              letterSpacing: 1.4,
-                              fontWeight: FontWeight.w800,
-                              shadows: const [Shadow(color: Colors.black45, blurRadius: 8)],
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              ownerName.toUpperCase(),
+                              maxLines: 1,
+                              textAlign: TextAlign.end,
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.85),
+                                fontSize: 11,
+                                letterSpacing: 1.4,
+                                fontWeight: FontWeight.w800,
+                                shadows: const [
+                                  Shadow(color: Colors.black45, blurRadius: 8),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -253,4 +294,3 @@ class SubscriptionFrontCard extends ConsumerWidget {
     );
   }
 }
-

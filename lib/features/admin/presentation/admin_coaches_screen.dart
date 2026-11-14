@@ -12,6 +12,7 @@ import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
 import 'package:swimming_school_app/shared/widgets/theme_header_button.dart';
 import 'package:swimming_school_app/features/admin/controllers/admin_dashboard_controller.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
+import 'package:swimming_school_app/features/schedule/models/group_class.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
 import 'add_coach_sheet.dart';
 import 'edit_coach_sheet.dart';
@@ -132,14 +133,20 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
         batch.delete(db.collection('users').doc(coachId));
         batch.delete(db.collection('coaches').doc(coachId));
 
-        final nowIso = DateTime.now().toIso8601String();
+        final nowUtc = DateTime.now().toUtc();
         final futureClassesSnap = await db
             .collection('classes')
             .where('coachId', isEqualTo: coachId)
             .get();
         for (final doc in futureClassesSnap.docs) {
-          final startStr = doc.data()['startTime']?.toString() ?? '';
-          if (startStr.isEmpty || startStr.compareTo(nowIso) >= 0) {
+          final data = doc.data();
+          final rawStart = data['startTime'];
+          if (rawStart == null) continue;
+          final branchOrTz = (data['timezone'] as String?)?.trim().isNotEmpty == true
+              ? data['timezone'].toString()
+              : (data['branchId']?.toString() ?? 'kyiv');
+          final startUtc = GroupClassDateCodec.parseUtc(rawStart, branchOrTimezone: branchOrTz);
+          if (!startUtc.isBefore(nowUtc)) {
             batch.update(doc.reference, {
               'coachId': 'unassigned',
               'coachName': 'admin.coach_unassigned'.tr(),
@@ -470,8 +477,6 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                         fontWeight: FontWeight.w900,
                         letterSpacing: -0.3,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
@@ -552,8 +557,6 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                     height: 1.25,
                     fontWeight: FontWeight.w500,
                   ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
                 ),
               ],
             ),
@@ -795,8 +798,6 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                             fontWeight: FontWeight.w900,
                             letterSpacing: -0.2,
                           ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
                         ),
                         const SizedBox(height: 5),
                         Wrap(
@@ -1344,28 +1345,34 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                label,
-                style: TextStyle(
-                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.4,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.3,
+                  ),
+                  maxLines: 1,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: 1),
-              Text(
-                amount,
-                style: TextStyle(
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -0.2,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  amount,
+                  style: TextStyle(
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -0.2,
+                  ),
+                  maxLines: 1,
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
             ],
           ),

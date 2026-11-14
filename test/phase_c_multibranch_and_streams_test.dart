@@ -441,6 +441,32 @@ void main() {
       () async {
         const nodeScript = r'''
 const assert = require('assert');
+const Module = require('module');
+const origLoad = Module._load;
+Module._load = function(request, parent, isMain) {
+  if (request === 'firebase-functions/v2/https') {
+    return { onRequest: (_opts, fn) => fn, HttpsError: Error };
+  }
+  if (request === 'firebase-admin/auth') {
+    return { getAuth: () => ({}) };
+  }
+  if (request === 'firebase-admin/firestore') {
+    return {
+      getFirestore: () => ({}),
+      FieldValue: {
+        serverTimestamp: () => 'SERVER_TIMESTAMP',
+        increment: (n) => n,
+        arrayUnion: (...args) => args,
+        arrayRemove: (...args) => args,
+      },
+      Timestamp: { now: () => ({ toMillis: () => Date.now() }) },
+    };
+  }
+  if (!request.startsWith('.') && request !== 'crypto' && request !== 'assert') {
+    throw new Error('Unmocked external dependency in CI: ' + request);
+  }
+  return origLoad.apply(this, arguments);
+};
 const { authTestHelpers } = require('./functions/auth_gateway.js');
 
 assert.strictEqual(

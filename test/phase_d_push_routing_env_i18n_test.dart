@@ -181,6 +181,9 @@ Module._load = function(request, parent, isMain) {
   if (request === 'firebase-functions/params') {
     return { defineSecret: () => ({ value: () => '' }) };
   }
+  if (!request.startsWith('.') && request !== 'crypto' && request !== 'assert') {
+    throw new Error('Unmocked external dependency in CI: ' + request);
+  }
   return origLoad.apply(this, arguments);
 };
 

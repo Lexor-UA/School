@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -58,7 +57,9 @@ class OwnerRevenueChartSection extends StatelessWidget {
 
     final points = <OwnerChartPoint>[];
     for (int i = 0; i < bucketCount; i++) {
-      final rawLabel = i < templateBuckets.length ? templateBuckets[i].label : '${i + 1}';
+      final rawLabel = i < templateBuckets.length
+          ? templateBuckets[i].label
+          : '${i + 1}';
       final dateLabel = localizeBucketLabel(rawLabel, i);
       final xFraction = bucketCount > 1 ? (i / (bucketCount - 1)) : 0.5;
 
@@ -66,15 +67,24 @@ class OwnerRevenueChartSection extends StatelessWidget {
       late final double yFraction;
 
       if (isAll) {
-        amountLabel = summaries.map((s) {
-          final cum = i < s.chartBuckets.length ? s.chartBuckets[i].cumulativeRevenue : s.totalRevenue;
-          return s.formatMoney(cum);
-        }).join(' • ');
+        amountLabel = summaries
+            .map((s) {
+              final cum = i < s.chartBuckets.length
+                  ? s.chartBuckets[i].cumulativeRevenue
+                  : s.totalRevenue;
+              return s.formatMoney(cum);
+            })
+            .join(' • ');
 
         final ratios = <double>[];
         for (final s in summaries) {
           if (s.totalRevenue > 0 && i < s.chartBuckets.length) {
-            ratios.add((s.chartBuckets[i].cumulativeRevenue / s.totalRevenue).clamp(0.0, 1.0));
+            ratios.add(
+              (s.chartBuckets[i].cumulativeRevenue / s.totalRevenue).clamp(
+                0.0,
+                1.0,
+              ),
+            );
           }
         }
         if (ratios.isEmpty) {
@@ -106,135 +116,166 @@ class OwnerRevenueChartSection extends StatelessWidget {
       );
     }
 
-    final activePointIndex = (selectedChartPointIndex != null && selectedChartPointIndex! < points.length)
+    final activePointIndex =
+        (selectedChartPointIndex != null &&
+            selectedChartPointIndex! < points.length)
         ? selectedChartPointIndex!
         : points.length - 1;
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(26),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: Container(
-          height: 260,
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF081C30).withValues(alpha: 0.85) : Colors.white,
-            borderRadius: BorderRadius.circular(26),
-            border: Border.all(
-              color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.25) : const Color(0xFFBAE6FD),
-              width: 1.1,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: isDark ? Colors.black.withValues(alpha: 0.35) : const Color(0xFF0F172A).withValues(alpha: 0.05),
-                blurRadius: 18,
-                offset: const Offset(0, 4),
-              ),
-            ],
+    return RepaintBoundary(
+      child: Container(
+        height: 260,
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: isDark
+                ? [
+                    const Color(0xFF0A2038).withValues(alpha: 0.94),
+                    const Color(0xFF061526).withValues(alpha: 0.96),
+                  ]
+                : [Colors.white, const Color(0xFFF8FAFC)],
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'owner.profit_dynamics'.tr(),
-                          style: TextStyle(
-                            color: themeConfig.textPrimary,
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 0.2,
-                          ),
-                          maxLines: 1,
-                        ),
-                        Text(
-                          'owner.revenue_trend'.tr(),
-                          style: TextStyle(
-                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w500,
-                          ),
-                          maxLines: 1,
-                        ),
-                      ],
-                    ),
-                  ),
-                  Row(
+          borderRadius: BorderRadius.circular(26),
+          border: Border.all(
+            color: isDark
+                ? const Color(0xFF00E5FF).withValues(alpha: 0.25)
+                : const Color(0xFFBAE6FD),
+            width: 1.1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: isDark
+                  ? Colors.black.withValues(alpha: 0.35)
+                  : const Color(0xFF0F172A).withValues(alpha: 0.05),
+              blurRadius: 18,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      {'key': 'owner.day'.tr(), 'val': 'day'},
-                      {'key': 'owner.week'.tr(), 'val': 'week'},
-                      {'key': 'owner.month'.tr(), 'val': 'month'},
-                    ].map((item) {
-                      final periodLabel = item['key']!;
-                      final periodVal = item['val']!;
-                      final isSelected = selectedTimeframe == periodVal;
-
-                      return GestureDetector(
-                        onTap: () => onTimeframeSelected(periodVal),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          margin: const EdgeInsets.only(left: 3),
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4.5),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? (isDark
-                                    ? const Color(0xFF00E5FF).withValues(alpha: 0.20)
-                                    : const Color(0xFF0284C7).withValues(alpha: 0.12))
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: isSelected
-                                  ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                                  : Colors.transparent,
-                            ),
-                          ),
-                          child: Text(
-                            periodLabel,
-                            style: TextStyle(
-                              color: isSelected
-                                  ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                                  : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
-                              fontSize: 11,
-                              fontWeight: isSelected ? FontWeight.w900 : FontWeight.w600,
-                            ),
-                          ),
+                      Text(
+                        'owner.profit_dynamics'.tr(),
+                        style: TextStyle(
+                          color: themeConfig.textPrimary,
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.2,
                         ),
-                      );
-                    }).toList(),
+                        maxLines: 1,
+                      ),
+                      Text(
+                        'owner.revenue_trend'.tr(),
+                        style: TextStyle(
+                          color: isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B),
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        maxLines: 1,
+                      ),
+                    ],
                   ),
-                ],
-              ),
-              const Spacer(),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  const double pad = 8.0;
-                  final double w = constraints.maxWidth - (pad * 2);
+                ),
+                Row(
+                  children:
+                      [
+                        {'key': 'owner.day'.tr(), 'val': 'day'},
+                        {'key': 'owner.week'.tr(), 'val': 'week'},
+                        {'key': 'owner.month'.tr(), 'val': 'month'},
+                      ].map((item) {
+                        final periodLabel = item['key']!;
+                        final periodVal = item['val']!;
+                        final isSelected = selectedTimeframe == periodVal;
 
-                  return GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTapDown: (details) {
-                      HapticFeedback.selectionClick();
-                      final double touchX = details.localPosition.dx;
-                      int bestIdx = 0;
-                      double bestDist = double.infinity;
-                      for (int i = 0; i < points.length; i++) {
-                        final px = pad + (w * points[i].xFraction);
-                        final dist = (touchX - px).abs();
-                        if (dist < bestDist) {
-                          bestDist = dist;
-                          bestIdx = i;
-                        }
+                        return GestureDetector(
+                          onTap: () => onTimeframeSelected(periodVal),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            margin: const EdgeInsets.only(left: 3),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4.5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? (isDark
+                                        ? const Color(
+                                            0xFF00E5FF,
+                                          ).withValues(alpha: 0.20)
+                                        : const Color(
+                                            0xFF0284C7,
+                                          ).withValues(alpha: 0.12))
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: isSelected
+                                    ? (isDark
+                                          ? const Color(0xFF00E5FF)
+                                          : const Color(0xFF0284C7))
+                                    : Colors.transparent,
+                              ),
+                            ),
+                            child: Text(
+                              periodLabel,
+                              style: TextStyle(
+                                color: isSelected
+                                    ? (isDark
+                                          ? const Color(0xFF00E5FF)
+                                          : const Color(0xFF0284C7))
+                                    : (isDark
+                                          ? const Color(0xFF94A3B8)
+                                          : const Color(0xFF64748B)),
+                                fontSize: 11,
+                                fontWeight: isSelected
+                                    ? FontWeight.w900
+                                    : FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                ),
+              ],
+            ),
+            const Spacer(),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                const double pad = 8.0;
+                final double w = constraints.maxWidth - (pad * 2);
+
+                return GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapDown: (details) {
+                    HapticFeedback.selectionClick();
+                    final double touchX = details.localPosition.dx;
+                    int bestIdx = 0;
+                    double bestDist = double.infinity;
+                    for (int i = 0; i < points.length; i++) {
+                      final px = pad + (w * points[i].xFraction);
+                      final dist = (touchX - px).abs();
+                      if (dist < bestDist) {
+                        bestDist = dist;
+                        bestIdx = i;
                       }
-                      onPointSelected(bestIdx);
-                    },
-                    child: SizedBox(
-                      height: 140,
-                      width: double.infinity,
+                    }
+                    onPointSelected(bestIdx);
+                  },
+                  child: SizedBox(
+                    height: 140,
+                    width: double.infinity,
+                    child: RepaintBoundary(
                       child: CustomPaint(
                         key: ValueKey('$selectedTimeframe-$activePointIndex'),
                         painter: SplineChartPainter(
@@ -244,11 +285,11 @@ class OwnerRevenueChartSection extends StatelessWidget {
                         ),
                       ),
                     ),
-                  );
-                },
-              ),
-            ],
-          ),
+                  ),
+                );
+              },
+            ),
+          ],
         ),
       ),
     );
@@ -285,84 +326,107 @@ class OwnerRevenueBreakdownSection extends StatelessWidget {
         }
       }
       if (activeRatios.isNotEmpty) {
-        childPercent = activeRatios.fold(0.0, (a, b) => a + b) / activeRatios.length;
+        childPercent =
+            activeRatios.fold(0.0, (a, b) => a + b) / activeRatios.length;
         adultPercent = 1.0 - childPercent;
       }
     } else {
-      final totalRevenue = currentBranch.childRevenue + currentBranch.adultRevenue;
-      childPercent = totalRevenue > 0 ? currentBranch.childRevenue / totalRevenue : 0.0;
-      adultPercent = totalRevenue > 0 ? currentBranch.adultRevenue / totalRevenue : 0.0;
+      final totalRevenue =
+          currentBranch.childRevenue + currentBranch.adultRevenue;
+      childPercent = totalRevenue > 0
+          ? currentBranch.childRevenue / totalRevenue
+          : 0.0;
+      adultPercent = totalRevenue > 0
+          ? currentBranch.adultRevenue / totalRevenue
+          : 0.0;
     }
 
     final childPercentStr = '${(childPercent * 100).round()}%';
     final adultPercentStr = '${(adultPercent * 100).round()}%';
 
     final childAmountStr = tenancyState.isAllLocations
-        ? summaries.map((s) => '${s.flagEmoji} ${s.formatMoney(s.childRevenue)}').join(' / ')
+        ? summaries
+              .map((s) => '${s.flagEmoji} ${s.formatMoney(s.childRevenue)}')
+              .join(' / ')
         : currentBranch.formatMoney(currentBranch.childRevenue);
 
     final adultAmountStr = tenancyState.isAllLocations
-        ? summaries.map((s) => '${s.flagEmoji} ${s.formatMoney(s.adultRevenue)}').join(' / ')
+        ? summaries
+              .map((s) => '${s.flagEmoji} ${s.formatMoney(s.adultRevenue)}')
+              .join(' / ')
         : currentBranch.formatMoney(currentBranch.adultRevenue);
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(24),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF081C30).withValues(alpha: 0.85) : Colors.white,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.25) : const Color(0xFFBAE6FD),
-              width: 1.1,
+    return RepaintBoundary(
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: isDark
+                ? [
+                    const Color(0xFF0A2038).withValues(alpha: 0.94),
+                    const Color(0xFF061526).withValues(alpha: 0.96),
+                  ]
+                : [Colors.white, const Color(0xFFF8FAFC)],
+          ),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(
+            color: isDark
+                ? const Color(0xFF00E5FF).withValues(alpha: 0.25)
+                : const Color(0xFFBAE6FD),
+            width: 1.1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: isDark
+                  ? Colors.black.withValues(alpha: 0.35)
+                  : const Color(0xFF0F172A).withValues(alpha: 0.05),
+              blurRadius: 18,
+              offset: const Offset(0, 4),
             ),
-            boxShadow: [
-              BoxShadow(
-                color: isDark ? Colors.black.withValues(alpha: 0.35) : const Color(0xFF0F172A).withValues(alpha: 0.05),
-                blurRadius: 18,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    tenancyState.isAllLocations ? 'owner.network_revenue_structure'.tr() : 'owner.revenue_structure'.tr(),
-                    style: TextStyle(
-                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF0369A1),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.2,
-                    ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  tenancyState.isAllLocations
+                      ? 'owner.network_revenue_structure'.tr()
+                      : 'owner.revenue_structure'.tr(),
+                  style: TextStyle(
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF0369A1),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.2,
                   ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              _buildBreakdownItem(
-                label: 'owner.child_subscriptions'.tr(),
-                percent: childPercentStr,
-                value: childPercent,
-                amount: childAmountStr,
-                gradient: themeConfig.isDark
-                    ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
-                    : const [Color(0xFF0284C7), Color(0xFF0369A1)],
-              ),
-              const SizedBox(height: 14),
-              _buildBreakdownItem(
-                label: 'owner.adult_subscriptions'.tr(),
-                percent: adultPercentStr,
-                value: adultPercent,
-                amount: adultAmountStr,
-                gradient: const [Color(0xFF6366F1), Color(0xFF8B5CF6)],
-              ),
-            ],
-          ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            _buildBreakdownItem(
+              label: 'owner.child_subscriptions'.tr(),
+              percent: childPercentStr,
+              value: childPercent,
+              amount: childAmountStr,
+              gradient: themeConfig.isDark
+                  ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                  : const [Color(0xFF0284C7), Color(0xFF0369A1)],
+            ),
+            const SizedBox(height: 14),
+            _buildBreakdownItem(
+              label: 'owner.adult_subscriptions'.tr(),
+              percent: adultPercentStr,
+              value: adultPercent,
+              amount: adultAmountStr,
+              gradient: const [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+            ),
+          ],
         ),
       ),
     );
@@ -405,7 +469,9 @@ class OwnerRevenueBreakdownSection extends StatelessWidget {
                 Text(
                   percent,
                   style: TextStyle(
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                    color: isDark
+                        ? const Color(0xFF94A3B8)
+                        : const Color(0xFF64748B),
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
                   ),
@@ -470,7 +536,9 @@ class OwnerLiveActivitySection extends StatelessWidget {
           child: Text(
             'owner.recent_network_operations'.tr(),
             style: TextStyle(
-              color: themeConfig.isDark ? const Color(0xFF94A3B8) : const Color(0xFF0F172A),
+              color: themeConfig.isDark
+                  ? const Color(0xFF94A3B8)
+                  : const Color(0xFF0F172A),
               fontSize: 12,
               fontWeight: FontWeight.w900,
               letterSpacing: 1.2,
@@ -534,10 +602,14 @@ class OwnerLiveActivitySection extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF08182B).withValues(alpha: 0.75) : Colors.white,
+            color: isDark
+                ? const Color(0xFF08182B).withValues(alpha: 0.75)
+                : Colors.white,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFBAE6FD),
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : const Color(0xFFBAE6FD),
               width: 1,
             ),
             boxShadow: [
@@ -635,7 +707,9 @@ class SplineChartPainter extends CustomPainter {
     final double w = size.width - (padding * 2);
     final double h = size.height;
 
-    final lineColor = isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7);
+    final lineColor = isDark
+        ? const Color(0xFF00E5FF)
+        : const Color(0xFF0284C7);
 
     final paint = Paint()
       ..color = lineColor
@@ -644,12 +718,21 @@ class SplineChartPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round;
 
     final path = Path();
-    final firstPt = Offset(padding + (w * points.first.xFraction), h * points.first.yFraction);
+    final firstPt = Offset(
+      padding + (w * points.first.xFraction),
+      h * points.first.yFraction,
+    );
     path.moveTo(firstPt.dx, firstPt.dy);
 
     for (int i = 0; i < points.length - 1; i++) {
-      final p0 = Offset(padding + (w * points[i].xFraction), h * points[i].yFraction);
-      final p1 = Offset(padding + (w * points[i + 1].xFraction), h * points[i + 1].yFraction);
+      final p0 = Offset(
+        padding + (w * points[i].xFraction),
+        h * points[i].yFraction,
+      );
+      final p1 = Offset(
+        padding + (w * points[i + 1].xFraction),
+        h * points[i + 1].yFraction,
+      );
       final c1 = Offset((p0.dx + p1.dx) / 2, p0.dy);
       final c2 = Offset((p0.dx + p1.dx) / 2, p1.dy);
       path.cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, p1.dx, p1.dy);
@@ -658,10 +741,18 @@ class SplineChartPainter extends CustomPainter {
     if (isDark) {
       canvas.drawShadow(path, const Color(0xFF00E5FF), 15, true);
     } else {
-      canvas.drawShadow(path, const Color(0xFF0284C7).withValues(alpha: 0.4), 10, true);
+      canvas.drawShadow(
+        path,
+        const Color(0xFF0284C7).withValues(alpha: 0.4),
+        10,
+        true,
+      );
     }
 
-    final lastPt = Offset(padding + (w * points.last.xFraction), h * points.last.yFraction);
+    final lastPt = Offset(
+      padding + (w * points.last.xFraction),
+      h * points.last.yFraction,
+    );
     final fillPath = Path.from(path)
       ..lineTo(lastPt.dx, h)
       ..lineTo(firstPt.dx, h)
@@ -692,7 +783,8 @@ class SplineChartPainter extends CustomPainter {
 
       if (isSelected) {
         final haloPaint = Paint()
-          ..color = (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.35);
+          ..color = (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+              .withValues(alpha: 0.35);
         canvas.drawCircle(offset, 9, haloPaint);
       }
 
@@ -714,9 +806,14 @@ class SplineChartPainter extends CustomPainter {
       }
     }
 
-    if (selectedIndex != null && selectedIndex! >= 0 && selectedIndex! < points.length) {
+    if (selectedIndex != null &&
+        selectedIndex! >= 0 &&
+        selectedIndex! < points.length) {
       final sel = points[selectedIndex!];
-      final dotOffset = Offset(padding + (w * sel.xFraction), h * sel.yFraction);
+      final dotOffset = Offset(
+        padding + (w * sel.xFraction),
+        h * sel.yFraction,
+      );
 
       final textSpan = TextSpan(
         children: [
@@ -765,9 +862,12 @@ class SplineChartPainter extends CustomPainter {
         const Radius.circular(8),
       );
 
-      final bgPaint = Paint()..color = isDark ? const Color(0xFF0A1E34) : Colors.white;
+      final bgPaint = Paint()
+        ..color = isDark ? const Color(0xFF0A1E34) : Colors.white;
       final borderPaint = Paint()
-        ..color = isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.50) : const Color(0xFFBAE6FD)
+        ..color = isDark
+            ? const Color(0xFF00E5FF).withValues(alpha: 0.50)
+            : const Color(0xFFBAE6FD)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.0;
 
@@ -784,4 +884,3 @@ class SplineChartPainter extends CustomPainter {
       oldDelegate.selectedIndex != selectedIndex ||
       oldDelegate.points != points;
 }
-

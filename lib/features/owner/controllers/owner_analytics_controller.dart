@@ -78,6 +78,8 @@ class BranchFinancialSummary {
     this.chartBuckets = const [],
   });
 
+  static final RegExp _thousandsRegex = RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))');
+
   /// Форматування суми з символом валюти (наприклад: "124 500 ₴", "€ 14 850", "4 200 zł")
   String formatRevenue() => formatMoney(totalRevenue);
   String formatExpenses() => formatMoney(expenses);
@@ -87,7 +89,7 @@ class BranchFinancialSummary {
   String formatMoney(double amount) {
     final formattedNum = amount
         .toStringAsFixed(0)
-        .replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]} ');
+        .replaceAllMapped(_thousandsRegex, (Match m) => '${m[1]} ');
     if (currencySymbol == '€') {
       return '€ $formattedNum';
     }
@@ -551,11 +553,11 @@ class OwnerAnalyticsNotifier extends Notifier<OwnerAnalyticsState> {
 
   OwnerAnalyticsState _calculateState(String timeframe) {
     final tenancyState = ref.watch(tenancyControllerProvider);
-    AdminDashboardState adminDashboard;
+    Map<String, BranchSummaryMetric> dashBranchMetrics;
     try {
-      adminDashboard = ref.watch(adminDashboardProvider);
+      dashBranchMetrics = ref.watch(adminDashboardProvider.select((s) => s.branchMetrics));
     } catch (_) {
-      adminDashboard = AdminDashboardState();
+      dashBranchMetrics = const {};
     }
     final streamAsync = ref.watch(ownerPaymentsStreamProvider);
 
@@ -688,8 +690,8 @@ class OwnerAnalyticsNotifier extends Notifier<OwnerAnalyticsState> {
           .fold(0.0, (acc, p) => acc + p.amount);
       final double adultRev = revenue - childRev;
 
-      // Кількість активних клієнтів: беремо з adminDashboard.branchMetrics, а якщо там 0 (напр. фільтр іншої філії), рахуємо з allSubscriptions
-      final dashMetric = adminDashboard.branchMetrics[bId];
+      // Кількість активних клієнтів: беремо з dashBranchMetrics, а якщо там 0 (напр. фільтр іншої філії), рахуємо з allSubscriptions
+      final dashMetric = dashBranchMetrics[bId];
       final branchSubs = allSubscriptions
           .where((s) => s.branchId.toLowerCase().trim() == bId && !s.pendingApproval)
           .toList();
@@ -871,3 +873,219 @@ final ownerAnalyticsControllerProvider =
     NotifierProvider<OwnerAnalyticsNotifier, OwnerAnalyticsState>(
   OwnerAnalyticsNotifier.new,
 );
+
+/// Мемоізований індекс команди та фонду оплати праці для миттєвого пошуку/скролу на OwnerStaffScreen
+class OwnerIndexedStaffData {
+  final List<Map<String, dynamic>> staffList;
+  final Map<String, int> payrollByCurrency;
+  final Map<String, int> scheduledByCurrency;
+  final int totalConductedClasses;
+  final int coachCount;
+  final int adminCount;
+
+  const OwnerIndexedStaffData({
+    required this.staffList,
+    required this.payrollByCurrency,
+    required this.scheduledByCurrency,
+    required this.totalConductedClasses,
+    required this.coachCount,
+    required this.adminCount,
+  });
+}
+
+final ownerIndexedStaffProvider = Provider<OwnerIndexedStaffData>((ref) {
+  final tenancyState = ref.watch(tenancyControllerProvider);
+  final activeBranchId = tenancyState.activeBranchId;
+  final isAllLocations = tenancyState.isAllLocations;
+  final availableBranches = tenancyState.availableBranches.isNotEmpty
+      ? tenancyState.availableBranches
+      : Branch.defaultBranches;
+  final branchById = <String, Branch>{
+    for (final b in availableBranches) b.id.toLowerCase(): b,
+  };
+
+  final staffDocs = ref.watch(ownerStaffProvider);
+  final allNetworkClasses = ref.watch(ownerClassesProvider);
+  final now = DateTime.now();
+
+  final targetBranchLower = activeBranchId?.toLowerCase();
+  final currentMonthClassesByBranch = <String, List<GroupClass>>{};
+  final currentMonthClassesByCoachKey = <String, List<GroupClass>>{};
+
+  for (final c in allNetworkClasses) {
+    final cBranch = (c.branchId.isEmpty ? 'kyiv' : c.branchId).toLowerCase();
+    if (!isAllLocations && targetBranchLower != null && cBranch != targetBranchLower) {
+      continue;
+    }
+    final bStart = c.branchStartTime;
+    if (bStart.year != now.year || bStart.month != now.month) continue;
+    if (c.coachId.isNotEmpty) {
+      currentMonthClassesByCoachKey
+          .putIfAbsent('$cBranch|${c.coachId}', () => <GroupClass>[])
+          .add(c);
+    } else if (c.coachName.isNotEmpty) {
+      currentMonthClassesByBranch
+          .putIfAbsent(cBranch, () => <GroupClass>[])
+          .add(c);
+    }
+  }
+
+  final Map<String, int> payrollByCurrency = {};
+  final Map<String, int> scheduledByCurrency = {};
+  int totalConductedClasses = 0;
+  int coachCount = 0;
+  int adminCount = 0;
+  final List<Map<String, dynamic>> staffList = [];
+
+  for (final doc in staffDocs) {
+    final data = doc.data;
+    if (data['aliasOf'] != null) continue;
+    final String staffBranchId = ((data['branchId'] as String?) ?? 'kyiv').toLowerCase();
+    final List<String> staffBranchIds = (data['branchIds'] as List<dynamic>?)
+            ?.map((e) => e.toString().toLowerCase())
+            .toList() ??
+        [staffBranchId];
+
+    if (!isAllLocations && targetBranchLower != null) {
+      final matchesBranch =
+          staffBranchId == targetBranchLower || staffBranchIds.contains(targetBranchLower);
+      if (!matchesBranch) continue;
+    }
+
+    final matchedBranch = branchById[staffBranchId];
+    final staffCurrency = (data['currency'] as String?)?.trim().isNotEmpty == true
+        ? (data['currency'] as String).trim()
+        : (matchedBranch?.currencySymbol ??
+            OwnerPayrollCalculator.defaultCurrencyForBranch(staffBranchId, const {}));
+    final defaults = OwnerPayrollCalculator.defaultRatesForCurrency(
+      staffBranchId == 'vienna' ? '€' : staffCurrency,
+    );
+
+    final roleRaw = (data['role'] as String?)?.toLowerCase() ?? '';
+    final rawLoginId = (data['loginId'] as String?)?.trim() ?? '';
+    final bool isAdmin =
+        roleRaw == 'admin' || roleRaw == 'administrator' || rawLoginId.toLowerCase() == 'admin';
+    final role = isAdmin ? 'admin' : 'coach';
+    final loginId = rawLoginId.isNotEmpty
+        ? rawLoginId
+        : (isAdmin ? 'admin_$staffBranchId' : 'coach');
+    final name = (data['name'] as String?) ??
+        (isAdmin ? 'auth.default_admin'.tr() : 'owner.staff.no_name'.tr());
+    final phone = (data['phone'] as String?) ?? '';
+    final avatarUrl = (data['avatarUrl'] as String?) ??
+        (isAdmin
+            ? 'https://ui-avatars.com/api/?name=Admin&background=8b5cf6&color=ffffff'
+            : 'https://ui-avatars.com/api/?name=${Uri.encodeComponent(name)}&background=0284c7&color=ffffff');
+
+    final rateGroup = (data['rateGroup'] as num?)?.toInt() ?? defaults.rateGroup;
+    final rateIndividual = (data['rateIndividual'] as num?)?.toInt() ?? defaults.rateIndividual;
+    final rateSplit = (data['rateSplit'] as num?)?.toInt() ?? defaults.rateSplit;
+    final adminSalary = (data['adminSalary'] as num?)?.toInt() ?? defaults.adminSalary;
+    final searchBlob = '${name.toLowerCase()} ${phone.toLowerCase()} ${loginId.toLowerCase()}';
+
+    if (role == 'admin') {
+      adminCount++;
+      payrollByCurrency[staffCurrency] = (payrollByCurrency[staffCurrency] ?? 0) + adminSalary;
+      staffList.add({
+        'id': doc.id,
+        'name': name,
+        'role': role,
+        'phone': phone,
+        'loginId': loginId,
+        'avatarUrl': avatarUrl,
+        'branchId': staffBranchId,
+        'currency': staffCurrency,
+        'adminSalary': adminSalary,
+        'earnedSum': adminSalary,
+        'scheduledSum': 0,
+        'conductedTotal': 0,
+        'rateGroup': rateGroup,
+        'rateIndividual': rateIndividual,
+        'rateSplit': rateSplit,
+        'searchBlob': searchBlob,
+      });
+    } else {
+      coachCount++;
+      final byId = currentMonthClassesByCoachKey['$staffBranchId|${doc.id}'] ?? const <GroupClass>[];
+      final unassignedPool = currentMonthClassesByBranch[staffBranchId] ?? const <GroupClass>[];
+      final nameLower = name.toLowerCase();
+      final coachClasses = <GroupClass>[
+        ...byId,
+        for (final c in unassignedPool)
+          if (c.coachName.toLowerCase().contains(nameLower) ||
+              nameLower.contains(c.coachName.toLowerCase()))
+            c,
+      ];
+
+      int conductedG = 0, conductedI = 0, conductedS = 0;
+      int scheduledG = 0, scheduledI = 0, scheduledS = 0;
+
+      for (final c in coachClasses) {
+        final isConducted = c.attendedChildIds.isNotEmpty;
+        final isSplit = OwnerPayrollCalculator.isSplitClass(c);
+        final isIndividual = !isSplit && OwnerPayrollCalculator.isIndividualClass(c);
+
+        if (isConducted) {
+          if (isSplit) {
+            conductedS++;
+          } else if (isIndividual) {
+            conductedI++;
+          } else {
+            conductedG++;
+          }
+        } else {
+          if (isSplit) {
+            scheduledS++;
+          } else if (isIndividual) {
+            scheduledI++;
+          } else {
+            scheduledG++;
+          }
+        }
+      }
+
+      final conductedTotal = conductedG + conductedI + conductedS;
+      final scheduledTotal = scheduledG + scheduledI + scheduledS;
+      final earnedSum =
+          (conductedG * rateGroup) + (conductedI * rateIndividual) + (conductedS * rateSplit);
+      final scheduledSum =
+          (scheduledG * rateGroup) + (scheduledI * rateIndividual) + (scheduledS * rateSplit);
+
+      totalConductedClasses += conductedTotal;
+      payrollByCurrency[staffCurrency] = (payrollByCurrency[staffCurrency] ?? 0) + earnedSum;
+      scheduledByCurrency[staffCurrency] = (scheduledByCurrency[staffCurrency] ?? 0) + scheduledSum;
+
+      staffList.add({
+        'id': doc.id,
+        'name': name,
+        'role': role,
+        'phone': phone,
+        'loginId': loginId,
+        'avatarUrl': avatarUrl,
+        'branchId': staffBranchId,
+        'currency': staffCurrency,
+        'rateGroup': rateGroup,
+        'rateIndividual': rateIndividual,
+        'rateSplit': rateSplit,
+        'adminSalary': adminSalary,
+        'earnedSum': earnedSum,
+        'scheduledSum': scheduledSum,
+        'conductedTotal': conductedTotal,
+        'scheduledTotal': scheduledTotal,
+        'conductedG': conductedG,
+        'conductedI': conductedI,
+        'conductedS': conductedS,
+        'searchBlob': searchBlob,
+      });
+    }
+  }
+
+  return OwnerIndexedStaffData(
+    staffList: staffList,
+    payrollByCurrency: payrollByCurrency,
+    scheduledByCurrency: scheduledByCurrency,
+    totalConductedClasses: totalConductedClasses,
+    coachCount: coachCount,
+    adminCount: adminCount,
+  );
+});

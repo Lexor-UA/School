@@ -50,17 +50,6 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
     return trimmed.toUpperCase();
   }
 
-  late final Stream<QuerySnapshot<Map<String, dynamic>>> _coachesStream;
-
-  @override
-  void initState() {
-    super.initState();
-    _coachesStream = FirebaseFirestore.instance
-        .collection('users')
-        .where('role', isEqualTo: 'coach')
-        .snapshots();
-  }
-
   @override
   void dispose() {
     _searchController.dispose();
@@ -253,14 +242,58 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
             child: RepaintBoundary(child: AnimatedWaterBackground()),
           ),
 
-          // 2. Fluid aquatic gradient overlay
+          // 2. Static aquatic gradient + volumetric glow orbs (cached in single GPU layer)
           Positioned.fill(
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: currentTheme.bgGradient,
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: currentTheme.bgGradient,
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: 40,
+                      right: -40,
+                      child: Container(
+                        width: 280,
+                        height: 280,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: RadialGradient(
+                            colors: [
+                              currentTheme.orb1Color,
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      bottom: 120,
+                      left: -60,
+                      child: Container(
+                        width: 280,
+                        height: 280,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: RadialGradient(
+                            colors: [
+                              currentTheme.orb2Color,
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -268,42 +301,8 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
 
           // 3. Theme-tailored 3D animated water bubbles
           const Positioned.fill(
-            child: RepaintBoundary(child: WaterParticles()),
-          ),
-
-          // 3. Ambient volumetric glow orbs
-          Positioned(
-            top: 40,
-            right: -40,
-            child: Container(
-              width: 280,
-              height: 280,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    currentTheme.orb1Color,
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: 120,
-            left: -60,
-            child: Container(
-              width: 280,
-              height: 280,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    currentTheme.orb2Color,
-                    Colors.transparent,
-                  ],
-                ),
-              ),
+            child: IgnorePointer(
+              child: RepaintBoundary(child: WaterParticles()),
             ),
           ),
 
@@ -319,12 +318,12 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                   child: _buildSearchBar(currentTheme),
                 ),
 
-                // 3. Coaches List
+                // 3. Coaches List (backed by pre-warmed adminAllCoachDocsProvider — 0ms open)
                 Expanded(
-                  child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                    stream: _coachesStream,
-                    builder: (context, snapshot) {
-                      if (snapshot.connectionState == ConnectionState.waiting) {
+                  child: Builder(
+                    builder: (context) {
+                      final coachesAsync = ref.watch(adminAllCoachDocsProvider);
+                      if (coachesAsync.isLoading && !coachesAsync.hasValue) {
                         return Center(child: CircularProgressIndicator(color: currentTheme.accentPrimary));
                       }
 
@@ -335,11 +334,11 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                           ? 'branches.all_locations'.tr()
                           : tenancyState.effectiveBranch.localizedName(context.locale.languageCode);
 
-                      if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                      final rawCoaches = coachesAsync.value ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+                      if (rawCoaches.isEmpty) {
                         return _buildEmptyState(currentTheme, activeBranchId: activeBranchId, branchName: branchName);
                       }
 
-                      final rawCoaches = snapshot.data!.docs;
                       var coaches = isAllLocations
                           ? rawCoaches
                           : rawCoaches.where((c) {
@@ -370,7 +369,8 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                       return RepaintBoundary(
                         child: ListView.separated(
                           padding: const EdgeInsets.fromLTRB(20, 0, 20, 120),
-                          physics: const BouncingScrollPhysics(),
+                          physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+                          addAutomaticKeepAlives: false,
                           itemCount: coaches.length,
                           separatorBuilder: (ctx, idx) => const SizedBox(height: 12),
                           itemBuilder: (context, index) {

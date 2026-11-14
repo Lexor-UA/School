@@ -41,68 +41,80 @@ class _AdminMainState extends ConsumerState<AdminMain> {
             child: RepaintBoundary(child: AnimatedWaterBackground()),
           ),
           Positioned.fill(
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: currentTheme.bgGradient,
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: currentTheme.bgGradient,
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: -40,
+                      right: -40,
+                      child: Container(
+                        width: 320,
+                        height: 320,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: RadialGradient(
+                            colors: [
+                              currentTheme.orb1Color,
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: 360,
+                      left: -60,
+                      child: Container(
+                        width: 280,
+                        height: 280,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: RadialGradient(
+                            colors: [
+                              currentTheme.orb2Color,
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      bottom: 120,
+                      right: -60,
+                      child: Container(
+                        width: 260,
+                        height: 260,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: RadialGradient(
+                            colors: [
+                              currentTheme.orb3Color,
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
           const Positioned.fill(
-            child: RepaintBoundary(child: WaterParticles()),
-          ),
-          Positioned(
-            top: -40,
-            right: -40,
-            child: Container(
-              width: 320,
-              height: 320,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    currentTheme.orb1Color,
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            top: 360,
-            left: -60,
-            child: Container(
-              width: 280,
-              height: 280,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    currentTheme.orb2Color,
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: 120,
-            right: -60,
-            child: Container(
-              width: 260,
-              height: 260,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    currentTheme.orb3Color,
-                    Colors.transparent,
-                  ],
-                ),
-              ),
+            child: IgnorePointer(
+              child: RepaintBoundary(child: WaterParticles()),
             ),
           ),
           SafeArea(
@@ -670,124 +682,122 @@ class _AdminMainState extends ConsumerState<AdminMain> {
           ]
         ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () {
-              HapticFeedback.lightImpact();
-              _openGlobalSearch(initialCategoryIndex: 0);
-            },
-            splashColor: currentTheme.accentPrimary.withValues(alpha: 0.1),
-            highlightColor: currentTheme.accentPrimary.withValues(alpha: 0.05),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: Row(
-                children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      color: currentTheme.isDark
-                          ? const Color(0xFF38BDF8).withValues(alpha: 0.15)
-                          : const Color(0xFFE0F2FE),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: currentTheme.isDark ? Colors.transparent : const Color(0xFFBAE6FD),
-                        width: 1.1,
-                      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(24),
+          onTap: () {
+            HapticFeedback.lightImpact();
+            _openGlobalSearch(initialCategoryIndex: 0);
+          },
+          splashColor: currentTheme.accentPrimary.withValues(alpha: 0.1),
+          highlightColor: currentTheme.accentPrimary.withValues(alpha: 0.05),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: currentTheme.isDark
+                        ? const Color(0xFF38BDF8).withValues(alpha: 0.15)
+                        : const Color(0xFFE0F2FE),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: currentTheme.isDark ? Colors.transparent : const Color(0xFFBAE6FD),
+                      width: 1.1,
                     ),
-                    child: Center(
-                      child: Icon(
-                        LucideIcons.search,
-                        color: currentTheme.accentPrimary,
-                        size: 16,
+                  ),
+                  child: Center(
+                    child: Icon(
+                      LucideIcons.search,
+                      color: currentTheme.accentPrimary,
+                      size: 16,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'admin.search_hint'.tr(),
+                      style: TextStyle(
+                        color: currentTheme.isDark ? const Color(0xFFB0D4EC) : const Color(0xFF475569),
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.2,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        'admin.search_hint'.tr(),
-                        style: TextStyle(
-                          color: currentTheme.isDark ? const Color(0xFFB0D4EC) : const Color(0xFF475569),
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.2,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () {
-                        HapticFeedback.lightImpact();
-                        _openGlobalSearch(initialCategoryIndex: 1);
-                      },
-                      splashColor: currentTheme.accentPrimary.withValues(alpha: 0.2),
-                      highlightColor: currentTheme.accentPrimary.withValues(alpha: 0.1),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6.5),
-                        decoration: BoxDecoration(
-                          color: currentTheme.isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.12) : null,
-                          gradient: currentTheme.isDark
-                              ? null
-                              : const LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [
-                                    Color(0xFFE8F5FF),
-                                    Color(0xFFD8EEFE),
-                                  ],
-                                ),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: currentTheme.isDark
-                                ? const Color(0xFF38BDF8).withValues(alpha: 0.3)
-                                : const Color(0xFFBAE6FD),
-                            width: 1.1,
-                          ),
-                          boxShadow: currentTheme.isDark
-                              ? null
-                              : [
-                                  BoxShadow(
-                                    color: const Color(0xFF0284C7).withValues(alpha: 0.08),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 2),
-                                  ),
+                ),
+                const SizedBox(width: 8),
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      _openGlobalSearch(initialCategoryIndex: 1);
+                    },
+                    splashColor: currentTheme.accentPrimary.withValues(alpha: 0.2),
+                    highlightColor: currentTheme.accentPrimary.withValues(alpha: 0.1),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6.5),
+                      decoration: BoxDecoration(
+                        color: currentTheme.isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.12) : null,
+                        gradient: currentTheme.isDark
+                            ? null
+                            : const LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  Color(0xFFE8F5FF),
+                                  Color(0xFFD8EEFE),
                                 ],
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              LucideIcons.slidersHorizontal,
-                              color: currentTheme.accentPrimary,
-                              size: 13,
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              'admin.filter_btn'.tr(),
-                              style: TextStyle(
-                                color: currentTheme.accentPrimary,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w800,
                               ),
-                            ),
-                          ],
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: currentTheme.isDark
+                              ? const Color(0xFF38BDF8).withValues(alpha: 0.3)
+                              : const Color(0xFFBAE6FD),
+                          width: 1.1,
                         ),
+                        boxShadow: currentTheme.isDark
+                            ? null
+                            : [
+                                BoxShadow(
+                                  color: const Color(0xFF0284C7).withValues(alpha: 0.08),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            LucideIcons.slidersHorizontal,
+                            color: currentTheme.accentPrimary,
+                            size: 13,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            'admin.filter_btn'.tr(),
+                            style: TextStyle(
+                              color: currentTheme.accentPrimary,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),

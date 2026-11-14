@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
@@ -517,7 +518,7 @@ class _AvatarPickerState extends ConsumerState<AvatarPicker> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authControllerProvider);
-    final fbUser = FirebaseAuth.instance.currentUser;
+    final fbUser = Firebase.apps.isNotEmpty ? FirebaseAuth.instance.currentUser : null;
 
     final effectiveName = (user?.name != null && user!.name.trim().isNotEmpty && user.name != 'New User')
         ? user.name.trim()

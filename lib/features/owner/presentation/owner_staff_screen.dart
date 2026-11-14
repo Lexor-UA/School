@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/services.dart';
@@ -14,7 +13,6 @@ import 'package:swimming_school_app/features/owner/presentation/owner_add_staff_
 import 'package:swimming_school_app/features/owner/presentation/owner_edit_salary_sheet.dart';
 import 'package:swimming_school_app/features/owner/presentation/widgets/owner_staff_item_card.dart';
 import 'package:swimming_school_app/features/owner/services/owner_payroll_calculator.dart';
-import 'package:swimming_school_app/features/schedule/models/group_class.dart';
 import 'package:swimming_school_app/shared/widgets/animated_water_background.dart';
 import 'package:swimming_school_app/shared/widgets/water_particles.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
@@ -49,21 +47,8 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
     super.dispose();
   }
 
-  String _formatNumber(int number) {
-    return number.toString().replaceAllMapped(
-      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
-      (Match m) => '${m[1]} ',
-    );
-  }
-
-  String _formatMoney(int amount, String currencySymbol) {
-    final formatted = _formatNumber(amount);
-    final sym = currencySymbol.trim().isEmpty ? '₴' : currencySymbol.trim();
-    if (sym == '€' || sym == r'$' || sym == '£') {
-      return '$sym $formatted';
-    }
-    return '$formatted $sym';
-  }
+  String _formatMoney(int amount, String currencySymbol) =>
+      OwnerPayrollCalculator.formatMoney(amount, currencySymbol);
 
   String _formatLessonsCount(int count) {
     final lang = context.locale.languageCode.toLowerCase();
@@ -294,47 +279,41 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
       );
     }
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF07182C).withValues(alpha: 0.85) : Colors.white.withValues(alpha: 0.90),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.25) : const Color(0xFFBAE6FD),
-              width: 1.1,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: isDark ? Colors.black.withValues(alpha: 0.40) : const Color(0xFF0F172A).withValues(alpha: 0.05),
-                blurRadius: 16,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: isScrollable
-              ? SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  child: Row(
-                    children: [
-                      for (int i = 0; i < tabs.length; i++) ...[
-                        if (i > 0) const SizedBox(width: 4),
-                        buildTabButton(tabs[i]),
-                      ],
-                    ],
-                  ),
-                )
-              : Row(
-                  children: tabs
-                      .map((tab) => Expanded(child: buildTabButton(tab)))
-                      .toList(),
-                ),
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF07182C).withValues(alpha: 0.94) : Colors.white.withValues(alpha: 0.95),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.25) : const Color(0xFFBAE6FD),
+          width: 1.1,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: isDark ? Colors.black.withValues(alpha: 0.40) : const Color(0xFF0F172A).withValues(alpha: 0.05),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
+      child: isScrollable
+          ? SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              child: Row(
+                children: [
+                  for (int i = 0; i < tabs.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 4),
+                    buildTabButton(tabs[i]),
+                  ],
+                ],
+              ),
+            )
+          : Row(
+              children: tabs
+                  .map((tab) => Expanded(child: buildTabButton(tab)))
+                  .toList(),
+            ),
     );
   }
 
@@ -347,13 +326,7 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
     final isAllLocations = tenancyState.isAllLocations;
     final currencySymbol = tenancyState.activeBranch?.currencySymbol ?? '₴';
     final staffAsync = ref.watch(ownerStaffStreamProvider);
-    final allNetworkClasses = ref.watch(ownerClassesProvider);
-
-    final allClasses = (isAllLocations || activeBranchId == null)
-        ? allNetworkClasses
-        : allNetworkClasses
-            .where((c) => c.branchId.toLowerCase() == activeBranchId.toLowerCase())
-            .toList();
+    final indexed = ref.watch(ownerIndexedStaffProvider);
 
     final availableBranches = tenancyState.availableBranches.isNotEmpty
         ? tenancyState.availableBranches
@@ -364,8 +337,14 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
       body: Stack(
         children: [
           if (!widget.isEmbedded) ...[
-            const AnimatedWaterBackground(),
-            const Positioned.fill(child: WaterParticles()),
+            const Positioned.fill(
+              child: RepaintBoundary(child: AnimatedWaterBackground()),
+            ),
+            const Positioned.fill(
+              child: IgnorePointer(
+                child: RepaintBoundary(child: WaterParticles()),
+              ),
+            ),
           ],
           SafeArea(
             child: Column(
@@ -381,272 +360,123 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
                       ? const Center(child: CircularProgressIndicator(color: Colors.cyanAccent))
                       : Builder(
                           builder: (context) {
-                            final staffDocs = staffAsync.value ?? const <StaffRawDoc>[];
-                            final Map<String, int> payrollByCurrency = {};
-                            final Map<String, int> scheduledByCurrency = {};
-                            final Map<String, String> flagByCurrency = {
+                            final flagByCurrency = <String, String>{
                               for (final b in availableBranches) b.currencySymbol: b.flagEmoji,
                             };
-                            final preferredCurrencies = [
+                            final preferredCurrencies = <String>[
                               for (final b in availableBranches) b.currencySymbol,
                             ];
 
-                            int totalConductedClasses = 0;
-                            int coachCount = 0;
-                            int adminCount = 0;
-                            final List<Map<String, dynamic>> staffList = [];
-
-                            for (final doc in staffDocs) {
-                              final data = doc.data;
-                              if (data['aliasOf'] != null) continue;
-                              final String staffBranchId =
-                                  ((data['branchId'] as String?) ?? 'kyiv').toLowerCase();
-                              final List<String> staffBranchIds = (data['branchIds'] as List<dynamic>?)
-                                      ?.map((e) => e.toString().toLowerCase())
-                                      .toList() ??
-                                  [staffBranchId];
-
-                              if (!isAllLocations && activeBranchId != null) {
-                                final target = activeBranchId.toLowerCase();
-                                final matchesBranch =
-                                    staffBranchId == target || staffBranchIds.contains(target);
-                                if (!matchesBranch) continue;
-                              }
-
-                              final matchedBranch = availableBranches
-                                  .where((b) => b.id.toLowerCase() == staffBranchId)
-                                  .firstOrNull;
-                              final staffCurrency = (data['currency'] as String?)?.trim().isNotEmpty == true
-                                  ? (data['currency'] as String).trim()
-                                  : (matchedBranch?.currencySymbol ??
-                                      OwnerPayrollCalculator.defaultCurrencyForBranch(
-                                        staffBranchId,
-                                        const {},
-                                      ));
-                              final defaults = OwnerPayrollCalculator.defaultRatesForCurrency(
-                                staffBranchId == 'vienna' ? '€' : staffCurrency,
-                              );
-
-                              final roleRaw = (data['role'] as String?)?.toLowerCase() ?? '';
-                              final rawLoginId = (data['loginId'] as String?)?.trim() ?? '';
-                              final bool isAdmin = roleRaw == 'admin' ||
-                                  roleRaw == 'administrator' ||
-                                  rawLoginId.toLowerCase() == 'admin';
-                              final role = isAdmin ? 'admin' : 'coach';
-                              final loginId = rawLoginId.isNotEmpty
-                                  ? rawLoginId
-                                  : (isAdmin ? 'admin_$staffBranchId' : 'coach');
-                              final name = (data['name'] as String?) ??
-                                  (isAdmin ? 'auth.default_admin'.tr() : 'owner.staff.no_name'.tr());
-                              final phone = (data['phone'] as String?) ?? '';
-                              final avatarUrl = (data['avatarUrl'] as String?) ??
-                                  (isAdmin
-                                      ? 'https://ui-avatars.com/api/?name=Admin&background=8b5cf6&color=ffffff'
-                                      : 'https://ui-avatars.com/api/?name=${Uri.encodeComponent(name)}&background=0284c7&color=ffffff');
-
-                              final rateGroup =
-                                  (data['rateGroup'] as num?)?.toInt() ?? defaults.rateGroup;
-                              final rateIndividual =
-                                  (data['rateIndividual'] as num?)?.toInt() ?? defaults.rateIndividual;
-                              final rateSplit =
-                                  (data['rateSplit'] as num?)?.toInt() ?? defaults.rateSplit;
-                              final adminSalary =
-                                  (data['adminSalary'] as num?)?.toInt() ?? defaults.adminSalary;
-
-                              if (role == 'admin') {
-                                adminCount++;
-                                payrollByCurrency[staffCurrency] =
-                                    (payrollByCurrency[staffCurrency] ?? 0) + adminSalary;
-                                staffList.add({
-                                  'id': doc.id,
-                                  'name': name,
-                                  'role': role,
-                                  'phone': phone,
-                                  'loginId': loginId,
-                                  'avatarUrl': avatarUrl,
-                                  'branchId': staffBranchId,
-                                  'currency': staffCurrency,
-                                  'adminSalary': adminSalary,
-                                  'earnedSum': adminSalary,
-                                  'scheduledSum': 0,
-                                  'conductedTotal': 0,
-                                  'rateGroup': rateGroup,
-                                  'rateIndividual': rateIndividual,
-                                  'rateSplit': rateSplit,
-                                });
-                              } else {
-                                coachCount++;
-                                final coachClasses = allClasses
-                                    .where((c) {
-                                      final cBranch =
-                                          (c.branchId.isEmpty ? 'kyiv' : c.branchId).toLowerCase();
-                                      if (cBranch != staffBranchId) return false;
-                                      final matchesId = c.coachId == doc.id;
-                                      final matchesName = c.coachId.isEmpty &&
-                                          c.coachName.isNotEmpty &&
-                                          (c.coachName.toLowerCase().contains(name.toLowerCase()) ||
-                                              name.toLowerCase().contains(c.coachName.toLowerCase()));
-                                      return matchesId || matchesName;
-                                    })
-                                    .where((c) =>
-                                        c.branchStartTime.year == now.year &&
-                                        c.branchStartTime.month == now.month)
-                                    .toList();
-
-                                int conductedG = 0, conductedI = 0, conductedS = 0;
-                                int scheduledG = 0, scheduledI = 0, scheduledS = 0;
-
-                                for (final c in coachClasses) {
-                                  final isConducted = c.attendedChildIds.isNotEmpty;
-                                  final isSplit = OwnerPayrollCalculator.isSplitClass(c);
-                                  final isIndividual = !isSplit && OwnerPayrollCalculator.isIndividualClass(c);
-
-                                  if (isConducted) {
-                                    if (isSplit) {
-                                      conductedS++;
-                                    } else if (isIndividual) {
-                                      conductedI++;
-                                    } else {
-                                      conductedG++;
+                            final staffList = indexed.staffList;
+                            final q = _searchQuery.trim().toLowerCase();
+                            final filteredList = (_selectedFilter == 0 && q.isEmpty)
+                                ? staffList
+                                : staffList.where((item) {
+                                    if (_selectedFilter == 1 && item['role'] != 'coach') {
+                                      return false;
                                     }
-                                  } else {
-                                    if (isSplit) {
-                                      scheduledS++;
-                                    } else if (isIndividual) {
-                                      scheduledI++;
-                                    } else {
-                                      scheduledG++;
+                                    if (_selectedFilter == 2 && item['role'] != 'admin') {
+                                      return false;
                                     }
-                                  }
-                                }
+                                    if (q.isNotEmpty) {
+                                      final blob = item['searchBlob'] as String? ?? '';
+                                      if (!blob.contains(q)) return false;
+                                    }
+                                    return true;
+                                  }).toList();
 
-                                final conductedTotal = conductedG + conductedI + conductedS;
-                                final scheduledTotal = scheduledG + scheduledI + scheduledS;
-                                final earnedSum = (conductedG * rateGroup) +
-                                    (conductedI * rateIndividual) +
-                                    (conductedS * rateSplit);
-                                final scheduledSum = (scheduledG * rateGroup) +
-                                    (scheduledI * rateIndividual) +
-                                    (scheduledS * rateSplit);
-
-                                totalConductedClasses += conductedTotal;
-                                payrollByCurrency[staffCurrency] =
-                                    (payrollByCurrency[staffCurrency] ?? 0) + earnedSum;
-                                scheduledByCurrency[staffCurrency] =
-                                    (scheduledByCurrency[staffCurrency] ?? 0) + scheduledSum;
-
-                                staffList.add({
-                                  'id': doc.id,
-                                  'name': name,
-                                  'role': role,
-                                  'phone': phone,
-                                  'loginId': loginId,
-                                  'avatarUrl': avatarUrl,
-                                  'branchId': staffBranchId,
-                                  'currency': staffCurrency,
-                                  'rateGroup': rateGroup,
-                                  'rateIndividual': rateIndividual,
-                                  'rateSplit': rateSplit,
-                                  'adminSalary': adminSalary,
-                                  'earnedSum': earnedSum,
-                                  'scheduledSum': scheduledSum,
-                                  'conductedTotal': conductedTotal,
-                                  'scheduledTotal': scheduledTotal,
-                                  'conductedG': conductedG,
-                                  'conductedI': conductedI,
-                                  'conductedS': conductedS,
-                                });
-                              }
-                            }
-
-                            var filteredList = staffList.where((item) {
-                              if (_selectedFilter == 1) return item['role'] == 'coach';
-                              if (_selectedFilter == 2) return item['role'] == 'admin';
-                              return true;
-                            }).toList();
-
-                            if (_searchQuery.trim().isNotEmpty) {
-                              final q = _searchQuery.trim().toLowerCase();
-                              filteredList = filteredList.where((item) {
-                                final n = (item['name'] as String).toLowerCase();
-                                final p = (item['phone'] as String).toLowerCase();
-                                final l = (item['loginId'] as String).toLowerCase();
-                                return n.contains(q) || p.contains(q) || l.contains(q);
-                              }).toList();
-                            }
-
-                            return ListView(
+                            return CustomScrollView(
                               physics: const BouncingScrollPhysics(),
-                              padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
-                              children: [
-                                _buildPayrollTelemetryCard(
-                                  payrollByCurrency: payrollByCurrency,
-                                  scheduledByCurrency: scheduledByCurrency,
-                                  preferredCurrencies: preferredCurrencies,
-                                  flagByCurrency: flagByCurrency,
-                                  isAllLocations: isAllLocations,
-                                  totalConductedClasses: totalConductedClasses,
-                                  coachCount: coachCount,
-                                  adminCount: adminCount,
-                                  currencySymbol: currencySymbol,
-                                  now: now,
-                                  themeConfig: themeConfig,
-                                ).animate().fadeIn(duration: 400.ms).slideY(begin: 0.08),
-
-                                const SizedBox(height: 14),
-
-                                _buildOwnerStaffActionsRow(activeBranchId, themeConfig),
-
-                                const SizedBox(height: 16),
-
-                                _buildFilterBar(coachCount, adminCount, staffList.length, themeConfig),
-
-                                const SizedBox(height: 18),
-
+                              slivers: [
+                                SliverPadding(
+                                  padding: const EdgeInsets.fromLTRB(20.0, 12.0, 20.0, 18.0),
+                                  sliver: SliverToBoxAdapter(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                                      children: [
+                                        _buildPayrollTelemetryCard(
+                                          payrollByCurrency: indexed.payrollByCurrency,
+                                          scheduledByCurrency: indexed.scheduledByCurrency,
+                                          preferredCurrencies: preferredCurrencies,
+                                          flagByCurrency: flagByCurrency,
+                                          isAllLocations: isAllLocations,
+                                          totalConductedClasses: indexed.totalConductedClasses,
+                                          coachCount: indexed.coachCount,
+                                          adminCount: indexed.adminCount,
+                                          currencySymbol: currencySymbol,
+                                          now: now,
+                                          themeConfig: themeConfig,
+                                        ).animate().fadeIn(duration: 400.ms).slideY(begin: 0.08),
+                                        const SizedBox(height: 14),
+                                        _buildOwnerStaffActionsRow(activeBranchId, themeConfig),
+                                        const SizedBox(height: 16),
+                                        _buildFilterBar(
+                                          indexed.coachCount,
+                                          indexed.adminCount,
+                                          staffList.length,
+                                          themeConfig,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
                                 if (filteredList.isEmpty)
-                                  _buildEmptyState(themeConfig)
+                                  SliverPadding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                                    sliver: SliverToBoxAdapter(
+                                      child: _buildEmptyState(themeConfig),
+                                    ),
+                                  )
                                 else
-                                  ...filteredList.map((staff) {
-                                    final staffCur = staff['currency'] as String? ?? currencySymbol;
-                                    return OwnerStaffItemCard(
-                                      staff: staff,
-                                      currencySymbol: staffCur,
-                                      availableBranches: availableBranches,
-                                      themeConfig: themeConfig,
-                                      branchShortLabel: _branchShortLabel,
-                                      formatMoney: _formatMoney,
-                                      formatLessonsCount: _formatLessonsCount,
-                                      onEditSalary: ({
-                                        required String staffId,
-                                        required String name,
-                                        required String role,
-                                        required String phone,
-                                        required String loginId,
-                                        required String password,
-                                        required int rateGroup,
-                                        required int rateIndividual,
-                                        required int rateSplit,
-                                        required int adminSalary,
-                                        required String currencySymbol,
-                                      }) =>
-                                          _openEditSalarySheet(
-                                        staffId: staffId,
-                                        name: name,
-                                        role: role,
-                                        phone: phone,
-                                        loginId: loginId,
-                                        password: password,
-                                        rateGroup: rateGroup,
-                                        rateIndividual: rateIndividual,
-                                        rateSplit: rateSplit,
-                                        adminSalary: adminSalary,
-                                        currencySymbol: currencySymbol,
-                                      ),
-                                      onCopyCredentials: _copyStaffCredentials,
-                                    );
-                                  }),
-
-                                SizedBox(height: widget.isEmbedded ? 180 : 48),
+                                  SliverPadding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                                    sliver: SliverList.builder(
+                                      itemCount: filteredList.length,
+                                      itemBuilder: (context, index) {
+                                        final staff = filteredList[index];
+                                        final staffCur = staff['currency'] as String? ?? currencySymbol;
+                                        return OwnerStaffItemCard(
+                                          staff: staff,
+                                          currencySymbol: staffCur,
+                                          availableBranches: availableBranches,
+                                          themeConfig: themeConfig,
+                                          branchShortLabel: _branchShortLabel,
+                                          formatMoney: _formatMoney,
+                                          formatLessonsCount: _formatLessonsCount,
+                                          onEditSalary: ({
+                                            required String staffId,
+                                            required String name,
+                                            required String role,
+                                            required String phone,
+                                            required String loginId,
+                                            required String password,
+                                            required int rateGroup,
+                                            required int rateIndividual,
+                                            required int rateSplit,
+                                            required int adminSalary,
+                                            required String currencySymbol,
+                                          }) =>
+                                              _openEditSalarySheet(
+                                            staffId: staffId,
+                                            name: name,
+                                            role: role,
+                                            phone: phone,
+                                            loginId: loginId,
+                                            password: password,
+                                            rateGroup: rateGroup,
+                                            rateIndividual: rateIndividual,
+                                            rateSplit: rateSplit,
+                                            adminSalary: adminSalary,
+                                            currencySymbol: currencySymbol,
+                                          ),
+                                          onCopyCredentials: _copyStaffCredentials,
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                SliverToBoxAdapter(
+                                  child: SizedBox(height: widget.isEmbedded ? 180 : 48),
+                                ),
                               ],
                             );
                           },
@@ -868,28 +698,25 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
     final singleBranchPayroll = payrollByCurrency[currencySymbol] ?? 0;
     final singleBranchScheduled = scheduledByCurrency[currencySymbol] ?? 0;
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(26),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF081C30).withValues(alpha: 0.85) : Colors.white,
-            borderRadius: BorderRadius.circular(26),
-            border: Border.all(
-              color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.25) : const Color(0xFFBAE6FD),
-              width: 1.1,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: isDark ? Colors.black.withValues(alpha: 0.35) : const Color(0xFF0F172A).withValues(alpha: 0.05),
-                blurRadius: 18,
-                offset: const Offset(0, 4),
-              ),
-            ],
+    return RepaintBoundary(
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF081C30).withValues(alpha: 0.94) : Colors.white,
+          borderRadius: BorderRadius.circular(26),
+          border: Border.all(
+            color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.25) : const Color(0xFFBAE6FD),
+            width: 1.1,
           ),
-          child: Column(
+          boxShadow: [
+            BoxShadow(
+              color: isDark ? Colors.black.withValues(alpha: 0.35) : const Color(0xFF0F172A).withValues(alpha: 0.05),
+              blurRadius: 18,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
@@ -1099,8 +926,7 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 
   Widget _buildTelemetryStatItem({
@@ -1247,43 +1073,37 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
   Widget _buildFilterBar(int coachCount, int adminCount, int totalCount, AppThemeConfig themeConfig) {
     final isDark = themeConfig.isDark;
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF07182C).withValues(alpha: 0.85) : Colors.white.withValues(alpha: 0.90),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.25) : const Color(0xFFBAE6FD),
-              width: 1.1,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: isDark ? Colors.black.withValues(alpha: 0.35) : const Color(0xFF0F172A).withValues(alpha: 0.05),
-                blurRadius: 14,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: _buildFilterSegment(0, 'owner.staff.filter_all'.tr(namedArgs: {'count': '$totalCount'}), LucideIcons.layoutGrid, themeConfig),
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: _buildFilterSegment(1, 'owner.staff.filter_coaches'.tr(namedArgs: {'count': '$coachCount'}), LucideIcons.waves, themeConfig),
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: _buildFilterSegment(2, 'owner.staff.filter_admins'.tr(namedArgs: {'count': '$adminCount'}), LucideIcons.shieldCheck, themeConfig),
-              ),
-            ],
-          ),
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF07182C).withValues(alpha: 0.94) : Colors.white.withValues(alpha: 0.95),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.25) : const Color(0xFFBAE6FD),
+          width: 1.1,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: isDark ? Colors.black.withValues(alpha: 0.35) : const Color(0xFF0F172A).withValues(alpha: 0.05),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _buildFilterSegment(0, 'owner.staff.filter_all'.tr(namedArgs: {'count': '$totalCount'}), LucideIcons.layoutGrid, themeConfig),
+          ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: _buildFilterSegment(1, 'owner.staff.filter_coaches'.tr(namedArgs: {'count': '$coachCount'}), LucideIcons.waves, themeConfig),
+          ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: _buildFilterSegment(2, 'owner.staff.filter_admins'.tr(namedArgs: {'count': '$adminCount'}), LucideIcons.shieldCheck, themeConfig),
+          ),
+        ],
       ),
     );
   }

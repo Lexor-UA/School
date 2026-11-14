@@ -22,17 +22,21 @@ class CoachJournalScreen extends ConsumerWidget {
             child: RepaintBoundary(child: AnimatedWaterBackground()),
           ),
           const Positioned.fill(
-            child: RepaintBoundary(child: WaterParticles()),
+            child: IgnorePointer(
+              child: RepaintBoundary(child: WaterParticles()),
+            ),
           ),
 
           // 2. Liquid gradient atmosphere overlay
           Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: themeConfig.bgGradient,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: themeConfig.bgGradient,
+                  ),
                 ),
               ),
             ),

@@ -42,9 +42,11 @@ class MonthlyPayrollSummary {
 class OwnerPayrollCalculator {
   const OwnerPayrollCalculator._();
 
+  static final RegExp _thousandsRegex = RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))');
+
   static String formatNumber(int number) {
     return number.toString().replaceAllMapped(
-      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+      _thousandsRegex,
       (Match m) => '${m[1]} ',
     );
   }
@@ -282,6 +284,19 @@ class OwnerPayrollCalculator {
     final List<Map<String, dynamic>> staffPayouts = [];
     final normalizedActiveBranch = activeBranchId?.trim().toLowerCase();
 
+    final Map<String, List<GroupClass>> targetMonthClassesByCoachKey = {};
+    final Map<String, List<GroupClass>> unassignedTargetClassesByBranch = {};
+    for (final c in allClasses) {
+      final dt = c.branchStartTime;
+      if (dt.year != targetMonth.year || dt.month != targetMonth.month) continue;
+      final cBranch = (c.branchId.isEmpty ? 'kyiv' : c.branchId).toLowerCase();
+      if (c.coachId.isNotEmpty) {
+        (targetMonthClassesByCoachKey['$cBranch|${c.coachId}'] ??= []).add(c);
+      } else if (c.coachName.isNotEmpty) {
+        (unassignedTargetClassesByBranch[cBranch] ??= []).add(c);
+      }
+    }
+
     for (final doc in staffDocs) {
       final data = doc.data;
       if (data['aliasOf'] != null) continue;
@@ -370,22 +385,20 @@ class OwnerPayrollCalculator {
           'conductedS': 0,
         });
       } else {
-        final coachClasses = allClasses
-            .where((c) {
-              final cBranch =
-                  (c.branchId.isEmpty ? 'kyiv' : c.branchId).toLowerCase();
-              if (cBranch != staffBranchId) return false;
-              final matchesId = c.coachId == doc.id;
-              final matchesName = c.coachId.isEmpty &&
-                  c.coachName.isNotEmpty &&
-                  (c.coachName.toLowerCase().contains(name.toLowerCase()) ||
-                      name.toLowerCase().contains(c.coachName.toLowerCase()));
-              return matchesId || matchesName;
-            })
-            .where((c) =>
-                c.branchStartTime.year == targetMonth.year &&
-                c.branchStartTime.month == targetMonth.month)
-            .toList();
+        final byId =
+            targetMonthClassesByCoachKey['$staffBranchId|${doc.id}'] ?? const <GroupClass>[];
+        final unassignedPool =
+            unassignedTargetClassesByBranch[staffBranchId] ?? const <GroupClass>[];
+        final nameLower = name.toLowerCase();
+        final coachClasses = unassignedPool.isEmpty
+            ? byId
+            : <GroupClass>[
+                ...byId,
+                for (final c in unassignedPool)
+                  if (c.coachName.toLowerCase().contains(nameLower) ||
+                      nameLower.contains(c.coachName.toLowerCase()))
+                    c,
+              ];
 
         int conductedG = 0;
         int conductedI = 0;

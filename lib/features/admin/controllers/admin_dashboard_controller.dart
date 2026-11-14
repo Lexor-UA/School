@@ -276,12 +276,22 @@ Stream<List<Subscription>> allSubscriptions(Ref ref) {
   });
 }
 
+final adminAllCoachDocsProvider =
+    StreamProvider<List<QueryDocumentSnapshot<Map<String, dynamic>>>>((ref) {
+  if (Firebase.apps.isEmpty) return Stream.value(const []);
+  return FirebaseFirestore.instance
+      .collection('users')
+      .where('role', isEqualTo: 'coach')
+      .snapshots()
+      .map((snapshot) => snapshot.docs);
+});
+
 @riverpod
 Stream<List<AppUser>> coaches(Ref ref) async* {
   final tenancyState = ref.watch(tenancyControllerProvider);
   final activeBranchId = tenancyState.activeBranchId;
   final isAllLocations = tenancyState.isAllLocationsSelected;
-  final docs = await ref.watch(adminAllUsersDocsProvider.future);
+  final docs = await ref.watch(adminAllCoachDocsProvider.future);
 
   final List<AppUser> list = [];
   for (final doc in docs) {
@@ -396,13 +406,214 @@ final liveClockProvider = StreamProvider.autoDispose<DateTime>((ref) {
   return Stream.periodic(const Duration(seconds: 60), (_) => DateTime.now());
 });
 
+class AdminStudentAvatarInfo {
+  final String initials;
+  final String? avatarUrl;
+
+  const AdminStudentAvatarInfo({
+    required this.initials,
+    this.avatarUrl,
+  });
+}
+
+String _computeStudentInitials(String rawName) {
+  final cleanName = rawName.trim();
+  if (cleanName.isEmpty || cleanName.toLowerCase() == 'user') {
+    return 'У';
+  }
+  final parts = cleanName.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+  if (parts.length >= 2) {
+    return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+  }
+  return cleanName.length >= 2
+      ? cleanName.substring(0, 2).toUpperCase()
+      : cleanName.toUpperCase();
+}
+
+final adminStudentAvatarLookupProvider =
+    Provider<Map<String, AdminStudentAvatarInfo>>((ref) {
+  final children = ref.watch(adminAllChildrenProvider).value ?? const <Map<String, dynamic>>[];
+  final userDocs = ref.watch(adminAllUsersDocsProvider).value ??
+      const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+
+  final map = <String, AdminStudentAvatarInfo>{};
+  for (final u in userDocs) {
+    final d = u.data();
+    final name = (d['name'] as String?) ?? (d['displayName'] as String?) ?? '';
+    map[u.id] = AdminStudentAvatarInfo(
+      initials: _computeStudentInitials(name),
+      avatarUrl: d['avatarUrl'] as String?,
+    );
+  }
+  for (final c in children) {
+    final id = c['id'] as String?;
+    if (id == null || id.isEmpty) continue;
+    final name = (c['name'] as String?) ?? '';
+    map[id] = AdminStudentAvatarInfo(
+      initials: _computeStudentInitials(name),
+      avatarUrl: c['avatarUrl'] as String?,
+    );
+  }
+  return map;
+});
+
+class AdminIndexedClientEntry {
+  final QueryDocumentSnapshot<Map<String, dynamic>> doc;
+  final String id;
+  final String searchBlob;
+  final bool hasActiveSub;
+  final String branchId;
+  final bool hasDiscounts;
+  final int? age;
+
+  const AdminIndexedClientEntry({
+    required this.doc,
+    required this.id,
+    required this.searchBlob,
+    required this.hasActiveSub,
+    required this.branchId,
+    required this.hasDiscounts,
+    this.age,
+  });
+}
+
+class AdminIndexedClientsData {
+  final List<AdminIndexedClientEntry> allClients;
+  final Map<String, List<Map<String, dynamic>>> childrenByParent;
+  final Map<String, List<Subscription>> subsByUserId;
+  final int totalCount;
+  final int withSubCount;
+  final int withoutSubCount;
+  final bool isLoading;
+  final bool hasError;
+  final Object? error;
+
+  const AdminIndexedClientsData({
+    required this.allClients,
+    required this.childrenByParent,
+    required this.subsByUserId,
+    required this.totalCount,
+    required this.withSubCount,
+    required this.withoutSubCount,
+    required this.isLoading,
+    required this.hasError,
+    this.error,
+  });
+}
+
+final adminIndexedClientsProvider = Provider<AdminIndexedClientsData>((ref) {
+  final tenancyState = ref.watch(tenancyControllerProvider);
+  final activeBranchId = tenancyState.activeBranchId;
+  final isAllLocations = tenancyState.isAllLocationsSelected;
+
+  final usersAsync = ref.watch(adminAllUsersDocsProvider);
+  final allChildren = ref.watch(adminAllChildrenProvider).value ?? const <Map<String, dynamic>>[];
+  final allSubscriptions = ref.watch(allSubscriptionsProvider).value ?? const <Subscription>[];
+
+  if (usersAsync.hasError && !usersAsync.hasValue) {
+    return AdminIndexedClientsData(
+      allClients: const [],
+      childrenByParent: const {},
+      subsByUserId: const {},
+      totalCount: 0,
+      withSubCount: 0,
+      withoutSubCount: 0,
+      isLoading: false,
+      hasError: true,
+      error: usersAsync.error,
+    );
+  }
+
+  final Map<String, List<Map<String, dynamic>>> childrenByParent = {};
+  for (final child in allChildren) {
+    final pId = child['parentId'] as String?;
+    if (pId != null) {
+      (childrenByParent[pId] ??= []).add(child);
+    }
+  }
+
+  final now = DateTime.now();
+  final Map<String, List<Subscription>> subsByUserId = {};
+  final Set<String> activeUserIds = {};
+  for (final s in allSubscriptions) {
+    (subsByUserId[s.userId] ??= []).add(s);
+    if (s.isActive &&
+        s.remainingClasses > 0 &&
+        (s.expiryDate == null || s.expiryDate!.isAfter(now))) {
+      activeUserIds.add(s.userId);
+    }
+  }
+
+  final rawDocs = usersAsync.value ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+  final List<AdminIndexedClientEntry> entries = [];
+  int withSubCount = 0;
+
+  for (final c in rawDocs) {
+    final d = c.data();
+    final role = (d['role'] as String?)?.toLowerCase();
+    final isStaffAlias = d['aliasOf'] != null && d['aliasOf'] != c.id && d['aliasOf'] != d['id'];
+    if (role == 'coach' ||
+        role == 'admin' ||
+        role == 'owner' ||
+        role == 'superadmin' ||
+        role == 'staff_auth' ||
+        isStaffAlias) {
+      continue;
+    }
+
+    final bId = d['branchId'] as String? ?? 'kyiv';
+    if (!isAllLocations && activeBranchId != null) {
+      final bIds = (d['branchIds'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [bId];
+      if (bId != activeBranchId && !bIds.contains(activeBranchId)) {
+        continue;
+      }
+    }
+
+    final nameLower = (d['name'] ?? d['displayName'] ?? '').toString().toLowerCase();
+    final loginLower = (d['loginId'] ?? '').toString().toLowerCase();
+    final phoneLower = (d['phone'] ?? '').toString().toLowerCase();
+    final hasActiveSub = activeUserIds.contains(c.id);
+    if (hasActiveSub) withSubCount++;
+
+    final age = d['age'] is int ? d['age'] as int : int.tryParse(d['age']?.toString() ?? '');
+    final hasDiscounts = (d['subscriptionDiscounts'] as List<dynamic>? ?? const []).isNotEmpty;
+
+    entries.add(
+      AdminIndexedClientEntry(
+        doc: c,
+        id: c.id,
+        searchBlob: '$nameLower $loginLower $phoneLower',
+        hasActiveSub: hasActiveSub,
+        branchId: bId,
+        hasDiscounts: hasDiscounts,
+        age: age,
+      ),
+    );
+  }
+
+  final totalCount = entries.length;
+  final withoutSubCount = (totalCount - withSubCount).clamp(0, totalCount);
+
+  return AdminIndexedClientsData(
+    allClients: entries,
+    childrenByParent: childrenByParent,
+    subsByUserId: subsByUserId,
+    totalCount: totalCount,
+    withSubCount: withSubCount,
+    withoutSubCount: withoutSubCount,
+    isLoading: usersAsync.isLoading && !usersAsync.hasValue,
+    hasError: false,
+  );
+});
+
 @riverpod
 AdminDashboardState adminDashboard(Ref ref) {
   // Re-evaluate current timestamp every 60s so ongoing classes automatically trigger
   ref.watch(liveClockProvider);
 
-  // Pre-warm all users & children streams so AdminClientsScreen opens with 0ms delay
+  // Pre-warm users, coaches & children streams so Admin sub-screens open with 0ms delay
   ref.watch(adminAllUsersDocsProvider);
+  ref.watch(adminAllCoachDocsProvider);
   ref.watch(adminAllChildrenProvider);
 
   final tenancyState = ref.watch(tenancyControllerProvider);

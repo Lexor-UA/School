@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -202,39 +201,36 @@ class OwnerBranchPulseSection extends StatelessWidget {
   }) {
     final isDark = themeConfig.isDark;
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(24),
-        child: ClipRRect(
+    return RepaintBoundary(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
           borderRadius: BorderRadius.circular(24),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-            child: Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: primaryGradient,
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(
-                  color: isDark
-                      ? accentColor.withValues(alpha: 0.35)
-                      : const Color(0xFFBAE6FD),
-                  width: 1.2,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: accentColor.withValues(alpha: isDark ? 0.12 : 0.06),
-                    blurRadius: 20,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
+          child: Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: primaryGradient,
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
               ),
-              child: Column(
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(
+                color: isDark
+                    ? accentColor.withValues(alpha: 0.35)
+                    : const Color(0xFFBAE6FD),
+                width: 1.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: accentColor.withValues(alpha: isDark ? 0.12 : 0.06),
+                  blurRadius: 20,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
@@ -440,8 +436,7 @@ class OwnerBranchPulseSection extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
+      );
   }
 
   Widget _buildSingleBranchDeepCard() {
@@ -461,14 +456,11 @@ class OwnerBranchPulseSection extends StatelessWidget {
         ? '${(marginRatio * 100).toStringAsFixed(1)}%'
         : '0.0%';
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(28),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-        child: Container(
-          padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
+    return RepaintBoundary(
+      child: Container(
+        padding: const EdgeInsets.all(22),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
               colors: isDark
                   ? (isVienna
                         ? [const Color(0xFF1C133B), const Color(0xFF0B071A)]
@@ -772,8 +764,7 @@ class OwnerBranchPulseSection extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 }
 
@@ -803,18 +794,15 @@ class OwnerExecutiveKpiCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = themeConfig.isDark;
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: ClipRRect(
+    return RepaintBoundary(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
           borderRadius: BorderRadius.circular(20),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-            child: Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: isDark
                       ? (isAttention
@@ -939,7 +927,6 @@ class OwnerExecutiveKpiCard extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
+      );
   }
 }

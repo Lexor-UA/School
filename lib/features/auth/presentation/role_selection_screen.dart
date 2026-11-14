@@ -287,6 +287,8 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final _ = (context.locale, Localizations.maybeLocaleOf(context));
+    final staffPortalLabel = 'auth.staff_portal'.tr(context: context);
     final screenHeight = MediaQuery.of(context).size.height;
     final splashOffset =
         screenHeight * 0.28; // Відступ для старту логотипу знизу екрану
@@ -353,9 +355,13 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                       horizontal: 20.0,
                       vertical: 12.0,
                     ),
-                    child: const Align(
+                    child: Align(
                       alignment: Alignment.topRight,
-                      child: PremiumLanguageSwitcher(),
+                      child: PremiumLanguageSwitcher(
+                        onLocaleChanged: (_) {
+                          if (mounted) setState(() {});
+                        },
+                      ),
                     ),
                   )
                       .animate()
@@ -375,7 +381,7 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
 
                 Expanded(
                   child: LayoutBuilder(
-                    builder: (context, constraints) {
+                    builder: (layoutContext, constraints) {
                       return SingleChildScrollView(
                         child: ConstrainedBox(
                           constraints: BoxConstraints(
@@ -481,11 +487,17 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                         );
                       },
                       icon: const Icon(LucideIcons.shieldCheck, size: 16, color: Color(0xFFFFB300)),
-                      label: Text(
-                        'auth.staff_portal'.tr(),
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
+                      label: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 180),
+                        transitionBuilder: (child, anim) =>
+                            FadeTransition(opacity: anim, child: child),
+                        child: Text(
+                          staffPortalLabel,
+                          key: ValueKey('staff_$staffPortalLabel'),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ),
@@ -547,12 +559,13 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
   }
 
   Widget _buildStandardLoginView(BuildContext context) {
+    final orLabel = 'auth.or'.tr(context: context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         _buildPremiumAuthButton(
           context,
-          title: 'auth.login_google'.tr(),
+          title: 'auth.login_google'.tr(context: context),
           imageAsset: 'assets/images/google_logo.png',
           borderColor: Colors.blue.withValues(alpha: 0.5),
           onPressed: () async {
@@ -575,13 +588,16 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                 e,
                 languageCode: context.locale.languageCode,
               );
-              String friendlyMsg = 'auth.google_signin_error'.tr(args: [localizedErr]);
+              String friendlyMsg = 'auth.google_signin_error'.tr(
+                context: context,
+                args: [localizedErr],
+              );
               if (errStr.contains('-1017') ||
                   errStr.contains('Connection error') ||
                   errStr.contains('org.openid.appauth.general: -5') ||
                   errStr.contains('network_error') ||
                   errStr.contains('kCFErrorDomainCFNetwork')) {
-                friendlyMsg = 'auth.google_network_error'.tr();
+                friendlyMsg = 'auth.google_network_error'.tr(context: context);
               }
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
@@ -625,7 +641,7 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
 
         _buildPremiumAuthButton(
           context,
-          title: 'auth.login_apple'.tr(),
+          title: 'auth.login_apple'.tr(context: context),
           imageAsset: 'assets/images/apple_logo.png',
           borderColor: Colors.white.withValues(alpha: 0.5),
           backgroundColor: Colors.white.withValues(alpha: 0.04),
@@ -654,6 +670,7 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                       Expanded(
                         child: Text(
                           'auth.apple_signin_error'.tr(
+                            context: context,
                             args: [
                               AuthErrorLocalizer.localize(
                                 e,
@@ -697,9 +714,15 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
             Expanded(child: Divider(color: Colors.white.withValues(alpha: 0.2))),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                'auth.or'.tr(),
-                style: TextStyle(color: Colors.white.withValues(alpha: 0.6)),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 180),
+                transitionBuilder: (child, anim) =>
+                    FadeTransition(opacity: anim, child: child),
+                child: Text(
+                  orLabel,
+                  key: ValueKey('or_$orLabel'),
+                  style: TextStyle(color: Colors.white.withValues(alpha: 0.6)),
+                ),
               ),
             ),
             Expanded(child: Divider(color: Colors.white.withValues(alpha: 0.2))),
@@ -722,7 +745,7 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
 
         _buildPremiumAuthButton(
           context,
-          title: 'auth.login_email'.tr(),
+          title: 'auth.login_email'.tr(context: context),
           icon: LucideIcons.mail,
           iconColor: Colors.white,
           borderColor: Colors.cyanAccent.withValues(alpha: 0.5),
@@ -801,16 +824,22 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                 
                 const SizedBox(width: 12),
                 Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.center,
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.5,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 180),
+                    transitionBuilder: (child, anim) =>
+                        FadeTransition(opacity: anim, child: child),
+                    child: FittedBox(
+                      key: ValueKey('btn_$title'),
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.center,
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.5,
+                        ),
                       ),
                     ),
                   ),

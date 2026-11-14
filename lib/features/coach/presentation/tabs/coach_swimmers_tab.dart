@@ -2,14 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
-import 'package:swimming_school_app/features/parent/models/child.dart';
 import 'package:swimming_school_app/features/schedule/controllers/schedule_controller.dart';
 import 'package:swimming_school_app/features/schedule/models/group_class.dart';
 import 'package:swimming_school_app/features/parent/presentation/parent_chat_screen.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
-import 'package:swimming_school_app/features/auth/models/app_user.dart';
+import '../../controllers/coach_portal_providers.dart';
 import '../coach_dashboard.dart';
 import '../widgets/coach_swimmer_card.dart';
 
@@ -27,46 +25,6 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
   String _searchQuery = '';
   late AppThemeConfig _themeConfig;
   late bool _isLight;
-  Stream<QuerySnapshot<Map<String, dynamic>>>? _childrenStream;
-  Stream<QuerySnapshot<Map<String, dynamic>>>? _clientUsersStream;
-  String? _cachedBranchScopeKey;
-
-  void _ensureScopedStreams(AppUser? coach) {
-    final coachBranch = (coach?.branchId ?? 'kyiv').trim().toLowerCase();
-    final coachBranches = <String>{
-      if (coachBranch.isNotEmpty) coachBranch,
-      for (final b in (coach?.branchIds ?? const <String>[]))
-        if (b.trim().isNotEmpty) b.trim().toLowerCase(),
-    }.toList()
-      ..sort();
-    final scopeKey = coach == null ? '__anon__' : coachBranches.join(',');
-
-    if (_childrenStream != null &&
-        _clientUsersStream != null &&
-        _cachedBranchScopeKey == scopeKey) {
-      return;
-    }
-    _cachedBranchScopeKey = scopeKey;
-
-    final singleNonKyivBranch =
-        coachBranches.length == 1 && coachBranches.first != 'kyiv'
-            ? coachBranches.first
-            : null;
-
-    Query<Map<String, dynamic>> childQuery =
-        FirebaseFirestore.instance.collection('children');
-    Query<Map<String, dynamic>> userQuery = FirebaseFirestore.instance
-        .collection('users')
-        .where('role', whereIn: ['parent', 'client']);
-
-    if (singleNonKyivBranch != null) {
-      childQuery = childQuery.where('branchId', isEqualTo: singleNonKyivBranch);
-      userQuery = userQuery.where('branchId', isEqualTo: singleNonKyivBranch);
-    }
-
-    _childrenStream = childQuery.snapshots();
-    _clientUsersStream = userQuery.snapshots();
-  }
 
   @override
   void dispose() {
@@ -418,12 +376,12 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
                   const SizedBox(height: 12),
 
                   // Category Filter Chips
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
                       _buildFilterChip('common.all'.tr(), 0),
-                      const SizedBox(width: 8),
                       _buildFilterChip('🧒 ${'coach.filter_kids'.tr()}', 1),
-                      const SizedBox(width: 8),
                       _buildFilterChip('👤 ${'coach.filter_adults'.tr()}', 2),
                     ],
                   ),
@@ -512,174 +470,97 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
       );
     }
 
-    _ensureScopedStreams(coach);
+    final directory = ref.watch(coachSwimmerDirectoryProvider);
+    if (directory.isLoading && directory.allSwimmers.isEmpty) {
+      return SliverFillRemaining(
+        child: Center(
+          child: CircularProgressIndicator(
+            color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF),
+          ),
+        ),
+      );
+    }
 
-    // Stream children and clients to resolve swimmer details (memoized & branch-scoped)
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: _childrenStream,
-      builder: (context, childSnap) {
-        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: _clientUsersStream,
-          builder: (context, userSnap) {
-            if (childSnap.connectionState == ConnectionState.waiting && !childSnap.hasData) {
-              return SliverFillRemaining(
-                child: Center(
-                  child: CircularProgressIndicator(
-                    color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF),
-                  ),
-                ),
-              );
-            }
-
-            final childDocs = childSnap.data?.docs ?? [];
-            final userDocs = userSnap.data?.docs ?? [];
-
-            final List<Map<String, dynamic>> mySwimmers = [];
-
-            // Add children enrolled in this coach's classes
-            for (final d in childDocs) {
-              if (enrolledIds.contains(d.id)) {
-                final data = Map<String, dynamic>.from(d.data() as Map);
-                data['id'] = d.id;
-                final child = Child.fromJson(data);
-                mySwimmers.add({
-                  'id': d.id,
-                  'name': child.name,
-                  'isAdult': false,
-                  'child': child,
-                  'age': child.currentAge ?? child.age,
-                  'classes': studentClassesMap[d.id] ?? [],
-                });
-              }
-            }
-
-            // Add adult clients enrolled in this coach's classes
-            for (final d in userDocs) {
-              if (enrolledIds.contains(d.id)) {
-                final data = Map<String, dynamic>.from(d.data() as Map);
-                final name = (data['name'] as String? ?? '').trim();
-                if (name.isNotEmpty) {
-                  int? age;
-                  if (data['birthDate'] != null) {
-                    try {
-                      DateTime birth;
-                      if (data['birthDate'] is Timestamp) {
-                        birth = (data['birthDate'] as Timestamp).toDate();
-                      } else {
-                        birth = DateTime.parse(data['birthDate'].toString());
-                      }
-                      final now = DateTime.now();
-                      int a = now.year - birth.year;
-                      if (now.month < birth.month || (now.month == birth.month && now.day < birth.day)) {
-                        a--;
-                      }
-                      age = a;
-                    } catch (_) {}
-                  }
-                  if (age == null && data['age'] != null) {
-                    age = int.tryParse(data['age'].toString());
-                  }
-
-                  mySwimmers.add({
-                    'id': d.id,
-                    'name': name,
-                    'isAdult': true,
-                    'child': null,
-                    'age': age,
-                    'branchId': data['branchId']?.toString() ?? '',
-                    'classes': studentClassesMap[d.id] ?? [],
-                  });
-                }
-              }
-            }
-
-            // Filter by category: 0: All, 1: Kids, 2: Adults
-            var filtered = mySwimmers.where((s) {
-              if (_categoryFilter == 1 && s['isAdult'] == true) return false;
-              if (_categoryFilter == 2 && s['isAdult'] == false) return false;
-              if (_searchQuery.isNotEmpty) {
-                final query = _searchQuery.toLowerCase();
-                final name = (s['name'] as String).toLowerCase();
-                final classes = (s['classes'] as List<GroupClass>?) ?? [];
-                final matchesClass = classes.any((c) => c.title.toLowerCase().contains(query));
-                if (!name.contains(query) && !matchesClass) return false;
-              }
-              return true;
-            }).toList();
-
-            // Sort alphabetically by name
-            filtered.sort((a, b) => (a['name'] as String).compareTo(b['name'] as String));
-
-            if (filtered.isEmpty) {
-              return SliverFillRemaining(
-                hasScrollBody: false,
-                child: Center(
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(32, 24, 32, MediaQuery.of(context).padding.bottom + 120),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          LucideIcons.userX,
-                          color: _isLight ? const Color(0xFF94A3B8) : Colors.white30,
-                          size: 40,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'coach.no_my_students_found'.tr(),
-                          style: TextStyle(
-                            color: _themeConfig.textSecondary,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            }
-
-            return SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 6, 20, 260),
-              sliver: SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    final item = filtered[index];
-                    final bool isAdult = item['isAdult'] as bool;
-                    final classes = item['classes'] as List<GroupClass>?;
-                    if (!isAdult && item['child'] != null) {
-                      return CoachSwimmerDirectoryCard(
-                        child: item['child'] as Child,
-                        index: index,
-                        assignedClasses: classes,
-                        isMyStudent: true,
-                        isLight: _isLight,
-                        themeConfig: _themeConfig,
-                        onOpenChat: _openCoachChatWithClient,
-                      );
-                    } else {
-                      return CoachAdultSwimmerCard(
-                        name: item['name'] as String,
-                        age: item['age'] as int?,
-                        index: index,
-                        userId: item['id'] as String,
-                        assignedClasses: classes,
-                        branchId: item['branchId'] as String?,
-                        isMyStudent: true,
-                        isLight: _isLight,
-                        themeConfig: _themeConfig,
-                        onOpenChat: _openCoachChatWithClient,
-                      );
-                    }
-                  },
-                  childCount: filtered.length,
-                ),
-              ),
-            );
-          },
+    // directory.allSwimmers is already pre-parsed and sorted alphabetically
+    final filtered = <CoachSwimmerEntry>[];
+    for (final entry in directory.allSwimmers) {
+      if (!enrolledIds.contains(entry.id)) continue;
+      if (_categoryFilter == 1 && entry.isAdult) continue;
+      if (_categoryFilter == 2 && !entry.isAdult) continue;
+      if (_searchQuery.isNotEmpty) {
+        final classes = studentClassesMap[entry.id] ?? const <GroupClass>[];
+        final matchesClass = classes.any(
+          (c) => c.title.toLowerCase().contains(_searchQuery),
         );
-      },
+        if (!entry.nameLower.contains(_searchQuery) && !matchesClass) {
+          continue;
+        }
+      }
+      filtered.add(entry);
+    }
+
+    if (filtered.isEmpty) {
+      return SliverFillRemaining(
+        hasScrollBody: false,
+        child: Center(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(32, 24, 32, MediaQuery.paddingOf(context).bottom + 120),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  LucideIcons.userX,
+                  color: _isLight ? const Color(0xFF94A3B8) : Colors.white30,
+                  size: 40,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'coach.no_my_students_found'.tr(),
+                  style: TextStyle(
+                    color: _themeConfig.textSecondary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(20, 6, 20, 260),
+      sliver: SliverList.builder(
+        itemCount: filtered.length,
+        itemBuilder: (context, index) {
+          final entry = filtered[index];
+          final classes = studentClassesMap[entry.id];
+          if (!entry.isAdult && entry.child != null) {
+            return CoachSwimmerDirectoryCard(
+              child: entry.child!,
+              index: index,
+              assignedClasses: classes,
+              isMyStudent: true,
+              isLight: _isLight,
+              themeConfig: _themeConfig,
+              onOpenChat: _openCoachChatWithClient,
+            );
+          }
+          return CoachAdultSwimmerCard(
+            name: entry.name,
+            age: entry.age,
+            index: index,
+            userId: entry.id,
+            assignedClasses: classes,
+            branchId: entry.branchId,
+            isMyStudent: true,
+            isLight: _isLight,
+            themeConfig: _themeConfig,
+            onOpenChat: _openCoachChatWithClient,
+          );
+        },
+      ),
     );
   }
 
@@ -689,8 +570,7 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
     required String description,
     required bool showScheduleButton,
   }) {
-    final mediaQuery = MediaQuery.of(context);
-    final bottomInset = mediaQuery.padding.bottom;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     final dockClearance = bottomInset + 120.0;
 
     return SliverFillRemaining(
@@ -869,7 +749,7 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
   // ==========================================
   Widget _buildGroupsSliver() {
     final scheduleAsync = ref.watch(scheduleControllerProvider);
-    final allClasses = scheduleAsync.value ?? [];
+    final allClasses = scheduleAsync.value ?? ScheduleController.cachedClasses ?? [];
 
     if (scheduleAsync.isLoading && allClasses.isEmpty) {
       return SliverFillRemaining(
@@ -928,7 +808,7 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
         hasScrollBody: false,
         child: Center(
           child: Padding(
-            padding: EdgeInsets.fromLTRB(32, 24, 32, MediaQuery.of(context).padding.bottom + 120),
+            padding: EdgeInsets.fromLTRB(32, 24, 32, MediaQuery.paddingOf(context).bottom + 120),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -956,210 +836,117 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
 
     return SliverPadding(
       padding: const EdgeInsets.fromLTRB(20, 6, 20, 260),
-      sliver: SliverList(
-        delegate: SliverChildBuilderDelegate(
-          (context, index) {
-            return CoachGroupCatalogCard(
-              group: groups[index],
-              index: index,
-              isLight: _isLight,
-              themeConfig: _themeConfig,
-            );
-          },
-          childCount: groups.length,
-        ),
+      sliver: SliverList.builder(
+        itemCount: groups.length,
+        itemBuilder: (context, index) {
+          return CoachGroupCatalogCard(
+            group: groups[index],
+            index: index,
+            isLight: _isLight,
+            themeConfig: _themeConfig,
+          );
+        },
       ),
     );
   }
 
   // ==========================================
-  // TAB 1: ALL SWIMMERS & ADULT CLIENTS
+  // TAB 2: ALL SWIMMERS & ADULT CLIENTS
   // ==========================================
   Widget _buildSwimmersSliver() {
-    final currentCoach = ref.watch(authControllerProvider);
-    _ensureScopedStreams(currentCoach);
+    final directory = ref.watch(coachSwimmerDirectoryProvider);
+    if (directory.isLoading && directory.allSwimmers.isEmpty) {
+      return SliverFillRemaining(
+        child: Center(
+          child: CircularProgressIndicator(
+            color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF),
+          ),
+        ),
+      );
+    }
 
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: _childrenStream,
-      builder: (context, childSnap) {
-        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: _clientUsersStream,
-          builder: (context, userSnap) {
-            if (childSnap.connectionState == ConnectionState.waiting && !childSnap.hasData) {
-              return SliverFillRemaining(
-                child: Center(
-                  child: CircularProgressIndicator(
-                    color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF),
+    final coach = ref.watch(authControllerProvider);
+    final scheduleAsync = ref.watch(scheduleControllerProvider);
+    final allClasses = scheduleAsync.value ?? ScheduleController.cachedClasses ?? [];
+
+    final Set<String> myEnrolledIds = <String>{};
+    for (final c in allClasses) {
+      if (isClassForCoach(c, coach)) {
+        myEnrolledIds.addAll(c.enrolledChildIds);
+      }
+    }
+
+    // directory.allSwimmers is already branch-scoped, parsed, and sorted alphabetically
+    final filtered = <CoachSwimmerEntry>[];
+    for (final entry in directory.allSwimmers) {
+      if (_categoryFilter == 1 && entry.isAdult) continue;
+      if (_categoryFilter == 2 && !entry.isAdult) continue;
+      if (_searchQuery.isNotEmpty && !entry.nameLower.contains(_searchQuery)) {
+        continue;
+      }
+      filtered.add(entry);
+    }
+
+    if (filtered.isEmpty) {
+      return SliverFillRemaining(
+        hasScrollBody: false,
+        child: Center(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(32, 24, 32, MediaQuery.paddingOf(context).bottom + 120),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  LucideIcons.userX,
+                  color: _isLight ? const Color(0xFF94A3B8) : Colors.white30,
+                  size: 40,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'coach.no_swimmers_found'.tr(),
+                  style: TextStyle(
+                    color: _themeConfig.textSecondary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-              );
-            }
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
-            final coach = ref.watch(authControllerProvider);
-            final coachBranch = coach?.branchId ?? 'kyiv';
-            final coachBranches = coach?.branchIds ?? [coachBranch];
-
-            final scheduleAsync = ref.watch(scheduleControllerProvider);
-            final allClasses = scheduleAsync.value ?? ScheduleController.cachedClasses ?? [];
-
-            final coachClasses = allClasses.where((c) => isClassForCoach(c, coach)).toList();
-
-            final Set<String> myEnrolledIds = {};
-            for (final c in coachClasses) {
-              myEnrolledIds.addAll(c.enrolledChildIds);
-            }
-
-            final allChildDocs = childSnap.data?.docs ?? [];
-            final allUserDocs = userSnap.data?.docs ?? [];
-
-            final childDocs = coach != null
-                ? allChildDocs.where((d) {
-                    final bId = (d.data() as Map<String, dynamic>?)?['branchId'] as String? ?? 'kyiv';
-                    return coachBranch == bId || coachBranches.contains(bId);
-                  }).toList()
-                : allChildDocs;
-
-            final userDocs = coach != null
-                ? allUserDocs.where((d) {
-                    final bId = (d.data() as Map<String, dynamic>?)?['branchId'] as String? ?? 'kyiv';
-                    return coachBranch == bId || coachBranches.contains(bId);
-                  }).toList()
-                : allUserDocs;
-
-            final List<Map<String, dynamic>> allSwimmers = [];
-
-            // Add children
-            for (final d in childDocs) {
-              final data = Map<String, dynamic>.from(d.data() as Map);
-              data['id'] = d.id;
-              final child = Child.fromJson(data);
-              allSwimmers.add({
-                'id': d.id,
-                'name': child.name,
-                'isAdult': false,
-                'child': child,
-                'age': child.currentAge ?? child.age,
-              });
-            }
-
-            // Add adult clients
-            for (final d in userDocs) {
-              final data = Map<String, dynamic>.from(d.data() as Map);
-              final name = (data['name'] as String? ?? '').trim();
-              if (name.isNotEmpty) {
-                int? age;
-                if (data['birthDate'] != null) {
-                  try {
-                    DateTime birth;
-                    if (data['birthDate'] is Timestamp) {
-                      birth = (data['birthDate'] as Timestamp).toDate();
-                    } else {
-                      birth = DateTime.parse(data['birthDate'].toString());
-                    }
-                    final now = DateTime.now();
-                    int a = now.year - birth.year;
-                    if (now.month < birth.month || (now.month == birth.month && now.day < birth.day)) {
-                      a--;
-                    }
-                    age = a;
-                  } catch (_) {}
-                }
-                if (age == null && data['age'] != null) {
-                  age = int.tryParse(data['age'].toString());
-                }
-
-                allSwimmers.add({
-                  'id': d.id,
-                  'name': name,
-                  'isAdult': true,
-                  'child': null,
-                  'age': age,
-                  'branchId': data['branchId']?.toString() ?? '',
-                });
-              }
-            }
-
-            // Filter by category: 0: All, 1: Kids, 2: Adults
-            var filtered = allSwimmers.where((s) {
-              if (_categoryFilter == 1 && s['isAdult'] == true) return false;
-              if (_categoryFilter == 2 && s['isAdult'] == false) return false;
-              if (_searchQuery.isNotEmpty && !(s['name'] as String).toLowerCase().contains(_searchQuery)) {
-                return false;
-              }
-              return true;
-            }).toList();
-
-            // Sort alphabetically by name
-            filtered.sort((a, b) => (a['name'] as String).compareTo(b['name'] as String));
-
-            if (filtered.isEmpty) {
-              return SliverFillRemaining(
-                hasScrollBody: false,
-                child: Center(
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(32, 24, 32, MediaQuery.of(context).padding.bottom + 120),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          LucideIcons.userX,
-                          color: _isLight ? const Color(0xFF94A3B8) : Colors.white30,
-                          size: 40,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'coach.no_swimmers_found'.tr(),
-                          style: TextStyle(
-                            color: _themeConfig.textSecondary,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            }
-
-            return SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 6, 20, 260),
-              sliver: SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    final item = filtered[index];
-                    final bool isAdult = item['isAdult'] as bool;
-                    final bool isMyStudent = myEnrolledIds.contains(item['id']);
-                    if (!isAdult && item['child'] != null) {
-                      return CoachSwimmerDirectoryCard(
-                        child: item['child'] as Child,
-                        index: index,
-                        isMyStudent: isMyStudent,
-                        isLight: _isLight,
-                        themeConfig: _themeConfig,
-                        onOpenChat: _openCoachChatWithClient,
-                      );
-                    } else {
-                      return CoachAdultSwimmerCard(
-                        name: item['name'] as String,
-                        age: item['age'] as int?,
-                        index: index,
-                        userId: item['id'] as String,
-                        branchId: item['branchId'] as String?,
-                        isMyStudent: isMyStudent,
-                        isLight: _isLight,
-                        themeConfig: _themeConfig,
-                        onOpenChat: _openCoachChatWithClient,
-                      );
-                    }
-                  },
-                  childCount: filtered.length,
-                ),
-              ),
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(20, 6, 20, 260),
+      sliver: SliverList.builder(
+        itemCount: filtered.length,
+        itemBuilder: (context, index) {
+          final entry = filtered[index];
+          final isMyStudent = myEnrolledIds.contains(entry.id);
+          if (!entry.isAdult && entry.child != null) {
+            return CoachSwimmerDirectoryCard(
+              child: entry.child!,
+              index: index,
+              isMyStudent: isMyStudent,
+              isLight: _isLight,
+              themeConfig: _themeConfig,
+              onOpenChat: _openCoachChatWithClient,
             );
-          },
-        );
-      },
+          }
+          return CoachAdultSwimmerCard(
+            name: entry.name,
+            age: entry.age,
+            index: index,
+            userId: entry.id,
+            branchId: entry.branchId,
+            isMyStudent: isMyStudent,
+            isLight: _isLight,
+            themeConfig: _themeConfig,
+            onOpenChat: _openCoachChatWithClient,
+          );
+        },
+      ),
     );
   }
 }

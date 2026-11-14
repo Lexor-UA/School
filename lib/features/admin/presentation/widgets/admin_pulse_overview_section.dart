@@ -117,13 +117,11 @@ class AdminLivePulseBar extends ConsumerWidget {
           ]
         ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -410,7 +408,6 @@ class AdminLivePulseBar extends ConsumerWidget {
             ],
           ),
         ),
-      ),
     );
   }
 
@@ -556,8 +553,62 @@ class AdminSupportCenterCard extends ConsumerWidget {
     final isDark = currentTheme.isDark;
     final bool hasUnread = unreadCount > 0;
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(22),
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 250),
+      decoration: BoxDecoration(
+        gradient: isDark
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Colors.white.withValues(alpha: hasUnread ? 0.24 : 0.16),
+                  Colors.white.withValues(alpha: hasUnread ? 0.12 : 0.06),
+                ],
+              )
+            : const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xFFFAFDFF),
+                  Color(0xFFEEF7FF),
+                ],
+              ),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: isDark
+              ? (hasUnread
+                  ? const Color(0xFF38BDF8).withValues(alpha: 0.85)
+                  : Colors.white.withValues(alpha: 0.28))
+              : Colors.white.withValues(alpha: 0.96),
+          width: isDark ? 1.2 : 1.5,
+        ),
+        boxShadow: [
+          if (isDark) ...[
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.20),
+              blurRadius: 16,
+              offset: const Offset(0, 5),
+            ),
+            if (hasUnread)
+              BoxShadow(
+                color: const Color(0xFF38BDF8).withValues(alpha: 0.35),
+                blurRadius: 18,
+                offset: const Offset(0, 2),
+              ),
+          ] else ...[
+            BoxShadow(
+              color: const Color(0xFF0284C7).withValues(alpha: 0.10),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
+            ),
+            BoxShadow(
+              color: Colors.white.withValues(alpha: 0.85),
+              blurRadius: 2,
+              offset: const Offset(0, -1),
+            ),
+          ]
+        ],
+      ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -572,63 +623,8 @@ class AdminSupportCenterCard extends ConsumerWidget {
           borderRadius: BorderRadius.circular(22),
           splashColor: const Color(0xFF38BDF8).withValues(alpha: 0.20),
           highlightColor: const Color(0xFF38BDF8).withValues(alpha: 0.08),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 250),
+          child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: BoxDecoration(
-              gradient: isDark
-                  ? LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Colors.white.withValues(alpha: hasUnread ? 0.24 : 0.16),
-                        Colors.white.withValues(alpha: hasUnread ? 0.12 : 0.06),
-                      ],
-                    )
-                  : const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Color(0xFFFAFDFF),
-                        Color(0xFFEEF7FF),
-                      ],
-                    ),
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(
-                color: isDark
-                    ? (hasUnread
-                        ? const Color(0xFF38BDF8).withValues(alpha: 0.85)
-                        : Colors.white.withValues(alpha: 0.28))
-                    : Colors.white.withValues(alpha: 0.96),
-                width: isDark ? 1.2 : 1.5,
-              ),
-              boxShadow: [
-                if (isDark) ...[
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.20),
-                    blurRadius: 16,
-                    offset: const Offset(0, 5),
-                  ),
-                  if (hasUnread)
-                    BoxShadow(
-                      color: const Color(0xFF38BDF8).withValues(alpha: 0.35),
-                      blurRadius: 18,
-                      offset: const Offset(0, 2),
-                    ),
-                ] else ...[
-                  BoxShadow(
-                    color: const Color(0xFF0284C7).withValues(alpha: 0.10),
-                    blurRadius: 16,
-                    offset: const Offset(0, 4),
-                  ),
-                  BoxShadow(
-                    color: Colors.white.withValues(alpha: 0.85),
-                    blurRadius: 2,
-                    offset: const Offset(0, -1),
-                  ),
-                ]
-              ],
-            ),
             child: Row(
               children: [
                 Container(
@@ -828,8 +824,42 @@ class AdminUnpaidAttentionItem extends ConsumerWidget {
     final currentTheme = ref.watch(appThemeControllerProvider);
     final isDark = currentTheme.isDark;
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
+    return Container(
+      decoration: BoxDecoration(
+        gradient: isDark
+            ? const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xFF2A0F1D),
+                  Color(0xFF1E0E24),
+                  Color(0xFF0F1E32),
+                ],
+              )
+            : const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xFFFAFDFF),
+                  Color(0xFFFFF5F6),
+                ],
+              ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isDark
+              ? const Color(0xFFF43F5E).withValues(alpha: 0.40)
+              : Colors.white.withValues(alpha: 0.96),
+          width: isDark ? 1.2 : 1.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: (isDark ? const Color(0xFFF43F5E) : const Color(0xFFE11D48))
+                .withValues(alpha: isDark ? 0.28 : 0.09),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -845,43 +875,8 @@ class AdminUnpaidAttentionItem extends ConsumerWidget {
           borderRadius: BorderRadius.circular(18),
           splashColor: const Color(0xFFF43F5E).withValues(alpha: 0.20),
           highlightColor: const Color(0xFFF43F5E).withValues(alpha: 0.08),
-          child: Container(
+          child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-            decoration: BoxDecoration(
-              gradient: isDark
-                  ? const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Color(0xFF2A0F1D),
-                        Color(0xFF1E0E24),
-                        Color(0xFF0F1E32),
-                      ],
-                    )
-                  : const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Color(0xFFFAFDFF),
-                        Color(0xFFFFF5F6),
-                      ],
-                    ),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: isDark
-                    ? const Color(0xFFF43F5E).withValues(alpha: 0.40)
-                    : Colors.white.withValues(alpha: 0.96),
-                width: isDark ? 1.2 : 1.5,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: (isDark ? const Color(0xFFF43F5E) : const Color(0xFFE11D48))
-                      .withValues(alpha: isDark ? 0.28 : 0.09),
-                  blurRadius: 16,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
             child: Row(
               children: [
                 Container(

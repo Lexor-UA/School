@@ -55,8 +55,8 @@ class _WaterParticlesState extends ConsumerState<WaterParticles> with SingleTick
       _secondaryAnimation?.removeStatusListener(_onSecondaryStatusChanged);
       _secondaryAnimation = newSecondary;
       _secondaryAnimation?.addStatusListener(_onSecondaryStatusChanged);
-      _updateTickerState();
     }
+    _updateTickerState();
   }
 
   void _onSecondaryStatusChanged(AnimationStatus status) {
@@ -65,10 +65,16 @@ class _WaterParticlesState extends ConsumerState<WaterParticles> with SingleTick
 
   void _updateTickerState() {
     if (!mounted) return;
-    final isCovered = _secondaryAnimation?.status == AnimationStatus.completed;
-    if (isCovered && _controller.isAnimating) {
+    final route = ModalRoute.of(context);
+    final tickerEnabled = TickerMode.valuesOf(context).enabled;
+    final secondaryStatus = _secondaryAnimation?.status;
+    final isRouteActive = (route?.isCurrent ?? true) &&
+        (secondaryStatus == null || secondaryStatus == AnimationStatus.dismissed);
+    final shouldAnimate = tickerEnabled && isRouteActive;
+
+    if (!shouldAnimate && _controller.isAnimating) {
       _controller.stop();
-    } else if (!isCovered && !_controller.isAnimating) {
+    } else if (shouldAnimate && !_controller.isAnimating) {
       _controller.repeat();
     }
   }

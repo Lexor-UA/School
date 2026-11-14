@@ -5,6 +5,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:swimming_school_app/features/schedule/models/group_class.dart';
 import 'package:swimming_school_app/features/coach/models/coach_attendee_info.dart';
 import 'package:swimming_school_app/features/parent/models/child.dart';
@@ -38,9 +39,24 @@ class CoachClassAttendeesSheet extends ConsumerStatefulWidget {
 
 class _CoachClassAttendeesSheetState
     extends ConsumerState<CoachClassAttendeesSheet> {
+  static final RegExp _classPrefixRegex = RegExp(
+    r'^(Групове плавання|Індивідуальне тренування|Спліт-тренування|Групове|Індивідуальне|Спліт)\s*:\s*',
+    caseSensitive: false,
+  );
+
   bool _isLoading = true;
   List<CoachAttendeeInfo> _attendees = [];
   late GroupClass _currentClass;
+
+  static List<List<String>> _chunkIds(List<String> ids, [int size = 30]) {
+    if (ids.isEmpty) return const <List<String>>[];
+    final chunks = <List<String>>[];
+    for (var i = 0; i < ids.length; i += size) {
+      final end = (i + size < ids.length) ? i + size : ids.length;
+      chunks.add(ids.sublist(i, end));
+    }
+    return chunks;
+  }
 
   @override
   void initState() {
@@ -67,42 +83,128 @@ class _CoachClassAttendeesSheetState
     final subsById = <String, Subscription>{
       for (final s in subscriptions) s.id: s,
     };
-    final allClasses = ref.read(scheduleControllerProvider).value ?? [];
+    final allClasses =
+        ref.read(scheduleControllerProvider).value ??
+        ScheduleController.cachedClasses ??
+        const <GroupClass>[];
     final now = DateTime.now();
+    final cutoff = now.subtract(const Duration(hours: 1));
+
+    // O(Classes) pre-pass for active/upcoming bookings per student ID
+    final bookedCountsById = <String, int>{};
+    for (final c in allClasses) {
+      if (!c.startTime.isAfter(cutoff)) continue;
+      for (final studentId in c.enrolledChildIds) {
+        bookedCountsById[studentId] = (bookedCountsById[studentId] ?? 0) + 1;
+      }
+    }
 
     final classBookedSubs = <String, String>{};
-    try {
-      final rawClassDoc = await FirebaseFirestore.instance
-          .collection('classes')
-          .doc(_currentClass.id)
-          .get();
-      final rawMap = rawClassDoc.data()?['bookedSubscriptions'];
-      if (rawMap is Map) {
-        rawMap.forEach((k, v) {
-          if (k != null && v != null) {
-            classBookedSubs[k.toString()] = v.toString();
-          }
-        });
-      }
-    } catch (_) {}
+    final childrenDocsById = <String, Map<String, dynamic>>{};
+    final userDocsById = <String, Map<String, dynamic>>{};
+    final familyPeersByUserId = <String, Set<String>>{};
 
-    Future<Set<String>> resolveFamilyUserIds(String baseUserId) async {
-      final ids = <String>{if (baseUserId.isNotEmpty) baseUserId};
-      if (baseUserId.isEmpty) return ids;
-      try {
-        final famSnap = await FirebaseFirestore.instance
-            .collection('families')
-            .where('parentIds', arrayContains: baseUserId)
-            .limit(3)
-            .get();
-        for (final fDoc in famSnap.docs) {
-          final pIds = (fDoc.data()['parentIds'] as List<dynamic>? ?? const [])
-              .map((e) => e.toString().trim())
-              .where((e) => e.isNotEmpty);
-          ids.addAll(pIds);
+    if (Firebase.apps.isNotEmpty) {
+      final firestore = FirebaseFirestore.instance;
+      final uniqueEnrolledIds = enrolledIds
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toSet()
+          .toList();
+
+      // Wave 1 (parallel): class bookedSubscriptions + batched children lookup
+      await Future.wait([
+        () async {
+          try {
+            final rawClassDoc = await firestore
+                .collection('classes')
+                .doc(_currentClass.id)
+                .get();
+            final rawMap = rawClassDoc.data()?['bookedSubscriptions'];
+            if (rawMap is Map) {
+              rawMap.forEach((k, v) {
+                if (k != null && v != null) {
+                  classBookedSubs[k.toString()] = v.toString();
+                }
+              });
+            }
+          } catch (_) {}
+        }(),
+        for (final chunk in _chunkIds(uniqueEnrolledIds))
+          () async {
+            try {
+              final snap = await firestore
+                  .collection('children')
+                  .where(FieldPath.documentId, whereIn: chunk)
+                  .get();
+              for (final doc in snap.docs) {
+                childrenDocsById[doc.id] = doc.data();
+              }
+            } catch (_) {}
+          }(),
+      ]);
+
+      final userIdsToFetch = <String>{};
+      final familyLookupIds = <String>{};
+      for (final id in uniqueEnrolledIds) {
+        final childData = childrenDocsById[id];
+        if (childData != null) {
+          final parentId = ((childData['parentId'] as String?) ?? '').trim();
+          if (parentId.isNotEmpty) {
+            userIdsToFetch.add(parentId);
+            familyLookupIds.add(parentId);
+          }
+        } else {
+          userIdsToFetch.add(id);
+          familyLookupIds.add(id);
         }
-      } catch (_) {}
-      return ids;
+      }
+
+      // Wave 2 (parallel): batched parent/adult users lookup + batched families lookup
+      if (userIdsToFetch.isNotEmpty || familyLookupIds.isNotEmpty) {
+        await Future.wait([
+          for (final chunk in _chunkIds(userIdsToFetch.toList()))
+            () async {
+              try {
+                final snap = await firestore
+                    .collection('users')
+                    .where(FieldPath.documentId, whereIn: chunk)
+                    .get();
+                for (final doc in snap.docs) {
+                  userDocsById[doc.id] = doc.data();
+                }
+              } catch (_) {}
+            }(),
+          for (final chunk in _chunkIds(familyLookupIds.toList()))
+            () async {
+              try {
+                final famSnap = await firestore
+                    .collection('families')
+                    .where('parentIds', arrayContainsAny: chunk)
+                    .get();
+                for (final fDoc in famSnap.docs) {
+                  final pIds =
+                      (fDoc.data()['parentIds'] as List<dynamic>? ?? const [])
+                          .map((e) => e.toString().trim())
+                          .where((e) => e.isNotEmpty)
+                          .toSet();
+                  for (final pid in pIds) {
+                    familyPeersByUserId
+                        .putIfAbsent(pid, () => <String>{pid})
+                        .addAll(pIds);
+                  }
+                }
+              } catch (_) {}
+            }(),
+        ]);
+      }
+    }
+
+    Set<String> resolveFamilyUserIdsSync(String baseUserId) {
+      if (baseUserId.isEmpty) return <String>{};
+      final peers = familyPeersByUserId[baseUserId];
+      if (peers != null) return Set<String>.from(peers);
+      return <String>{baseUserId};
     }
 
     Subscription? pickSubscriptionForAttendee({
@@ -161,21 +263,16 @@ class _CoachClassAttendeesSheetState
       return (userData['age'] as num?)?.toInt();
     }
 
+    final attendedSet = _currentClass.attendedChildIds.toSet();
     final List<CoachAttendeeInfo> resolved = [];
 
     for (final id in enrolledIds) {
       try {
-        // 1. Try to find child
-        final childDoc = await FirebaseFirestore.instance
-            .collection('children')
-            .doc(id)
-            .get();
-
-        if (childDoc.exists) {
-          final childData = childDoc.data()!;
+        final childData = childrenDocsById[id];
+        if (childData != null) {
           final parsedChild = Child.fromJson({
             ...childData,
-            'id': childDoc.id,
+            'id': id,
             'parentId': (childData['parentId'] as String?) ?? '',
             'name': (childData['name'] as String?) ?? 'coach.student_role'.tr(),
           });
@@ -189,18 +286,14 @@ class _CoachClassAttendeesSheetState
           String? parentPhone;
 
           if (parentId.isNotEmpty) {
-            final parentDoc = await FirebaseFirestore.instance
-                .collection('users')
-                .doc(parentId)
-                .get();
-            if (parentDoc.exists) {
-              final parentData = parentDoc.data()!;
+            final parentData = userDocsById[parentId];
+            if (parentData != null) {
               parentName = (parentData['name'] as String?)?.trim();
               parentPhone = (parentData['phone'] as String?)?.trim();
             }
           }
 
-          final familyUserIds = await resolveFamilyUserIds(parentId);
+          final familyUserIds = resolveFamilyUserIdsSync(parentId);
           final extraParentIds =
               (childData['parentIds'] as List<dynamic>? ?? const [])
                   .map((e) => e.toString().trim())
@@ -220,16 +313,8 @@ class _CoachClassAttendeesSheetState
           final isExpired = expiry != null && now.isAfter(expiry);
           final isExhausted =
               sub == null || sub.pendingApproval || remaining <= 0;
-
-          final bookedCount = allClasses.where((c) {
-            final isEnrolled = c.enrolledChildIds.contains(id);
-            final isFutureOrCurrent = c.startTime.isAfter(
-              now.subtract(const Duration(hours: 1)),
-            );
-            return isEnrolled && isFutureOrCurrent;
-          }).length;
-
-          final isPresent = _currentClass.attendedChildIds.contains(id);
+          final bookedCount = bookedCountsById[id] ?? 0;
+          final isPresent = attendedSet.contains(id);
 
           resolved.add(
             CoachAttendeeInfo(
@@ -250,93 +335,78 @@ class _CoachClassAttendeesSheetState
               isChild: true,
             ),
           );
+        } else if (userDocsById.containsKey(id)) {
+          final userData = userDocsById[id]!;
+          final rawName = (userData['name'] as String?)?.trim() ?? '';
+          final userName = rawName.isNotEmpty
+              ? rawName
+              : 'admin.role_client'.tr();
+          final userPhone = (userData['phone'] as String?)?.trim();
+          final userAge = resolveAdultAge(userData);
+          final familyUserIds = resolveFamilyUserIdsSync(id);
+
+          final sub = pickSubscriptionForAttendee(
+            attendeeId: id,
+            attendeeName: userName,
+            candidateUserIds: familyUserIds,
+          );
+
+          final remaining = sub?.remainingClasses ?? 0;
+          final total = sub?.totalClasses ?? 0;
+          final expiry = sub?.expiryDate;
+          final isExpired = expiry != null && now.isAfter(expiry);
+          final isExhausted =
+              sub == null || sub.pendingApproval || remaining <= 0;
+          final bookedCount = bookedCountsById[id] ?? 0;
+          final isPresent = attendedSet.contains(id);
+
+          resolved.add(
+            CoachAttendeeInfo(
+              id: id,
+              name: userName,
+              parentName: null,
+              age: userAge,
+              phone: userPhone,
+              remainingClasses: remaining,
+              totalClasses: total,
+              bookedClassesCount: bookedCount,
+              isExpired: isExpired,
+              isExhausted: isExhausted,
+              expiryDate: expiry,
+              subscriptionTitle: sub?.serviceName,
+              isPresent: isPresent,
+              isChild: false,
+            ),
+          );
         } else {
-          // 2. Direct adult client (or graduated teen / spouse) in 'users'
-          final userDoc = await FirebaseFirestore.instance
-              .collection('users')
-              .doc(id)
-              .get();
-          if (userDoc.exists) {
-            final userData = userDoc.data()!;
-            final rawName = (userData['name'] as String?)?.trim() ?? '';
-            final userName = rawName.isNotEmpty
-                ? rawName
-                : 'admin.role_client'.tr();
-            final userPhone = (userData['phone'] as String?)?.trim();
-            final userAge = resolveAdultAge(userData);
-            final familyUserIds = await resolveFamilyUserIds(id);
-
-            final sub = pickSubscriptionForAttendee(
-              attendeeId: id,
-              attendeeName: userName,
-              candidateUserIds: familyUserIds,
-            );
-
-            final remaining = sub?.remainingClasses ?? 0;
-            final total = sub?.totalClasses ?? 0;
-            final expiry = sub?.expiryDate;
-            final isExpired = expiry != null && now.isAfter(expiry);
-            final isExhausted =
-                sub == null || sub.pendingApproval || remaining <= 0;
-
-            final bookedCount = allClasses.where((c) {
-              final isEnrolled = c.enrolledChildIds.contains(id);
-              final isFutureOrCurrent = c.startTime.isAfter(
-                now.subtract(const Duration(hours: 1)),
-              );
-              return isEnrolled && isFutureOrCurrent;
-            }).length;
-
-            final isPresent = _currentClass.attendedChildIds.contains(id);
-
-            resolved.add(
-              CoachAttendeeInfo(
-                id: id,
-                name: userName,
-                parentName: null,
-                age: userAge,
-                phone: userPhone,
-                remainingClasses: remaining,
-                totalClasses: total,
-                bookedClassesCount: bookedCount,
-                isExpired: isExpired,
-                isExhausted: isExhausted,
-                expiryDate: expiry,
-                subscriptionTitle: sub?.serviceName,
-                isPresent: isPresent,
-                isChild: false,
-              ),
-            );
-          } else {
-            // 3. Graceful fallback if profile document was deleted
-            final sub = pickSubscriptionForAttendee(
-              attendeeId: id,
-              attendeeName: '',
-              candidateUserIds: {id},
-            );
-            final fallbackName = (sub?.ownerName ?? '').trim().isNotEmpty
-                ? sub!.ownerName!.trim()
-                : 'coach.student_role'.tr();
-            resolved.add(
-              CoachAttendeeInfo(
-                id: id,
-                name: fallbackName,
-                parentName: null,
-                age: null,
-                phone: null,
-                remainingClasses: sub?.remainingClasses ?? 0,
-                totalClasses: sub?.totalClasses ?? 0,
-                bookedClassesCount: 1,
-                isExpired:
-                    sub?.expiryDate != null && now.isAfter(sub!.expiryDate!),
-                isExhausted: sub == null || (sub.remainingClasses <= 0),
-                expiryDate: sub?.expiryDate,
-                subscriptionTitle: sub?.serviceName,
-                isPresent: _currentClass.attendedChildIds.contains(id),
-                isChild: false,
-              ),
-            );
-          }
+          // Graceful fallback if profile document was deleted or offline/test mode
+          final sub = pickSubscriptionForAttendee(
+            attendeeId: id,
+            attendeeName: '',
+            candidateUserIds: {id},
+          );
+          final fallbackName = (sub?.ownerName ?? '').trim().isNotEmpty
+              ? sub!.ownerName!.trim()
+              : 'coach.student_role'.tr();
+          resolved.add(
+            CoachAttendeeInfo(
+              id: id,
+              name: fallbackName,
+              parentName: null,
+              age: null,
+              phone: null,
+              remainingClasses: sub?.remainingClasses ?? 0,
+              totalClasses: sub?.totalClasses ?? 0,
+              bookedClassesCount: bookedCountsById[id] ?? 1,
+              isExpired:
+                  sub?.expiryDate != null && now.isAfter(sub!.expiryDate!),
+              isExhausted: sub == null || (sub.remainingClasses <= 0),
+              expiryDate: sub?.expiryDate,
+              subscriptionTitle: sub?.serviceName,
+              isPresent: attendedSet.contains(id),
+              isChild: false,
+            ),
+          );
         }
       } catch (e) {
         debugPrint('Error resolving attendee $id: $e');
@@ -614,7 +684,12 @@ class _CoachClassAttendeesSheetState
     final freeSlots = (maxCap - enrolledCount).clamp(0, maxCap);
     final fillFraction = (enrolledCount / maxCap).clamp(0.0, 1.0);
 
-    return Container(
+    final cleanedTitle = _currentClass.title
+        .replaceFirst(_classPrefixRegex, '')
+        .trim();
+
+    return RepaintBoundary(
+      child: Container(
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF111827) : Colors.white,
         gradient: isDark
@@ -667,44 +742,54 @@ class _CoachClassAttendeesSheetState
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(7),
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: isDark
-                                    ? const [
-                                        Color(0xFF00E5FF),
-                                        Color(0xFF0284C7),
-                                      ]
-                                    : const [
-                                        Color(0xFF0284C7),
-                                        Color(0xFF0369A1),
-                                      ],
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(7),
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: isDark
+                                      ? const [
+                                          Color(0xFF00E5FF),
+                                          Color(0xFF0284C7),
+                                        ]
+                                      : const [
+                                          Color(0xFF0284C7),
+                                          Color(0xFF0369A1),
+                                        ],
+                                ),
+                                borderRadius: BorderRadius.circular(10),
                               ),
-                              borderRadius: BorderRadius.circular(10),
+                              child: const Icon(
+                                LucideIcons.users,
+                                color: Colors.white,
+                                size: 16,
+                              ),
                             ),
-                            child: const Icon(
-                              LucideIcons.users,
-                              color: Colors.white,
-                              size: 16,
+                            const SizedBox(width: 10),
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  'coach.group_and_students_details_upper'.tr(),
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    color: isDark
+                                        ? const Color(0xFF00E5FF)
+                                        : const Color(0xFF0284C7),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 1.3,
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 10),
-                          Text(
-                            'coach.group_and_students_details_upper'.tr(),
-                            style: TextStyle(
-                              color: isDark
-                                  ? const Color(0xFF00E5FF)
-                                  : const Color(0xFF0284C7),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1.3,
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
+                      const SizedBox(width: 8),
                       Material(
                         color: Colors.transparent,
                         child: InkWell(
@@ -791,25 +876,8 @@ class _CoachClassAttendeesSheetState
                       children: [
                         Expanded(
                           child: Text(
-                            _currentClass.title
-                                    .replaceFirst(
-                                      RegExp(
-                                        r'^(Групове плавання|Індивідуальне тренування|Спліт-тренування|Групове|Індивідуальне|Спліт)\s*:\s*',
-                                        caseSensitive: false,
-                                      ),
-                                      '',
-                                    )
-                                    .trim()
-                                    .isNotEmpty
-                                ? _currentClass.title
-                                      .replaceFirst(
-                                        RegExp(
-                                          r'^(Групове плавання|Індивідуальне тренування|Спліт-тренування|Групове|Індивідуальне|Спліт)\s*:\s*',
-                                          caseSensitive: false,
-                                        ),
-                                        '',
-                                      )
-                                      .trim()
+                            cleanedTitle.isNotEmpty
+                                ? cleanedTitle
                                 : _currentClass.title,
                             style: TextStyle(
                               color: isDark
@@ -915,18 +983,21 @@ class _CoachClassAttendeesSheetState
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          'coach.enrolled_of_max_students_fmt'.tr(
-                            args: ['$enrolledCount', '$maxCap'],
-                          ),
-                          style: TextStyle(
-                            color: isDark
-                                ? Colors.white70
-                                : const Color(0xFF475569),
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
+                        Flexible(
+                          child: Text(
+                            'coach.enrolled_of_max_students_fmt'.tr(
+                              args: ['$enrolledCount', '$maxCap'],
+                            ),
+                            style: TextStyle(
+                              color: isDark
+                                  ? Colors.white70
+                                  : const Color(0xFF475569),
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
+                        const SizedBox(width: 8),
                         Text(
                           'coach.filled_percent_fmt'.tr(
                             args: ['${(fillFraction * 100).toInt()}'],
@@ -974,17 +1045,25 @@ class _CoachClassAttendeesSheetState
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'coach.students_list_count_upper'.tr(
-                      args: ['$enrolledCount'],
-                    ),
-                    style: TextStyle(
-                      color: isDark ? Colors.white70 : const Color(0xFF475569),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.3,
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'coach.students_list_count_upper'.tr(
+                          args: ['$enrolledCount'],
+                        ),
+                        maxLines: 1,
+                        style: TextStyle(
+                          color: isDark ? Colors.white70 : const Color(0xFF475569),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.3,
+                        ),
+                      ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Text(
                     'coach.present_of_enrolled_fmt'.tr(
                       args: [
@@ -1091,6 +1170,7 @@ class _CoachClassAttendeesSheetState
           ],
         ),
       ),
+    ),
     );
   }
 
@@ -1103,7 +1183,8 @@ class _CoachClassAttendeesSheetState
   }) {
     final isPresent = attendee.isPresent;
 
-    return Container(
+    return RepaintBoundary(
+      child: Container(
       decoration: BoxDecoration(
         color: isPresent
             ? (isDark ? const Color(0xFF0F2922) : const Color(0xFFF0FDF4))
@@ -1645,7 +1726,8 @@ class _CoachClassAttendeesSheetState
           ],
         ),
       ),
-    ).animate().fadeIn(delay: (index * 40).ms).slideY(begin: 0.05, end: 0);
+    ).animate().fadeIn(delay: ((index < 6 ? index : 0) * 35).ms).slideY(begin: 0.05, end: 0),
+    );
   }
 
   Widget _buildPill({

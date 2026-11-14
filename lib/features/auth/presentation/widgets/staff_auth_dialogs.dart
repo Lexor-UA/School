@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -191,46 +190,41 @@ void showStaffLoginModal({
             }
           }
 
-          return AnimatedPadding(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.of(modalContext).viewInsets.bottom,
-            ),
-            duration: const Duration(milliseconds: 260),
-            curve: Curves.easeOutCubic,
-            child: ClipRRect(
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(34),
+          return RepaintBoundary(
+            child: AnimatedPadding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.viewInsetsOf(modalContext).bottom,
               ),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 30, sigmaY: 30),
-                child: Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        const Color(0xFF141F32).withValues(alpha: 0.98),
-                        const Color(0xFF090E18).withValues(alpha: 0.99),
-                      ],
-                    ),
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(34),
-                    ),
-                    border: Border(
-                      top: BorderSide(
-                        color: Colors.amber.withValues(alpha: 0.5),
-                        width: 1.5,
-                      ),
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.amber.withValues(alpha: 0.12),
-                        blurRadius: 36,
-                        offset: const Offset(0, -10),
-                      ),
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      const Color(0xFF141F32).withValues(alpha: 0.985),
+                      const Color(0xFF090E18).withValues(alpha: 0.995),
                     ],
                   ),
-                  child: SafeArea(
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(34),
+                  ),
+                  border: Border(
+                    top: BorderSide(
+                      color: Colors.amber.withValues(alpha: 0.5),
+                      width: 1.5,
+                    ),
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.amber.withValues(alpha: 0.12),
+                      blurRadius: 36,
+                      offset: const Offset(0, -10),
+                    ),
+                  ],
+                ),
+                child: SafeArea(
                     top: false,
                     child: SingleChildScrollView(
                       physics: const BouncingScrollPhysics(),
@@ -386,11 +380,10 @@ void showStaffLoginModal({
                   ),
                 ),
               ),
-            ),
-          );
-        },
-      );
-    },
-  ).whenComplete(clearModalToast);
+            );
+          },
+        );
+      },
+    ).whenComplete(clearModalToast);
 }
 

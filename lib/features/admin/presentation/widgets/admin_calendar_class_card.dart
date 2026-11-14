@@ -13,6 +13,8 @@ import 'package:swimming_school_app/features/schedule/models/group_class.dart';
 import 'package:swimming_school_app/features/tenancy/models/branch_config.dart';
 
 class ClassConflictPair {
+  static final RegExp coachPrefixRegex = RegExp(r'^Тренер\s+', caseSensitive: false);
+
   final GroupClass? conflictingLaneClass;
   final GroupClass? conflictingCoachClass;
 
@@ -133,8 +135,9 @@ class AdminCalendarClassCard extends ConsumerWidget {
     final conflictingCoachClass = conflictPair?.conflictingCoachClass;
     final hasConflict = conflictPair?.hasConflict ?? false;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+    return RepaintBoundary(
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         gradient: currentTheme.isDark
             ? null
@@ -622,12 +625,14 @@ class AdminCalendarClassCard extends ConsumerWidget {
                                   children: [
                                     const Icon(LucideIcons.trash2, color: Color(0xFFEF4444), size: 13),
                                     const SizedBox(width: 5),
-                                    Text(
-                                      'admin.cal_delete_this_duplicate_btn'.tr(),
-                                      style: const TextStyle(
-                                        color: Color(0xFFEF4444),
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w700,
+                                    Flexible(
+                                      child: Text(
+                                        'admin.cal_delete_this_duplicate_btn'.tr(),
+                                        style: const TextStyle(
+                                          color: Color(0xFFEF4444),
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -642,121 +647,132 @@ class AdminCalendarClassCard extends ConsumerWidget {
                 ],
                 const SizedBox(height: 9),
 
-                Row(
-                  children: [
-                    if (isUnassigned) ...[
-                      Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(8),
-                          onTap: () {
-                            HapticFeedback.lightImpact();
-                            showModalBottomSheet(
-                              context: context,
-                              isScrollControlled: true,
-                              backgroundColor: Colors.transparent,
-                              builder: (context) => CreateClassSheet(
-                                classToEdit: c,
-                              ),
-                            );
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFD97706).withValues(alpha: currentTheme.isDark ? 0.22 : 0.12),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: const Color(0xFFF59E0B).withValues(alpha: currentTheme.isDark ? 0.55 : 0.35),
-                                width: 1.1,
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(LucideIcons.userX, color: Color(0xFFF59E0B), size: 12),
-                                const SizedBox(width: 4.5),
-                                Text(
-                                  'admin.no_coach_edit'.tr(),
-                                  style: const TextStyle(
-                                    color: Color(0xFFF59E0B),
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w800,
-                                  ),
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      if (isUnassigned)
+                        Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: () {
+                              HapticFeedback.lightImpact();
+                              showModalBottomSheet(
+                                context: context,
+                                isScrollControlled: true,
+                                backgroundColor: Colors.transparent,
+                                builder: (context) => CreateClassSheet(
+                                  classToEdit: c,
                                 ),
-                              ],
+                              );
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFD97706).withValues(alpha: currentTheme.isDark ? 0.22 : 0.12),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: const Color(0xFFF59E0B).withValues(alpha: currentTheme.isDark ? 0.55 : 0.35),
+                                  width: 1.1,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(LucideIcons.userX, color: Color(0xFFF59E0B), size: 12),
+                                  const SizedBox(width: 4.5),
+                                  Flexible(
+                                    child: Text(
+                                      'admin.no_coach_edit'.tr(),
+                                      style: const TextStyle(
+                                        color: Color(0xFFF59E0B),
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                      ),
-                    ] else if (c.coachName.isNotEmpty) ...[
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-                        decoration: BoxDecoration(
-                          color: currentTheme.isDark
-                              ? const Color(0xFF00E5FF).withValues(alpha: 0.14)
-                              : const Color(0xFFE0F2FE),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
+                        )
+                      else if (c.coachName.isNotEmpty)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                          decoration: BoxDecoration(
                             color: currentTheme.isDark
-                                ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
-                                : const Color(0xFFBAE6FD),
-                            width: 1,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              LucideIcons.award,
-                              color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                              size: 12,
+                                ? const Color(0xFF00E5FF).withValues(alpha: 0.14)
+                                : const Color(0xFFE0F2FE),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: currentTheme.isDark
+                                  ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                                  : const Color(0xFFBAE6FD),
+                              width: 1,
                             ),
-                            const SizedBox(width: 5),
-                            ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxWidth: MediaQuery.of(context).size.width * 0.45,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                LucideIcons.award,
+                                color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                size: 12,
                               ),
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerLeft,
-                                child: Text(
-                                  c.coachName.replaceFirst(RegExp(r'^Тренер\s+', caseSensitive: false), ''),
-                                  style: TextStyle(
-                                    color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w700,
+                              const SizedBox(width: 5),
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth: MediaQuery.sizeOf(context).width * 0.45,
+                                ),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    c.coachName.replaceFirst(ClassConflictPair.coachPrefixRegex, ''),
+                                    style: TextStyle(
+                                      color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                    maxLines: 1,
                                   ),
-                                  maxLines: 1,
                                 ),
                               ),
+                            ],
+                          ),
+                        )
+                      else
+                        const SizedBox.shrink(),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            LucideIcons.users,
+                            color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                            size: 13,
+                          ),
+                          const SizedBox(width: 4.5),
+                          Flexible(
+                            child: Text(
+                              '$enrolledCount/${c.maxCapacity} • ${spotsLeft > 0 ? 'admin.cal_spots_free_inline'.tr(namedArgs: {'count': '$spotsLeft'}) : 'admin.cal_spots_full_inline'.tr()}',
+                              style: TextStyle(
+                                color: spotsLeft == 0
+                                    ? const Color(0xFFF43F5E)
+                                    : (currentTheme.isDark ? const Color(0xFFE2E8F0) : const Color(0xFF0F172A)),
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ],
-                    const Spacer(),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          LucideIcons.users,
-                          color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                          size: 13,
-                        ),
-                        const SizedBox(width: 4.5),
-                        Text(
-                          '$enrolledCount/${c.maxCapacity} • ${spotsLeft > 0 ? 'admin.cal_spots_free_inline'.tr(namedArgs: {'count': '$spotsLeft'}) : 'admin.cal_spots_full_inline'.tr()}',
-                          style: TextStyle(
-                            color: spotsLeft == 0
-                                ? const Color(0xFFF43F5E)
-                                : (currentTheme.isDark ? const Color(0xFFE2E8F0) : const Color(0xFF0F172A)),
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                  ),
                 ),
                 const SizedBox(height: 8),
 
@@ -808,6 +824,7 @@ class AdminCalendarClassCard extends ConsumerWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }

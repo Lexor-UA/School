@@ -279,7 +279,9 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                   const SizedBox(height: 12),
 
                   // Shift telemetry card
-                  _buildShiftTelemetryCard(themeConfig),
+                  RepaintBoundary(
+                    child: _buildShiftTelemetryCard(themeConfig),
+                  ),
 
                   const SizedBox(height: 12),
 
@@ -287,36 +289,46 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 7,
-                            height: 7,
-                            decoration: BoxDecoration(
-                              color: themeConfig.isDark ? const Color(0xFF00E5FF) : themeConfig.accentPrimary,
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: (themeConfig.isDark ? const Color(0xFF00E5FF) : themeConfig.accentPrimary).withValues(alpha: 0.5),
-                                  blurRadius: 8,
-                                  spreadRadius: 1,
+                      Expanded(
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 7,
+                              height: 7,
+                              decoration: BoxDecoration(
+                                color: themeConfig.isDark ? const Color(0xFF00E5FF) : themeConfig.accentPrimary,
+                                shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: (themeConfig.isDark ? const Color(0xFF00E5FF) : themeConfig.accentPrimary).withValues(alpha: 0.5),
+                                    blurRadius: 8,
+                                    spreadRadius: 1,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  'coach.schedule_today'.tr(),
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    color: themeConfig.textPrimary,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 1.2,
+                                  ),
                                 ),
-                              ],
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            'coach.schedule_today'.tr(),
-                            style: TextStyle(
-                              color: themeConfig.textPrimary,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1.2,
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
+                      const SizedBox(width: 8),
                       Tooltip(
                         message: 'coach.open_month_year_calendar_tooltip'.tr(),
                         child: Material(
@@ -582,13 +594,19 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                                         children: [
                                           const Icon(LucideIcons.calendarDays, color: Colors.white, size: 16),
                                           const SizedBox(width: 8),
-                                          Text(
-                                            'coach.open_calendar'.tr(),
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontWeight: FontWeight.w800,
-                                              fontSize: 13.5,
-                                              letterSpacing: 0.3,
+                                          Flexible(
+                                            child: FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              child: Text(
+                                                'coach.open_calendar'.tr(),
+                                                maxLines: 1,
+                                                style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontWeight: FontWeight.w800,
+                                                  fontSize: 13.5,
+                                                  letterSpacing: 0.3,
+                                                ),
+                                              ),
                                             ),
                                           ),
                                         ],
@@ -626,7 +644,7 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Changes & Activity Feed Banner ("Потім зміни")
-                  const CoachChangesBanner(),
+                  const RepaintBoundary(child: CoachChangesBanner()),
 
                   const SizedBox(height: 10),
 
@@ -1183,13 +1201,19 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                                 color: Colors.white,
                               ),
                               const SizedBox(width: 4.5),
-                              Text(
-                                freeSlots == 0 ? 'coach.class_full'.tr() : 'coach.free_slots_short'.tr(args: ['$freeSlots']),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.2,
+                              Flexible(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    freeSlots == 0 ? 'coach.class_full'.tr() : 'coach.free_slots_short'.tr(args: ['$freeSlots']),
+                                    maxLines: 1,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 0.2,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ],

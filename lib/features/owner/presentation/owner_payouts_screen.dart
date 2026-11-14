@@ -1,7 +1,7 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,10 +31,12 @@ class OwnerPayoutsScreen extends ConsumerStatefulWidget {
 class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
   int _selectedPeriod = 0; // 0: Цей місяць, 1: Минулий місяць
   int _historyLimit = 20;
+  bool _useExtendedArchive = false;
   Stream<QuerySnapshot<Map<String, dynamic>>>? _historyStream;
   int? _cachedHistoryLimit;
 
-  Stream<QuerySnapshot<Map<String, dynamic>>> _getHistoryStream() {
+  Stream<QuerySnapshot<Map<String, dynamic>>>? _getExtendedHistoryStream() {
+    if (!_useExtendedArchive || Firebase.apps.isEmpty) return null;
     if (_historyStream == null || _cachedHistoryLimit != _historyLimit) {
       _cachedHistoryLimit = _historyLimit;
       _historyStream = FirebaseFirestore.instance
@@ -43,7 +45,7 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
           .limit(_historyLimit)
           .snapshots();
     }
-    return _historyStream!;
+    return _historyStream;
   }
 
   @override
@@ -658,47 +660,369 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
       );
     }
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF07182C).withValues(alpha: 0.85) : Colors.white.withValues(alpha: 0.90),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: isDark ? const Color(0xFFF43F5E).withValues(alpha: 0.25) : const Color(0xFFFECDD3),
-              width: 1.1,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: isDark ? Colors.black.withValues(alpha: 0.40) : const Color(0xFF0F172A).withValues(alpha: 0.05),
-                blurRadius: 16,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: isScrollable
-              ? SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  child: Row(
-                    children: [
-                      for (int i = 0; i < tabs.length; i++) ...[
-                        if (i > 0) const SizedBox(width: 4),
-                        buildTabButton(tabs[i]),
-                      ],
-                    ],
-                  ),
-                )
-              : Row(
-                  children: tabs
-                      .map((tab) => Expanded(child: buildTabButton(tab)))
-                      .toList(),
-                ),
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF07182C).withValues(alpha: 0.94) : Colors.white.withValues(alpha: 0.95),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isDark ? const Color(0xFFF43F5E).withValues(alpha: 0.25) : const Color(0xFFFECDD3),
+          width: 1.1,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: isDark ? Colors.black.withValues(alpha: 0.40) : const Color(0xFF0F172A).withValues(alpha: 0.05),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
+      child: isScrollable
+          ? SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              child: Row(
+                children: [
+                  for (int i = 0; i < tabs.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 4),
+                    buildTabButton(tabs[i]),
+                  ],
+                ],
+              ),
+            )
+          : Row(
+              children: tabs
+                  .map((tab) => Expanded(child: buildTabButton(tab)))
+                  .toList(),
+            ),
+    );
+  }
+
+  bool _matchesBranchHistory(
+    Map<String, dynamic> d, {
+    required bool isAllLocations,
+    required String? activeBranchId,
+    required String currencySymbol,
+  }) {
+    if (isAllLocations) return true;
+    final bId = (d['branchId'] as String?)?.trim().toLowerCase();
+    final targetBranch = activeBranchId?.toLowerCase();
+    if (bId != null && bId.isNotEmpty) return bId == targetBranch;
+    final cur = (d['currency'] as String?)?.trim() ?? '';
+    if (targetBranch == 'vienna') {
+      return cur == '€' || cur.toUpperCase() == 'EUR';
+    }
+    if (targetBranch == 'kyiv') {
+      return cur.isEmpty || cur == '₴' || cur.toUpperCase() == 'UAH';
+    }
+    return cur == currencySymbol;
+  }
+
+  Widget _buildVirtualizedPayoutContent({
+    required DateTime now,
+    required DateTime targetMonth,
+    required String periodName,
+    required AppThemeConfig themeConfig,
+    required bool isAllLocations,
+    required String? activeBranchId,
+    required String currencySymbol,
+    required Map<String, String> branchCurrencies,
+    required List<String> preferredCurrencies,
+    required List<StaffRawDoc> staffDocs,
+    required List<dynamic> allClasses,
+    required List<PayoutRecord> sharedPayouts,
+    List<QueryDocumentSnapshot<Map<String, dynamic>>>? extendedDocs,
+  }) {
+    final mergedPayrollDocsMap = <String, PayoutRecordRawDoc>{
+      for (final p in sharedPayouts)
+        p.id: PayoutRecordRawDoc(
+          id: p.id,
+          data: {
+            'staffId': p.staffId,
+            'staffName': p.staffName,
+            'branchId': p.branchId,
+            'currency': p.currency,
+            'amount': p.amount,
+            'period': p.period,
+            if (p.hasExplicitPeriodKey) 'periodKey': p.periodKey,
+          },
+        ),
+      if (extendedDocs != null)
+        for (final d in extendedDocs)
+          d.id: PayoutRecordRawDoc(id: d.id, data: d.data()),
+    };
+
+    final payrollSummary = OwnerPayrollCalculator.calculateMonthlyPayroll(
+      staffDocs: staffDocs,
+      allClasses: allClasses.cast(),
+      payoutHistoryDocs: mergedPayrollDocsMap.values.toList(),
+      targetMonth: targetMonth,
+      isAllLocations: isAllLocations,
+      activeBranchId: activeBranchId,
+      branchCurrencies: branchCurrencies,
+      defaultAdminName: 'owner.role_admin_full'.tr(),
+      defaultStaffName: 'owner.unnamed_staff'.tr(),
+      localizedMonthName: periodName,
+    );
+    final staffPayouts = payrollSummary.staffPayouts;
+    final unpaidCount = payrollSummary.unpaidCount;
+
+    final List<Map<String, dynamic>> rawHistoryList = extendedDocs != null && extendedDocs.isNotEmpty
+        ? [for (final d in extendedDocs) d.data()]
+        : [
+            for (final p in sharedPayouts)
+              <String, dynamic>{
+                'staffName': p.staffName,
+                'amount': p.amount,
+                'period': p.period,
+                'branchId': p.branchId,
+                'currency': p.currency,
+              },
+          ];
+
+    final filteredHistoryAll = rawHistoryList
+        .where((d) => _matchesBranchHistory(
+              d,
+              isAllLocations: isAllLocations,
+              activeBranchId: activeBranchId,
+              currencySymbol: currencySymbol,
+            ))
+        .toList();
+    final displayedHistory = extendedDocs != null && extendedDocs.isNotEmpty
+        ? filteredHistoryAll
+        : filteredHistoryAll.take(_historyLimit).toList();
+    final bool canLoadMoreHistory = extendedDocs != null && extendedDocs.isNotEmpty
+        ? extendedDocs.length >= _historyLimit
+        : (filteredHistoryAll.length > _historyLimit ||
+            (Firebase.apps.isNotEmpty &&
+                sharedPayouts.length >= _historyLimit &&
+                !_useExtendedArchive));
+    final isDark = themeConfig.isDark;
+
+    return CustomScrollView(
+      physics: const BouncingScrollPhysics(),
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(20.0, 12.0, 20.0, 14.0),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildPeriodSwitcher(now, themeConfig),
+                const SizedBox(height: 16),
+                _buildBalanceCard(
+                  totalsByCurrency: payrollSummary.totalsByCurrency,
+                  remainingByCurrency: payrollSummary.remainingByCurrency,
+                  preferredCurrencies: preferredCurrencies,
+                  unpaidCount: unpaidCount,
+                  isAllLocations: isAllLocations,
+                  periodName: periodName,
+                  staffPayouts: staffPayouts,
+                  currencySymbol: currencySymbol,
+                  themeConfig: themeConfig,
+                ).animate().fadeIn().slideY(begin: 0.1),
+                const SizedBox(height: 28),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'owner.payout_calculation_section'.tr(),
+                      style: TextStyle(
+                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF0F172A),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.2,
+                        shadows: isDark
+                            ? null
+                            : [
+                                Shadow(
+                                  color: Colors.white.withValues(alpha: 0.9),
+                                  blurRadius: 4,
+                                  offset: const Offset(0, 1),
+                                ),
+                              ],
+                      ),
+                    ),
+                    Text(
+                      periodName,
+                      style: TextStyle(
+                        color: isDark ? const Color(0xFFFB7185) : const Color(0xFFE11D48),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ).animate().fadeIn(delay: 150.ms),
+              ],
+            ),
+          ),
+        ),
+        if (staffPayouts.isEmpty)
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 20.0),
+            sliver: SliverToBoxAdapter(
+              child: OwnerPayoutEmptyState(themeConfig: themeConfig),
+            ),
+          )
+        else
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 20.0),
+            sliver: SliverList.builder(
+              itemCount: staffPayouts.length,
+              itemBuilder: (context, index) {
+                final item = staffPayouts[index];
+                final staffBranchId = item['branchId'] as String? ?? 'kyiv';
+                final effectiveCurrency = item['currency'] as String? ??
+                    OwnerPayrollCalculator.defaultCurrencyForBranch(
+                      staffBranchId,
+                      branchCurrencies,
+                    );
+                return OwnerPayoutItemCard(
+                  item: item,
+                  periodName: periodName,
+                  themeConfig: themeConfig,
+                  onEditSalary: () => _openEditSalarySheet(
+                    staffId: item['id'],
+                    name: item['name'],
+                    role: item['role'],
+                    phone: item['phone'],
+                    loginId: item['loginId'],
+                    rateGroup: item['rateGroup'],
+                    rateIndividual: item['rateIndividual'],
+                    rateSplit: item['rateSplit'],
+                    adminSalary: item['adminSalary'],
+                    currencySymbol: effectiveCurrency,
+                  ),
+                  onRecordPayout: () => _recordPayout(
+                    staffId: item['id'],
+                    name: item['name'],
+                    role: item['role'],
+                    amount: item['earnedSum'],
+                    periodName: periodName,
+                    currencySymbol: effectiveCurrency,
+                    branchId: staffBranchId,
+                  ),
+                  onCancelPayout: (payoutDocId) => _cancelPayoutDialog(
+                    payoutDocId: payoutDocId,
+                    name: item['name'],
+                    amount: item['earnedSum'],
+                    currencySymbol: effectiveCurrency,
+                    periodName: periodName,
+                  ),
+                );
+              },
+            ),
+          ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(20.0, 32.0, 20.0, 14.0),
+          sliver: SliverToBoxAdapter(
+            child: Row(
+              children: [
+                Icon(
+                  LucideIcons.history,
+                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF0F172A),
+                  size: 14,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'owner.recent_payouts_history_section'.tr(),
+                  style: TextStyle(
+                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF0F172A),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.2,
+                    shadows: isDark
+                        ? null
+                        : [
+                            Shadow(
+                              color: Colors.white.withValues(alpha: 0.9),
+                              blurRadius: 4,
+                              offset: const Offset(0, 1),
+                            ),
+                          ],
+                  ),
+                ),
+              ],
+            ).animate().fadeIn(delay: 350.ms),
+          ),
+        ),
+        if (displayedHistory.isEmpty)
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 20.0),
+            sliver: SliverToBoxAdapter(
+              child: OwnerPayoutEmptyHistory(themeConfig: themeConfig),
+            ),
+          )
+        else ...[
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 20.0),
+            sliver: SliverList.builder(
+              itemCount: displayedHistory.length,
+              itemBuilder: (context, index) {
+                final d = displayedHistory[index];
+                final sName = d['staffName'] ?? 'owner.staff_fallback'.tr();
+                final amount = (d['amount'] as num?)?.toInt() ?? 0;
+                final period = (d['period'] as String?) ?? '';
+                final itemBranch = (d['branchId'] as String?) ?? 'kyiv';
+                final itemCur = (d['currency'] as String?) ??
+                    OwnerPayrollCalculator.defaultCurrencyForBranch(
+                      itemBranch,
+                      branchCurrencies,
+                    );
+                return OwnerPayoutHistoryItem(
+                  title: 'owner.payout_history_item_title'.tr(namedArgs: {'name': '$sName'}),
+                  date: period,
+                  amount: '- ${_formatMoney(amount, itemCur)}',
+                  themeConfig: themeConfig,
+                );
+              },
+            ),
+          ),
+          if (canLoadMoreHistory)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Center(
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      setState(() {
+                        _historyLimit += 20;
+                        if (_historyLimit > sharedPayouts.length && Firebase.apps.isNotEmpty) {
+                          _useExtendedArchive = true;
+                        }
+                      });
+                    },
+                    icon: Icon(
+                      LucideIcons.chevronDown,
+                      size: 16,
+                      color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                    ),
+                    label: Text(
+                      'owner.load_more_history'.tr(),
+                      style: TextStyle(
+                        color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                      side: BorderSide(
+                        color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                            .withValues(alpha: 0.35),
+                      ),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+        SliverToBoxAdapter(
+          child: SizedBox(height: widget.isEmbedded ? 180 : 48),
+        ),
+      ],
     );
   }
 
@@ -732,15 +1056,22 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
     final preferredCurrencies = <String>[
       for (final b in availableBranches) b.currencySymbol,
     ];
+    final extendedStream = _getExtendedHistoryStream();
 
     return Scaffold(
       backgroundColor: widget.isEmbedded ? Colors.transparent : themeConfig.scaffoldBg,
       body: Stack(
         children: [
           if (!widget.isEmbedded) ...[
-            const AnimatedWaterBackground(),
+            const Positioned.fill(
+              child: RepaintBoundary(child: AnimatedWaterBackground()),
+            ),
             if (themeConfig.isDark)
-              const Positioned.fill(child: WaterParticles()),
+              const Positioned.fill(
+                child: IgnorePointer(
+                  child: RepaintBoundary(child: WaterParticles()),
+                ),
+              ),
           ],
           SafeArea(
             child: Column(
@@ -753,244 +1084,41 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
                 Expanded(
                   child: staffAsync.isLoading && !staffAsync.hasValue
                       ? const Center(child: CircularProgressIndicator(color: Colors.pinkAccent))
-                      : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                          stream: _getHistoryStream(),
-                          builder: (context, payoutHistorySnap) {
-                            final staffDocs = staffAsync.value ?? const <StaffRawDoc>[];
-                            final allHistoryDocs = payoutHistorySnap.data?.docs ?? [];
-                            final mergedPayrollDocsMap = <String, PayoutRecordRawDoc>{
-                              for (final p in sharedPayouts)
-                                p.id: PayoutRecordRawDoc(
-                                  id: p.id,
-                                  data: {
-                                    'staffId': p.staffId,
-                                    'staffName': p.staffName,
-                                    'branchId': p.branchId,
-                                    'currency': p.currency,
-                                    'amount': p.amount,
-                                    'period': p.period,
-                                    if (p.hasExplicitPeriodKey) 'periodKey': p.periodKey,
-                                  },
-                                ),
-                              for (final d in allHistoryDocs)
-                                d.id: PayoutRecordRawDoc(id: d.id, data: d.data()),
-                            };
-                            final payrollSummary = OwnerPayrollCalculator.calculateMonthlyPayroll(
-                              staffDocs: staffDocs,
-                              allClasses: allClasses,
-                              payoutHistoryDocs: mergedPayrollDocsMap.values.toList(),
+                      : extendedStream == null
+                          ? _buildVirtualizedPayoutContent(
+                              now: now,
                               targetMonth: targetMonth,
+                              periodName: periodName,
+                              themeConfig: themeConfig,
                               isAllLocations: isAllLocations,
                               activeBranchId: activeBranchId,
+                              currencySymbol: currencySymbol,
                               branchCurrencies: branchCurrencies,
-                              defaultAdminName: 'owner.role_admin_full'.tr(),
-                              defaultStaffName: 'owner.unnamed_staff'.tr(),
-                              localizedMonthName: periodName,
-                            );
-                            final staffPayouts = payrollSummary.staffPayouts;
-                            final unpaidCount = payrollSummary.unpaidCount;
-
-                            final historyDocs = allHistoryDocs.where((doc) {
-                              if (isAllLocations) return true;
-                              final d = doc.data();
-                              final bId = (d['branchId'] as String?)?.trim().toLowerCase();
-                              final targetBranch = activeBranchId?.toLowerCase();
-                              if (bId != null && bId.isNotEmpty) return bId == targetBranch;
-                              final cur = (d['currency'] as String?)?.trim() ?? '';
-                              if (targetBranch == 'vienna') {
-                                return cur == '€' || cur.toUpperCase() == 'EUR';
-                              }
-                              if (targetBranch == 'kyiv') {
-                                return cur.isEmpty || cur == '₴' || cur.toUpperCase() == 'UAH';
-                              }
-                              return cur == currencySymbol;
-                            }).toList();
-                            final canLoadMoreHistory = allHistoryDocs.length >= _historyLimit;
-                            final isDark = themeConfig.isDark;
-
-                            return ListView(
-                              physics: const BouncingScrollPhysics(),
-                              padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
-                              children: [
-                                _buildPeriodSwitcher(now, themeConfig),
-                                const SizedBox(height: 16),
-                                _buildBalanceCard(
-                                  totalsByCurrency: payrollSummary.totalsByCurrency,
-                                  remainingByCurrency: payrollSummary.remainingByCurrency,
-                                  preferredCurrencies: preferredCurrencies,
-                                  unpaidCount: unpaidCount,
-                                  isAllLocations: isAllLocations,
+                              preferredCurrencies: preferredCurrencies,
+                              staffDocs: staffAsync.value ?? const <StaffRawDoc>[],
+                              allClasses: allClasses,
+                              sharedPayouts: sharedPayouts,
+                            )
+                          : StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                              stream: extendedStream,
+                              builder: (context, payoutHistorySnap) {
+                                return _buildVirtualizedPayoutContent(
+                                  now: now,
+                                  targetMonth: targetMonth,
                                   periodName: periodName,
-                                  staffPayouts: staffPayouts,
-                                  currencySymbol: currencySymbol,
                                   themeConfig: themeConfig,
-                                ).animate().fadeIn().slideY(begin: 0.1),
-                                const SizedBox(height: 28),
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      'owner.payout_calculation_section'.tr(),
-                                      style: TextStyle(
-                                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF0F172A),
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w900,
-                                        letterSpacing: 1.2,
-                                        shadows: isDark
-                                            ? null
-                                            : [
-                                                Shadow(
-                                                  color: Colors.white.withValues(alpha: 0.9),
-                                                  blurRadius: 4,
-                                                  offset: const Offset(0, 1),
-                                                ),
-                                              ],
-                                      ),
-                                    ),
-                                    Text(
-                                      periodName,
-                                      style: TextStyle(
-                                        color: isDark ? const Color(0xFFFB7185) : const Color(0xFFE11D48),
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ],
-                                ).animate().fadeIn(delay: 150.ms),
-                                const SizedBox(height: 14),
-                                if (staffPayouts.isEmpty)
-                                  OwnerPayoutEmptyState(themeConfig: themeConfig)
-                                else
-                                  ...staffPayouts.map((item) {
-                                    final staffBranchId = item['branchId'] as String? ?? 'kyiv';
-                                    final effectiveCurrency = item['currency'] as String? ??
-                                        OwnerPayrollCalculator.defaultCurrencyForBranch(
-                                          staffBranchId,
-                                          branchCurrencies,
-                                        );
-                                    return OwnerPayoutItemCard(
-                                      item: item,
-                                      periodName: periodName,
-                                      themeConfig: themeConfig,
-                                      onEditSalary: () => _openEditSalarySheet(
-                                        staffId: item['id'],
-                                        name: item['name'],
-                                        role: item['role'],
-                                        phone: item['phone'],
-                                        loginId: item['loginId'],
-                                        rateGroup: item['rateGroup'],
-                                        rateIndividual: item['rateIndividual'],
-                                        rateSplit: item['rateSplit'],
-                                        adminSalary: item['adminSalary'],
-                                        currencySymbol: effectiveCurrency,
-                                      ),
-                                      onRecordPayout: () => _recordPayout(
-                                        staffId: item['id'],
-                                        name: item['name'],
-                                        role: item['role'],
-                                        amount: item['earnedSum'],
-                                        periodName: periodName,
-                                        currencySymbol: effectiveCurrency,
-                                        branchId: staffBranchId,
-                                      ),
-                                      onCancelPayout: (payoutDocId) => _cancelPayoutDialog(
-                                        payoutDocId: payoutDocId,
-                                        name: item['name'],
-                                        amount: item['earnedSum'],
-                                        currencySymbol: effectiveCurrency,
-                                        periodName: periodName,
-                                      ),
-                                    );
-                                  }),
-                                const SizedBox(height: 32),
-                                Row(
-                                  children: [
-                                    Icon(
-                                      LucideIcons.history,
-                                      color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF0F172A),
-                                      size: 14,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      'owner.recent_payouts_history_section'.tr(),
-                                      style: TextStyle(
-                                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF0F172A),
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w900,
-                                        letterSpacing: 1.2,
-                                        shadows: isDark
-                                            ? null
-                                            : [
-                                                Shadow(
-                                                  color: Colors.white.withValues(alpha: 0.9),
-                                                  blurRadius: 4,
-                                                  offset: const Offset(0, 1),
-                                                ),
-                                              ],
-                                      ),
-                                    ),
-                                  ],
-                                ).animate().fadeIn(delay: 350.ms),
-                                const SizedBox(height: 14),
-                                if (historyDocs.isEmpty)
-                                  OwnerPayoutEmptyHistory(themeConfig: themeConfig)
-                                else ...[
-                                  ...historyDocs.map((doc) {
-                                    final d = doc.data();
-                                    final sName = d['staffName'] ?? 'owner.staff_fallback'.tr();
-                                    final amount = (d['amount'] as num?)?.toInt() ?? 0;
-                                    final period = d['period'] ?? '';
-                                    final itemBranch = (d['branchId'] as String?) ?? 'kyiv';
-                                    final itemCur = (d['currency'] as String?) ??
-                                        OwnerPayrollCalculator.defaultCurrencyForBranch(
-                                          itemBranch,
-                                          branchCurrencies,
-                                        );
-                                    return OwnerPayoutHistoryItem(
-                                      title: 'owner.payout_history_item_title'.tr(namedArgs: {'name': '$sName'}),
-                                      date: period,
-                                      amount: '- ${_formatMoney(amount, itemCur)}',
-                                      themeConfig: themeConfig,
-                                    );
-                                  }),
-                                  if (canLoadMoreHistory) ...[
-                                    const SizedBox(height: 12),
-                                    Center(
-                                      child: OutlinedButton.icon(
-                                        onPressed: () {
-                                          HapticFeedback.selectionClick();
-                                          setState(() => _historyLimit += 20);
-                                        },
-                                        icon: Icon(
-                                          LucideIcons.chevronDown,
-                                          size: 16,
-                                          color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                                        ),
-                                        label: Text(
-                                          'owner.load_more_history'.tr(),
-                                          style: TextStyle(
-                                            color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                        style: OutlinedButton.styleFrom(
-                                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                                          side: BorderSide(
-                                            color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                                                .withValues(alpha: 0.35),
-                                          ),
-                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                                SizedBox(height: widget.isEmbedded ? 180 : 48),
-                              ],
-                            );
-                          },
-                        ),
+                                  isAllLocations: isAllLocations,
+                                  activeBranchId: activeBranchId,
+                                  currencySymbol: currencySymbol,
+                                  branchCurrencies: branchCurrencies,
+                                  preferredCurrencies: preferredCurrencies,
+                                  staffDocs: staffAsync.value ?? const <StaffRawDoc>[],
+                                  allClasses: allClasses,
+                                  sharedPayouts: sharedPayouts,
+                                  extendedDocs: payoutHistorySnap.data?.docs,
+                                );
+                              },
+                            ),
                 ),
               ],
             ),
@@ -1089,49 +1217,43 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
     final prevMonthDate = DateTime(now.year, now.month - 1, 1);
     final prevMonthName = _getMonthOnly(prevMonthDate);
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF07182C).withValues(alpha: 0.85) : Colors.white.withValues(alpha: 0.90),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: isDark ? const Color(0xFFF43F5E).withValues(alpha: 0.25) : const Color(0xFFFECDD3),
-              width: 1.1,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: isDark ? Colors.black.withValues(alpha: 0.35) : const Color(0xFF0F172A).withValues(alpha: 0.05),
-                blurRadius: 14,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: _buildPeriodButton(
-                  0,
-                  'owner.month_current_tab'.tr(namedArgs: {'month': currentMonthName}),
-                  LucideIcons.calendar,
-                  themeConfig,
-                ),
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: _buildPeriodButton(
-                  1,
-                  'owner.month_prev_tab'.tr(namedArgs: {'month': prevMonthName}),
-                  LucideIcons.history,
-                  themeConfig,
-                ),
-              ),
-            ],
-          ),
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF07182C).withValues(alpha: 0.94) : Colors.white.withValues(alpha: 0.95),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isDark ? const Color(0xFFF43F5E).withValues(alpha: 0.25) : const Color(0xFFFECDD3),
+          width: 1.1,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: isDark ? Colors.black.withValues(alpha: 0.35) : const Color(0xFF0F172A).withValues(alpha: 0.05),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _buildPeriodButton(
+              0,
+              'owner.month_current_tab'.tr(namedArgs: {'month': currentMonthName}),
+              LucideIcons.calendar,
+              themeConfig,
+            ),
+          ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: _buildPeriodButton(
+              1,
+              'owner.month_prev_tab'.tr(namedArgs: {'month': prevMonthName}),
+              LucideIcons.history,
+              themeConfig,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1228,37 +1350,34 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
 
     final unpaidStaff = staffPayouts.where((item) => item['isPaid'] != true).toList();
 
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF071A2E).withValues(alpha: 0.85) : Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: allPaid
-              ? const Color(0xFF10B981).withValues(alpha: isDark ? 0.45 : 0.6)
-              : (isDark ? const Color(0xFFF43F5E).withValues(alpha: 0.30) : const Color(0xFFFECDD3)),
-          width: 1.1,
+    return RepaintBoundary(
+      child: Container(
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF071A2E).withValues(alpha: 0.94) : Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(
+            color: allPaid
+                ? const Color(0xFF10B981).withValues(alpha: isDark ? 0.45 : 0.6)
+                : (isDark ? const Color(0xFFF43F5E).withValues(alpha: 0.30) : const Color(0xFFFECDD3)),
+            width: 1.1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: isDark ? Colors.black.withValues(alpha: 0.35) : const Color(0xFF0F172A).withValues(alpha: 0.05),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
+            ),
+            BoxShadow(
+              color: (allPaid ? const Color(0xFF10B981) : const Color(0xFFF43F5E))
+                  .withValues(alpha: isDark ? 0.10 : 0.06),
+              blurRadius: 18,
+              offset: const Offset(0, 2),
+            ),
+          ],
         ),
-        boxShadow: [
-          BoxShadow(
-            color: isDark ? Colors.black.withValues(alpha: 0.35) : const Color(0xFF0F172A).withValues(alpha: 0.05),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-          BoxShadow(
-            color: (allPaid ? const Color(0xFF10B981) : const Color(0xFFF43F5E))
-                .withValues(alpha: isDark ? 0.10 : 0.06),
-            blurRadius: 18,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
@@ -1471,8 +1590,7 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
             ),
           ),
         ),
-      ),
-    );
+      );
   }
 }
 

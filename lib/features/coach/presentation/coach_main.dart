@@ -71,12 +71,14 @@ class _CoachMainState extends ConsumerState<CoachMain> {
 
             // 2. Frosted fluid aquatic gradient
             Positioned.fill(
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: themeConfig.bgGradient,
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: themeConfig.bgGradient,
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                    ),
                   ),
                 ),
               ),
@@ -84,7 +86,9 @@ class _CoachMainState extends ConsumerState<CoachMain> {
 
             // 3. Theme-tailored 3D animated water bubbles
             const Positioned.fill(
-              child: RepaintBoundary(child: WaterParticles()),
+              child: IgnorePointer(
+                child: RepaintBoundary(child: WaterParticles()),
+              ),
             ),
 
             // 3. Main Tab Body
@@ -92,11 +96,23 @@ class _CoachMainState extends ConsumerState<CoachMain> {
               bottom: false,
               child: IndexedStack(
                 index: selectedTab,
-                children: const [
-                  CoachScheduleTab(),
-                  CoachCalendarTab(),
-                  CoachSwimmersTab(),
-                  CoachProfileTab(),
+                children: [
+                  TickerMode(
+                    enabled: selectedTab == 0,
+                    child: const RepaintBoundary(child: CoachScheduleTab()),
+                  ),
+                  TickerMode(
+                    enabled: selectedTab == 1,
+                    child: const RepaintBoundary(child: CoachCalendarTab()),
+                  ),
+                  TickerMode(
+                    enabled: selectedTab == 2,
+                    child: const RepaintBoundary(child: CoachSwimmersTab()),
+                  ),
+                  TickerMode(
+                    enabled: selectedTab == 3,
+                    child: const RepaintBoundary(child: CoachProfileTab()),
+                  ),
                 ],
               ),
             ),

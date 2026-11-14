@@ -9,6 +9,9 @@ import 'package:swimming_school_app/features/parent/models/child.dart';
 import 'package:swimming_school_app/features/schedule/models/group_class.dart';
 
 class CoachGroupCatalogCard extends StatelessWidget {
+  static final RegExp _kidsLaneRegex =
+      RegExp(r'\u0434\u0438\u0442\u044f\u0447|kid', caseSensitive: false);
+
   final GroupClass group;
   final int index;
   final bool isLight;
@@ -32,7 +35,8 @@ class CoachGroupCatalogCard extends StatelessWidget {
         ? (isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8))
         : (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF));
 
-    return Container(
+    return RepaintBoundary(
+      child: Container(
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -100,7 +104,7 @@ class CoachGroupCatalogCard extends StatelessWidget {
                     Row(
                       children: [
                         Icon(
-                          RegExp(r'\u0434\u0438\u0442\u044f\u0447|kid', caseSensitive: false).hasMatch(group.lane)
+                          _kidsLaneRegex.hasMatch(group.lane)
                               ? LucideIcons.baby
                               : LucideIcons.waves,
                           size: 13,
@@ -325,7 +329,8 @@ class CoachGroupCatalogCard extends StatelessWidget {
           ),
         ],
       ),
-    ).animate().fadeIn(delay: (index * 40).ms);
+    ).animate().fadeIn(delay: ((index < 6 ? index : 0) * 35).ms),
+    );
   }
 }
 
@@ -369,7 +374,8 @@ class CoachAdultSwimmerCard extends StatelessWidget {
       branchId: branchId ?? '',
     );
 
-    return Container(
+    return RepaintBoundary(
+      child: Container(
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -580,12 +586,14 @@ class CoachAdultSwimmerCard extends StatelessWidget {
                               color: isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF),
                             ),
                             const SizedBox(width: 4),
-                            Text(
-                              cls.title,
-                              style: TextStyle(
-                                color: isLight ? const Color(0xFF0369A1) : const Color(0xFF38BDF8),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
+                            Flexible(
+                              child: Text(
+                                cls.title,
+                                style: TextStyle(
+                                  color: isLight ? const Color(0xFF0369A1) : const Color(0xFF38BDF8),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
                           ],
@@ -636,7 +644,8 @@ class CoachAdultSwimmerCard extends StatelessWidget {
           ),
         ),
       ),
-    ).animate().fadeIn(delay: (index * 50).ms);
+    ).animate().fadeIn(delay: ((index < 6 ? index : 0) * 35).ms),
+    );
   }
 }
 
@@ -666,7 +675,8 @@ class CoachSwimmerDirectoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return RepaintBoundary(
+      child: Container(
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -870,12 +880,14 @@ class CoachSwimmerDirectoryCard extends StatelessWidget {
                               color: isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF),
                             ),
                             const SizedBox(width: 4),
-                            Text(
-                              cls.title,
-                              style: TextStyle(
-                                color: isLight ? const Color(0xFF0369A1) : const Color(0xFF38BDF8),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
+                            Flexible(
+                              child: Text(
+                                cls.title,
+                                style: TextStyle(
+                                  color: isLight ? const Color(0xFF0369A1) : const Color(0xFF38BDF8),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
                           ],
@@ -926,7 +938,8 @@ class CoachSwimmerDirectoryCard extends StatelessWidget {
           ),
         ),
       ),
-    ).animate().fadeIn(delay: (index * 50).ms);
+    ).animate().fadeIn(delay: ((index < 6 ? index : 0) * 35).ms),
+    );
   }
 }
 

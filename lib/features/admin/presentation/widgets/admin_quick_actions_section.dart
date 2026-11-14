@@ -1,10 +1,10 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
+import 'package:swimming_school_app/features/admin/controllers/admin_dashboard_controller.dart';
 import 'package:swimming_school_app/features/admin/presentation/add_client_sheet.dart';
 import 'package:swimming_school_app/features/admin/presentation/admin_calendar_screen.dart';
 import 'package:swimming_school_app/features/admin/presentation/admin_clients_screen.dart';
@@ -233,13 +233,11 @@ class AdminNearestClassCard extends ConsumerWidget {
           ]
         ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -533,7 +531,6 @@ class AdminNearestClassCard extends ConsumerWidget {
             ],
           ),
         ),
-      ),
     );
   }
 
@@ -607,13 +604,7 @@ class AdminNearestClassCard extends ConsumerWidget {
   }
 }
 
-class _ChildAvatarCacheItem {
-  final String initials;
-  final String? avatarUrl;
-  const _ChildAvatarCacheItem({required this.initials, this.avatarUrl});
-}
-
-class _StudentFacepileAvatar extends StatefulWidget {
+class _StudentFacepileAvatar extends ConsumerWidget {
   final String childId;
   final bool isDark;
   final List<Color> gradient;
@@ -624,50 +615,11 @@ class _StudentFacepileAvatar extends StatefulWidget {
     required this.gradient,
   });
 
-  static final Map<String, _ChildAvatarCacheItem> _cache = {};
-
   @override
-  State<_StudentFacepileAvatar> createState() => _StudentFacepileAvatarState();
-}
-
-class _StudentFacepileAvatarState extends State<_StudentFacepileAvatar> {
-  @override
-  void initState() {
-    super.initState();
-    _resolveAvatar();
-  }
-
-  Future<void> _resolveAvatar() async {
-    if (_StudentFacepileAvatar._cache.containsKey(widget.childId)) return;
-    try {
-      var doc = await FirebaseFirestore.instance.collection('children').doc(widget.childId).get();
-      if (!doc.exists) {
-        doc = await FirebaseFirestore.instance.collection('users').doc(widget.childId).get();
-      }
-      if (doc.exists && mounted) {
-        final data = doc.data();
-        final rawName = (data?['name'] as String?)?.trim() ?? '';
-        final cleanName = (rawName.isEmpty || rawName.toLowerCase() == 'user')
-            ? 'common.student_default'.tr()
-            : rawName;
-        final parts = cleanName.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
-        final initials = parts.length >= 2
-            ? '${parts[0][0]}${parts[1][0]}'.toUpperCase()
-            : (cleanName.length >= 2 ? cleanName.substring(0, 2).toUpperCase() : cleanName.toUpperCase());
-        final avatarUrl = data?['avatarUrl'] as String?;
-
-        _StudentFacepileAvatar._cache[widget.childId] = _ChildAvatarCacheItem(
-          initials: initials,
-          avatarUrl: avatarUrl,
-        );
-        if (mounted) setState(() {});
-      }
-    } catch (_) {}
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final cached = _StudentFacepileAvatar._cache[widget.childId];
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cached = ref.watch(
+      adminStudentAvatarLookupProvider.select((map) => map[childId]),
+    );
     final initials = cached?.initials ?? 'У';
     final avatarUrl = cached?.avatarUrl;
 
@@ -687,7 +639,7 @@ class _StudentFacepileAvatarState extends State<_StudentFacepileAvatar> {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: widget.gradient,
+          colors: gradient,
         ),
         shape: BoxShape.circle,
       ),

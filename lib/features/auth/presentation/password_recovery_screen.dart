@@ -178,6 +178,8 @@ class _PasswordRecoveryScreenState
 
   @override
   Widget build(BuildContext context) {
+    // Subscribe directly to EasyLocalization and Localizations scope so route rebuilds immediately on locale changes
+    final _ = (context.locale, Localizations.maybeLocaleOf(context));
     return Scaffold(
       backgroundColor: const Color(0xFF030D1B),
       body: Stack(

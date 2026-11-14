@@ -32,8 +32,15 @@ class _OwnerReportsScreenState extends ConsumerState<OwnerReportsScreen> {
       backgroundColor: themeConfig.scaffoldBg,
       body: Stack(
         children: [
-          const AnimatedWaterBackground(),
-          if (isDark) const Positioned.fill(child: WaterParticles()),
+          const Positioned.fill(
+            child: RepaintBoundary(child: AnimatedWaterBackground()),
+          ),
+          if (isDark)
+            const Positioned.fill(
+              child: IgnorePointer(
+                child: RepaintBoundary(child: WaterParticles()),
+              ),
+            ),
           SafeArea(
             child: Column(
               children: [

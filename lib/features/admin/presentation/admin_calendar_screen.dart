@@ -42,10 +42,10 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
     _selectedCoachId = widget.initialCoachId;
     _selectedCoachName = widget.initialCoachName;
 
-    // Automatically check and clean up any duplicate ghost classes once per session
+    // Automatically check and clean up any duplicate ghost classes once per session after transition settles
     if (!_didRunSessionDuplicateCleanup) {
       _didRunSessionDuplicateCleanup = true;
-      Future.delayed(const Duration(milliseconds: 600), () {
+      Future.delayed(const Duration(milliseconds: 1800), () {
         if (mounted) {
           ref.read(scheduleControllerProvider.notifier).cleanupDuplicateClasses();
         }
@@ -159,12 +159,14 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
 
           // 2. Fluid aquatic gradient overlay
           Positioned.fill(
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: currentTheme.bgGradient,
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: currentTheme.bgGradient,
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                  ),
                 ),
               ),
             ),
@@ -172,39 +174,36 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
 
           // 3. Theme-tailored 3D animated water bubbles
           const Positioned.fill(
-            child: RepaintBoundary(child: WaterParticles()),
+            child: IgnorePointer(
+              child: RepaintBoundary(child: WaterParticles()),
+            ),
           ),
 
-          // 3. Screen content
+          // 4. Virtualized CustomScrollView content
           SafeArea(
-            child: SingleChildScrollView(
+            child: CustomScrollView(
               physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 6),
-                  // Month Header & Calendar Card
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                  sliver: SliverToBoxAdapter(
                     child: _buildCalendarCard(branchClasses, currentTheme),
                   ),
-                  const SizedBox(height: 10),
-
-                  // Coach Filter Bar (Allows Admin to manage specific coach's schedule)
-                  _buildCoachFilterBar(currentTheme),
-
-                  const SizedBox(height: 10),
-
-                  // Selected Day Schedule Section (Directly on screen!)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: _buildDayScheduleSection(dayClasses, currentTheme),
-                  ),
-
-                  // Comfortable bottom breathing room
-                  SizedBox(height: MediaQuery.of(context).padding.bottom + 32),
-                ],
-              ),
+                ),
+                SliverToBoxAdapter(
+                  child: _buildCoachFilterBar(currentTheme),
+                ),
+                const SliverToBoxAdapter(
+                  child: SizedBox(height: 10),
+                ),
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  sliver: _buildDayScheduleSliver(dayClasses, currentTheme),
+                ),
+                SliverToBoxAdapter(
+                  child: SizedBox(height: MediaQuery.paddingOf(context).bottom + 32),
+                ),
+              ],
             ),
           ),
         ],
@@ -447,134 +446,146 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
               ),
               const SizedBox(height: 8),
 
-              // Grid of days
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: totalCells,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 7,
-                  childAspectRatio: 1.15,
-                ),
-                itemBuilder: (context, index) {
-                  if (index < firstDayOffset || index >= firstDayOffset + daysInMonth) {
-                    return const SizedBox();
-                  }
-
-                  final day = index - firstDayOffset + 1;
-                  final cellDate = DateTime(_selectedDate.year, _selectedDate.month, day);
-                  final isSelected = cellDate.year == _selectedDate.year &&
-                      cellDate.month == _selectedDate.month &&
-                      cellDate.day == _selectedDate.day;
-
-                  final now = DateTime.now();
-                  final isToday = cellDate.year == now.year && cellDate.month == now.month && cellDate.day == now.day;
-
-                  final hasClasses = daysWithClasses.contains(day);
-
-                  return GestureDetector(
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      setState(() {
-                        _selectedDate = cellDate;
-                      });
-                    },
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      margin: const EdgeInsets.all(2.5),
-                      decoration: BoxDecoration(
-                        gradient: isSelected
-                            ? LinearGradient(
-                                colors: currentTheme.isDark
-                                    ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
-                                    : const [Color(0xFF0284C7), Color(0xFF0369A1)],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              )
-                            : (isToday
-                                ? LinearGradient(
-                                    colors: currentTheme.isDark
-                                        ? [
-                                            const Color(0xFF0B2138).withValues(alpha: 0.85),
-                                            const Color(0xFF061424).withValues(alpha: 0.85),
-                                          ]
-                                        : [
-                                            const Color(0xFFE0F2FE),
-                                            Colors.white,
-                                          ],
-                                  )
-                                : null),
-                        borderRadius: BorderRadius.circular(13),
-                        border: Border.all(
-                          color: isSelected
-                              ? Colors.white.withValues(alpha: 0.55)
-                              : (isToday
-                                  ? (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                                      .withValues(alpha: currentTheme.isDark ? 0.65 : 0.45)
-                                  : Colors.transparent),
-                          width: isSelected ? 1.4 : 1.1,
-                        ),
-                        boxShadow: isSelected
-                            ? [
-                                BoxShadow(
-                                  color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                                      .withValues(alpha: currentTheme.isDark ? 0.45 : 0.25),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ]
-                            : null,
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            '$day',
-                            style: TextStyle(
-                              color: isSelected
-                                  ? Colors.white
-                                  : (isToday
-                                      ? (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                                      : (currentTheme.isDark
-                                          ? Colors.white.withValues(alpha: 0.92)
-                                          : currentTheme.textPrimary)),
-                              fontWeight: (isSelected || isToday) ? FontWeight.w800 : FontWeight.w600,
-                              fontSize: 13.5,
-                              height: 1.1,
-                            ),
+              // Lightweight Grid of days (zero shrinkWrap SliverGrid / AnimatedContainer overhead)
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: List.generate(totalCells ~/ 7, (weekIndex) {
+                  return Row(
+                    children: List.generate(7, (dayOfWeekIndex) {
+                      final index = weekIndex * 7 + dayOfWeekIndex;
+                      if (index < firstDayOffset || index >= firstDayOffset + daysInMonth) {
+                        return const Expanded(
+                          child: AspectRatio(
+                            aspectRatio: 1.15,
+                            child: SizedBox.shrink(),
                           ),
-                          const SizedBox(height: 3),
-                          Container(
-                            width: isSelected ? 5 : 4.5,
-                            height: isSelected ? 5 : 4.5,
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? Colors.white
-                                  : (hasClasses ? const Color(0xFF10B981) : Colors.transparent),
-                              shape: BoxShape.circle,
-                              boxShadow: isSelected
-                                  ? [
-                                      const BoxShadow(
-                                        color: Colors.white,
-                                        blurRadius: 4,
+                        );
+                      }
+
+                      final day = index - firstDayOffset + 1;
+                      final isSelected = selectedYear == _selectedDate.year &&
+                          selectedMonth == _selectedDate.month &&
+                          day == _selectedDate.day;
+                      final isToday = selectedYear == now.year &&
+                          selectedMonth == now.month &&
+                          day == now.day;
+                      final hasClasses = daysWithClasses.contains(day);
+
+                      return Expanded(
+                        child: AspectRatio(
+                          aspectRatio: 1.15,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () {
+                              if (isSelected) return;
+                              HapticFeedback.selectionClick();
+                              setState(() {
+                                _selectedDate = DateTime(selectedYear, selectedMonth, day);
+                              });
+                            },
+                            child: Container(
+                              margin: const EdgeInsets.all(2.5),
+                              decoration: (isSelected || isToday)
+                                  ? BoxDecoration(
+                                      gradient: isSelected
+                                          ? LinearGradient(
+                                              colors: currentTheme.isDark
+                                                  ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                                                  : const [Color(0xFF0284C7), Color(0xFF0369A1)],
+                                              begin: Alignment.topLeft,
+                                              end: Alignment.bottomRight,
+                                            )
+                                          : LinearGradient(
+                                              colors: currentTheme.isDark
+                                                  ? [
+                                                      const Color(0xFF0B2138).withValues(alpha: 0.85),
+                                                      const Color(0xFF061424).withValues(alpha: 0.85),
+                                                    ]
+                                                  : const [
+                                                      Color(0xFFE0F2FE),
+                                                      Colors.white,
+                                                    ],
+                                            ),
+                                      borderRadius: BorderRadius.circular(13),
+                                      border: Border.all(
+                                        color: isSelected
+                                            ? Colors.white.withValues(alpha: 0.55)
+                                            : (currentTheme.isDark
+                                                    ? const Color(0xFF00E5FF)
+                                                    : const Color(0xFF0284C7))
+                                                .withValues(alpha: currentTheme.isDark ? 0.65 : 0.45),
+                                        width: isSelected ? 1.4 : 1.1,
                                       ),
-                                    ]
-                                  : (hasClasses
-                                      ? [
-                                          const BoxShadow(
-                                            color: Color(0xFF10B981),
-                                            blurRadius: 6,
-                                            spreadRadius: 0.8,
-                                          ),
-                                        ]
-                                      : null),
+                                      boxShadow: isSelected
+                                          ? [
+                                              BoxShadow(
+                                                color: (currentTheme.isDark
+                                                        ? const Color(0xFF00E5FF)
+                                                        : const Color(0xFF0284C7))
+                                                    .withValues(alpha: currentTheme.isDark ? 0.45 : 0.25),
+                                                blurRadius: 12,
+                                                offset: const Offset(0, 2),
+                                              ),
+                                            ]
+                                          : null,
+                                    )
+                                  : null,
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    '$day',
+                                    style: TextStyle(
+                                      color: isSelected
+                                          ? Colors.white
+                                          : (isToday
+                                              ? (currentTheme.isDark
+                                                  ? const Color(0xFF00E5FF)
+                                                  : const Color(0xFF0284C7))
+                                              : (currentTheme.isDark
+                                                  ? Colors.white.withValues(alpha: 0.92)
+                                                  : currentTheme.textPrimary)),
+                                      fontWeight: (isSelected || isToday) ? FontWeight.w800 : FontWeight.w600,
+                                      fontSize: 13.5,
+                                      height: 1.1,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Container(
+                                    width: isSelected ? 5 : 4.5,
+                                    height: isSelected ? 5 : 4.5,
+                                    decoration: BoxDecoration(
+                                      color: isSelected
+                                          ? Colors.white
+                                          : (hasClasses ? const Color(0xFF10B981) : Colors.transparent),
+                                      shape: BoxShape.circle,
+                                      boxShadow: isSelected
+                                          ? const [
+                                              BoxShadow(
+                                                color: Colors.white,
+                                                blurRadius: 4,
+                                              ),
+                                            ]
+                                          : (hasClasses
+                                              ? const [
+                                                  BoxShadow(
+                                                    color: Color(0xFF10B981),
+                                                    blurRadius: 6,
+                                                    spreadRadius: 0.8,
+                                                  ),
+                                                ]
+                                              : null),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ],
-                      ),
-                    ),
+                        ),
+                      );
+                    }),
                   );
-                },
+                }),
               ),
             ],
           ),
@@ -821,323 +832,327 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
     );
   }
 
-  Widget _buildDayScheduleSection(List<GroupClass> dayClasses, AppThemeConfig currentTheme) {
+  Widget _buildDayScheduleSliver(List<GroupClass> dayClasses, AppThemeConfig currentTheme) {
     final dateStr = DateFormat('d MMMM', context.locale.languageCode).format(_selectedDate);
+    final conflictsMap = dayClasses.isEmpty
+        ? const <String, ClassConflictPair>{}
+        : computeAdminCalendarConflicts(dayClasses);
 
-    return RepaintBoundary(
-      child: Container(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: currentTheme.isDark
-                  ? [
-                      const Color(0xFF0C2238).withValues(alpha: 0.90),
-                      const Color(0xFF061424).withValues(alpha: 0.95),
-                    ]
-                  : [
-                      Colors.white,
-                      const Color(0xFFF0F9FF),
-                    ],
-            ),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: currentTheme.isDark
-                  ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
-                  : const Color(0xFFBAE6FD),
-              width: 1.2,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: currentTheme.isDark
-                    ? const Color(0xFF00E5FF).withValues(alpha: 0.12)
-                    : const Color(0xFF0284C7).withValues(alpha: 0.08),
-                blurRadius: 26,
-                offset: const Offset(0, 8),
-              ),
-              if (currentTheme.isDark)
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.40),
-                  blurRadius: 20,
-                  offset: const Offset(0, 4),
-                ),
-            ],
+    return DecoratedSliver(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: currentTheme.isDark
+              ? [
+                  const Color(0xFF0C2238).withValues(alpha: 0.90),
+                  const Color(0xFF061424).withValues(alpha: 0.95),
+                ]
+              : const [
+                  Colors.white,
+                  Color(0xFFF0F9FF),
+                ],
+        ),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: currentTheme.isDark
+              ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+              : const Color(0xFFBAE6FD),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: currentTheme.isDark
+                ? const Color(0xFF00E5FF).withValues(alpha: 0.12)
+                : const Color(0xFF0284C7).withValues(alpha: 0.08),
+            blurRadius: 26,
+            offset: const Offset(0, 8),
           ),
-          padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Section Header Row
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          if (currentTheme.isDark)
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.40),
+              blurRadius: 20,
+              offset: const Offset(0, 4),
+            ),
+        ],
+      ),
+      sliver: SliverPadding(
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+        sliver: SliverMainAxisGroup(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: currentTheme.isDark
-                                  ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
-                                  : const [Color(0xFF0284C7), Color(0xFF0369A1)],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                            borderRadius: BorderRadius.circular(11),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.50),
-                              width: 1,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                                    .withValues(alpha: currentTheme.isDark ? 0.45 : 0.22),
-                                blurRadius: 10,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: const Center(
-                            child: Icon(LucideIcons.calendarClock, color: Colors.white, size: 18),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Row(
-                            children: [
-                              Flexible(
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  alignment: Alignment.centerLeft,
-                                  child: Text(
-                                    dateStr,
-                                    style: TextStyle(
-                                      color: currentTheme.isDark ? Colors.white : currentTheme.textPrimary,
-                                      fontSize: 16.5,
-                                      fontWeight: FontWeight.w900,
-                                      letterSpacing: -0.2,
-                                    ),
-                                    maxLines: 1,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: currentTheme.isDark
-                                      ? const Color(0xFF00E5FF).withValues(alpha: 0.18)
-                                      : const Color(0xFFE0F2FE),
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(
-                                    color: currentTheme.isDark
-                                        ? const Color(0xFF00E5FF).withValues(alpha: 0.45)
-                                        : const Color(0xFFBAE6FD),
-                                    width: 1.1,
-                                  ),
-                                ),
-                                child: Text(
-                                  '${dayClasses.length}',
-                                  style: TextStyle(
-                                    color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  // + Додати заняття Button
-                  Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: () {
-                        HapticFeedback.lightImpact();
-                        showModalBottomSheet(
-                          context: context,
-                          isScrollControlled: true,
-                          backgroundColor: Colors.transparent,
-                          builder: (context) => CreateClassSheet(
-                            initialDate: _selectedDate,
-                            initialCoachId: _selectedCoachId,
-                            initialCoachName: _selectedCoachName,
-                          ),
-                        );
-                      },
-                      borderRadius: BorderRadius.circular(13),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: currentTheme.isDark
-                                ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
-                                : const [Color(0xFF0284C7), Color(0xFF0369A1)],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(13),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.50),
-                            width: 1.1,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                                  .withValues(alpha: currentTheme.isDark ? 0.45 : 0.25),
-                              blurRadius: 10,
-                              offset: const Offset(0, 3),
-                            ),
-                            if (currentTheme.isDark)
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.25),
-                                blurRadius: 6,
-                                offset: const Offset(0, 2),
-                              ),
-                          ],
-                        ),
+                  // Section Header Row
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
                         child: Row(
-                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(LucideIcons.plus, color: Colors.white, size: 14.5),
-                            const SizedBox(width: 5.5),
-                            Text(
-                              'admin.cal_add_btn'.tr(),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 0.2,
+                            Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: currentTheme.isDark
+                                      ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                                      : const [Color(0xFF0284C7), Color(0xFF0369A1)],
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                ),
+                                borderRadius: BorderRadius.circular(11),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.50),
+                                  width: 1,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                                        .withValues(alpha: currentTheme.isDark ? 0.45 : 0.22),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: const Center(
+                                child: Icon(LucideIcons.calendarClock, color: Colors.white, size: 18),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  Flexible(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: Text(
+                                        dateStr,
+                                        style: TextStyle(
+                                          color: currentTheme.isDark ? Colors.white : currentTheme.textPrimary,
+                                          fontSize: 16.5,
+                                          fontWeight: FontWeight.w900,
+                                          letterSpacing: -0.2,
+                                        ),
+                                        maxLines: 1,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: currentTheme.isDark
+                                          ? const Color(0xFF00E5FF).withValues(alpha: 0.18)
+                                          : const Color(0xFFE0F2FE),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                        color: currentTheme.isDark
+                                            ? const Color(0xFF00E5FF).withValues(alpha: 0.45)
+                                            : const Color(0xFFBAE6FD),
+                                        width: 1.1,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      '${dayClasses.length}',
+                                      style: TextStyle(
+                                        color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
                         ),
                       ),
-                    ),
+                      const SizedBox(width: 8),
+                      // + Додати заняття Button
+                      Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: () {
+                            HapticFeedback.lightImpact();
+                            showModalBottomSheet(
+                              context: context,
+                              isScrollControlled: true,
+                              backgroundColor: Colors.transparent,
+                              builder: (context) => CreateClassSheet(
+                                initialDate: _selectedDate,
+                                initialCoachId: _selectedCoachId,
+                                initialCoachName: _selectedCoachName,
+                              ),
+                            );
+                          },
+                          borderRadius: BorderRadius.circular(13),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: currentTheme.isDark
+                                    ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                                    : const [Color(0xFF0284C7), Color(0xFF0369A1)],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                              borderRadius: BorderRadius.circular(13),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.50),
+                                width: 1.1,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                                      .withValues(alpha: currentTheme.isDark ? 0.45 : 0.25),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 3),
+                                ),
+                                if (currentTheme.isDark)
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.25),
+                                    blurRadius: 6,
+                                    offset: const Offset(0, 2),
+                                  ),
+                              ],
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(LucideIcons.plus, color: Colors.white, size: 14.5),
+                                const SizedBox(width: 5.5),
+                                Text(
+                                  'admin.cal_add_btn'.tr(),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 0.2,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
+
+                  // Active coach filter banner (renders below header so date never shrinks)
+                  if (_selectedCoachName != null) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: currentTheme.isDark
+                            ? const Color(0xFF00E5FF).withValues(alpha: 0.12)
+                            : const Color(0xFFE0F2FE),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: currentTheme.isDark
+                              ? const Color(0xFF00E5FF).withValues(alpha: 0.40)
+                              : const Color(0xFFBAE6FD),
+                          width: 1.1,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            LucideIcons.userCheck,
+                            size: 14,
+                            color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'admin.cal_filter_coach_banner'.tr(namedArgs: {'coach': _selectedCoachName ?? ''}),
+                              style: TextStyle(
+                                color: currentTheme.isDark ? Colors.white : const Color(0xFF0F172A),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          GestureDetector(
+                            onTap: () {
+                              HapticFeedback.lightImpact();
+                              setState(() {
+                                _selectedCoachId = null;
+                                _selectedCoachName = null;
+                              });
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: currentTheme.isDark
+                                    ? Colors.white.withValues(alpha: 0.12)
+                                    : Colors.white,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: currentTheme.isDark
+                                      ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                                      : const Color(0xFFCBD5E1),
+                                  width: 0.8,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'admin_chat.reset_btn'.tr(),
+                                    style: TextStyle(
+                                      color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Icon(
+                                    LucideIcons.x,
+                                    size: 11,
+                                    color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
                 ],
               ),
-
-              // Active coach filter banner (renders below header so date never shrinks)
-              if (_selectedCoachName != null) ...[
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: currentTheme.isDark
-                        ? const Color(0xFF00E5FF).withValues(alpha: 0.12)
-                        : const Color(0xFFE0F2FE),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: currentTheme.isDark
-                          ? const Color(0xFF00E5FF).withValues(alpha: 0.40)
-                          : const Color(0xFFBAE6FD),
-                      width: 1.1,
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        LucideIcons.userCheck,
-                        size: 14,
-                        color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'admin.cal_filter_coach_banner'.tr(namedArgs: {'coach': _selectedCoachName ?? ''}),
-                          style: TextStyle(
-                            color: currentTheme.isDark ? Colors.white : const Color(0xFF0F172A),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      GestureDetector(
-                        onTap: () {
-                          HapticFeedback.lightImpact();
-                          setState(() {
-                            _selectedCoachId = null;
-                            _selectedCoachName = null;
-                          });
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: currentTheme.isDark
-                                ? Colors.white.withValues(alpha: 0.12)
-                                : Colors.white,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(
-                              color: currentTheme.isDark
-                                  ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
-                                  : const Color(0xFFCBD5E1),
-                              width: 0.8,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                'admin_chat.reset_btn'.tr(),
-                                style: TextStyle(
-                                  color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              Icon(
-                                LucideIcons.x,
-                                size: 11,
-                                color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: 14),
-
-              // Classes List or Empty State
-              if (dayClasses.isEmpty)
-                _buildEmptyDayState(dateStr, currentTheme)
-              else ...[
-                Builder(
-                  builder: (context) {
-                    final conflictsMap = computeAdminCalendarConflicts(dayClasses);
-                    return ListView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      padding: const EdgeInsets.only(bottom: 4),
-                      itemCount: dayClasses.length,
-                      itemBuilder: (context, index) {
-                        final c = dayClasses[index];
-                        return AdminCalendarClassCard(
-                          classItem: c,
-                          currentTheme: currentTheme,
-                          conflictPair: conflictsMap[c.id],
-                        );
-                      },
+            ),
+            if (dayClasses.isEmpty)
+              SliverToBoxAdapter(
+                child: _buildEmptyDayState(dateStr, currentTheme),
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.only(bottom: 4),
+                sliver: SliverList.builder(
+                  addAutomaticKeepAlives: false,
+                  itemCount: dayClasses.length,
+                  itemBuilder: (context, index) {
+                    final c = dayClasses[index];
+                    return AdminCalendarClassCard(
+                      classItem: c,
+                      currentTheme: currentTheme,
+                      conflictPair: conflictsMap[c.id],
                     );
                   },
                 ),
-              ],
-            ],
-          ),
+              ),
+          ],
         ),
-      );
+      ),
+    );
   }
 
   Widget _buildEmptyDayState(String dateStr, AppThemeConfig currentTheme) {
@@ -1306,13 +1321,16 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                   color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
                 ),
                 const SizedBox(width: 5),
-                Text(
-                  'admin.cal_quick_templates'.tr(),
-                  style: TextStyle(
-                    color: currentTheme.isDark ? const Color(0xFF94A3B8) : currentTheme.textMuted,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.2,
+                Flexible(
+                  child: Text(
+                    'admin.cal_quick_templates'.tr(),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: currentTheme.isDark ? const Color(0xFF94A3B8) : currentTheme.textMuted,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.2,
+                    ),
                   ),
                 ),
               ],
@@ -1404,14 +1422,17 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                     children: [
                       const Icon(LucideIcons.plus, color: Colors.white, size: 16),
                       const SizedBox(width: 8),
-                      Text(
-                        hasCoachFilter
-                            ? 'admin.cal_create_for_coach'.tr(namedArgs: {'coach': _selectedCoachName ?? ''})
-                            : 'admin.cal_create_for_date'.tr(),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w900,
-                          fontSize: 13.5,
+                      Flexible(
+                        child: Text(
+                          hasCoachFilter
+                              ? 'admin.cal_create_for_coach'.tr(namedArgs: {'coach': _selectedCoachName ?? ''})
+                              : 'admin.cal_create_for_date'.tr(),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 13.5,
+                          ),
                         ),
                       ),
                     ],

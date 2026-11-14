@@ -8,7 +8,6 @@ import 'package:easy_localization/easy_localization.dart';
 
 import 'package:swimming_school_app/shared/widgets/animated_water_background.dart';
 import 'package:swimming_school_app/shared/widgets/water_particles.dart';
-import 'package:swimming_school_app/features/subscription/controllers/subscription_controller.dart';
 import 'package:swimming_school_app/features/subscription/models/subscription.dart';
 import 'package:swimming_school_app/features/admin/controllers/admin_dashboard_controller.dart';
 import 'package:swimming_school_app/features/admin/controllers/admin_client_operations_controller.dart';
@@ -168,8 +167,6 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final allSubscriptions = ref.watch(subscriptionControllerProvider);
-    final allChildren = ref.watch(adminAllChildrenProvider).value ?? const <Map<String, dynamic>>[];
     final currentTheme = ref.watch(appThemeControllerProvider);
 
     return Scaffold(
@@ -249,14 +246,58 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
             child: RepaintBoundary(child: AnimatedWaterBackground()),
           ),
 
-          // 2. Fluid aquatic gradient overlay (harmonized with Client screen)
+          // 2. Static aquatic gradient + volumetric glow orbs (cached in single GPU layer)
           Positioned.fill(
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: currentTheme.bgGradient,
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: currentTheme.bgGradient,
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: 40,
+                      right: -40,
+                      child: Container(
+                        width: 280,
+                        height: 280,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: RadialGradient(
+                            colors: [
+                              currentTheme.orb1Color,
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      bottom: 120,
+                      left: -60,
+                      child: Container(
+                        width: 280,
+                        height: 280,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: RadialGradient(
+                            colors: [
+                              currentTheme.orb2Color,
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -264,42 +305,8 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
 
           // 3. Theme-tailored 3D animated water bubbles
           const Positioned.fill(
-            child: RepaintBoundary(child: WaterParticles()),
-          ),
-
-          // 3. Ambient volumetric glow orbs
-          Positioned(
-            top: 40,
-            right: -40,
-            child: Container(
-              width: 280,
-              height: 280,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    currentTheme.orb1Color,
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            bottom: 120,
-            left: -60,
-            child: Container(
-              width: 280,
-              height: 280,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    currentTheme.orb2Color,
-                    Colors.transparent,
-                  ],
-                ),
-              ),
+            child: IgnorePointer(
+              child: RepaintBoundary(child: WaterParticles()),
             ),
           ),
 
@@ -332,83 +339,32 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                   child: _buildSearchBar(currentTheme),
                 ),
 
-                // 3 & 4. Filter Chips & Clients List backed by pre-warmed real-time Stream
+                // 3 & 4. Filter Chips & Clients List backed by memoized indexed provider
                 Builder(
                   builder: (context) {
                     final tenancyState = ref.watch(tenancyControllerProvider);
                     final activeBranchId = tenancyState.activeBranchId;
                     final isAllLocations = tenancyState.isAllLocationsSelected;
-                    final usersAsync = ref.watch(adminAllUsersDocsProvider);
+                    final indexed = ref.watch(adminIndexedClientsProvider);
 
-                    if (usersAsync.hasError && !usersAsync.hasValue) {
-                      debugPrint('[AdminClientsScreen] Firestore stream error: ${usersAsync.error}');
-                      return Expanded(child: _buildErrorState(usersAsync.error, currentTheme));
+                    if (indexed.hasError) {
+                      debugPrint('[AdminClientsScreen] Firestore stream error: ${indexed.error}');
+                      return Expanded(child: _buildErrorState(indexed.error, currentTheme));
                     }
 
-                    // Group children by parentId in-memory ($O(N)$ once)
-                    final Map<String, List<Map<String, dynamic>>> childrenByParent = {};
-                    for (final child in allChildren) {
-                      final pId = child['parentId'] as String?;
-                      if (pId != null) {
-                        (childrenByParent[pId] ??= []).add(child);
-                      }
-                    }
+                    final allClients = indexed.allClients;
+                    final query = _searchQuery.trim().toLowerCase();
 
-                    final rawDocs = usersAsync.value ?? const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
-                    final allClients = rawDocs.where((c) {
-                      final d = c.data();
-                      final role = (d['role'] as String?)?.toLowerCase();
-                      // Exclude coaches, admins, owners, superadmins, and staff auth aliases
-                      final isStaffAlias = d['aliasOf'] != null && d['aliasOf'] != c.id && d['aliasOf'] != d['id'];
-                      if (role == 'coach' || role == 'admin' || role == 'owner' || role == 'superadmin' || role == 'staff_auth' || isStaffAlias) {
-                        return false;
-                      }
-                      if (isAllLocations || activeBranchId == null) return true;
-                      final bId = d['branchId'] as String? ?? 'kyiv';
-                      final bIds = (d['branchIds'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [bId];
-                      return bId == activeBranchId || bIds.contains(activeBranchId);
-                    }).toList();
-                    final now = DateTime.now();
-
-                    // Fast O(1) indexing of subscriptions by userId and active userIds in a single pass
-                    final Map<String, List<Subscription>> subsByUserId = {};
-                    final Set<String> activeUserIds = {};
-                    for (final s in allSubscriptions) {
-                      (subsByUserId[s.userId] ??= []).add(s);
-                      if (s.isActive &&
-                          s.remainingClasses > 0 &&
-                          (s.expiryDate == null || s.expiryDate!.isAfter(now))) {
-                        activeUserIds.add(s.userId);
-                      }
-                    }
-
-                    final int totalCount = allClients.length;
-                    final int withSubCount = allClients.where((c) => activeUserIds.contains(c.id)).length;
-                    final int withoutSubCount = (totalCount - withSubCount).clamp(0, totalCount);
-
-                    var clients = List<QueryDocumentSnapshot<Map<String, dynamic>>>.from(allClients);
-
-                    // Filter by search
-                    if (_searchQuery.isNotEmpty) {
-                      final query = _searchQuery.trim().toLowerCase();
-                      clients = clients.where((c) {
-                        final data = c.data();
-                        final name = (data['name'] ?? data['displayName'] ?? '').toString().toLowerCase();
-                        final loginId = (data['loginId'] ?? '').toString().toLowerCase();
-                        final phone = (data['phone'] ?? '').toString().toLowerCase();
-                        return name.contains(query) ||
-                            loginId.contains(query) ||
-                            phone.contains(query);
+                    final List<AdminIndexedClientEntry> clients;
+                    if (query.isEmpty && _selectedFilterIndex == 0) {
+                      clients = allClients;
+                    } else {
+                      clients = allClients.where((entry) {
+                        if (_selectedFilterIndex == 1 && !entry.hasActiveSub) return false;
+                        if (_selectedFilterIndex == 2 && entry.hasActiveSub) return false;
+                        if (query.isNotEmpty && !entry.searchBlob.contains(query)) return false;
+                        return true;
                       }).toList();
-                    }
-
-                    // Filter by tab
-                    if (_selectedFilterIndex == 1) {
-                      // Тільки з активним абонементом
-                      clients = clients.where((c) => activeUserIds.contains(c.id)).toList();
-                    } else if (_selectedFilterIndex == 2) {
-                      // Без активного абонемента
-                      clients = clients.where((c) => !activeUserIds.contains(c.id)).toList();
                     }
 
                     final unknownLabel = 'common.unknown'.tr();
@@ -422,13 +378,13 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                             child: _buildFilterTabs(
                               currentTheme,
-                              totalCount: totalCount,
-                              withSubCount: withSubCount,
-                              withoutSubCount: withoutSubCount,
+                              totalCount: indexed.totalCount,
+                              withSubCount: indexed.withSubCount,
+                              withoutSubCount: indexed.withoutSubCount,
                             ),
                           ),
                           Expanded(
-                            child: (usersAsync.isLoading && !usersAsync.hasValue)
+                            child: indexed.isLoading
                                 ? const Center(child: CircularProgressIndicator(color: Color(0xFF38BDF8)))
                                 : (allClients.isEmpty
                                     ? _buildEmptyState(currentTheme, activeBranchId)
@@ -444,9 +400,9 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                                               itemCount: clients.length,
                                               separatorBuilder: (ctx, idx) => const SizedBox(height: 14),
                                               itemBuilder: (context, index) {
-                                                final clientDoc = clients[index];
-                                                final data = clientDoc.data();
-                                                final clientId = clientDoc.id;
+                                                final entry = clients[index];
+                                                final data = entry.doc.data();
+                                                final clientId = entry.id;
                                                 final rawName = (data['name'] as String?)?.trim();
                                                 final name = (rawName != null && rawName.isNotEmpty && rawName != 'Невідомо' && rawName != unknownLabel)
                                                     ? rawName
@@ -458,22 +414,19 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                                                 final phone = data['phone'] ?? noPhoneLabel;
                                                 final loginId = data['loginId'] ?? notAssignedLabel;
                                                 final password = PasswordSecurityHelper.maskedPlaceholder;
-                                                final age = data['age'] is int ? data['age'] as int : int.tryParse(data['age']?.toString() ?? '');
-
-                                                final userSubs = subsByUserId[clientId] ?? const <Subscription>[];
-                                                final bool hasDiscounts = (data['subscriptionDiscounts'] as List<dynamic>? ?? []).isNotEmpty;
+                                                final userSubs = indexed.subsByUserId[clientId] ?? const <Subscription>[];
 
                                                 return _buildClientCard(
                                                   clientId: clientId,
-                                                  hasDiscounts: hasDiscounts,
+                                                  hasDiscounts: entry.hasDiscounts,
                                                   name: name,
                                                   phone: phone,
-                                                  age: age,
+                                                  age: entry.age,
                                                   loginId: loginId,
                                                   password: password,
                                                   subscriptions: userSubs,
-                                                  children: childrenByParent[clientId] ?? const [],
-                                                  branchId: (data['branchId'] as String? ?? 'kyiv'),
+                                                  children: indexed.childrenByParent[clientId] ?? const [],
+                                                  branchId: entry.branchId,
                                                   isAllLocations: isAllLocations,
                                                   index: index,
                                                   currentTheme: currentTheme,

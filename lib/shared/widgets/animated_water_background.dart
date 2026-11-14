@@ -13,6 +13,7 @@ class AnimatedWaterBackground extends ConsumerStatefulWidget {
 class _AnimatedWaterBackgroundState extends ConsumerState<AnimatedWaterBackground> with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   Animation<double>? _secondaryAnimation;
+  final _WaterReusablePaths _reusablePaths = _WaterReusablePaths();
 
   @override
   void initState() {
@@ -32,8 +33,8 @@ class _AnimatedWaterBackgroundState extends ConsumerState<AnimatedWaterBackgroun
       _secondaryAnimation?.removeStatusListener(_onSecondaryStatusChanged);
       _secondaryAnimation = newSecondary;
       _secondaryAnimation?.addStatusListener(_onSecondaryStatusChanged);
-      _updateTickerState();
     }
+    _updateTickerState();
   }
 
   void _onSecondaryStatusChanged(AnimationStatus status) {
@@ -42,11 +43,17 @@ class _AnimatedWaterBackgroundState extends ConsumerState<AnimatedWaterBackgroun
 
   void _updateTickerState() {
     if (!mounted) return;
-    // Pause background water shader when completely covered by another pushed screen
-    final isCovered = _secondaryAnimation?.status == AnimationStatus.completed;
-    if (isCovered && _controller.isAnimating) {
+    final route = ModalRoute.of(context);
+    final tickerEnabled = TickerMode.valuesOf(context).enabled;
+    final secondaryStatus = _secondaryAnimation?.status;
+    // Pause immediately as soon as another screen or modal bottom sheet begins covering this route.
+    final isRouteActive = (route?.isCurrent ?? true) &&
+        (secondaryStatus == null || secondaryStatus == AnimationStatus.dismissed);
+    final shouldAnimate = tickerEnabled && isRouteActive;
+
+    if (!shouldAnimate && _controller.isAnimating) {
       _controller.stop();
-    } else if (!isCovered && !_controller.isAnimating) {
+    } else if (shouldAnimate && !_controller.isAnimating) {
       _controller.repeat();
     }
   }
@@ -67,7 +74,7 @@ class _AnimatedWaterBackgroundState extends ConsumerState<AnimatedWaterBackgroun
         animation: _controller,
         builder: (context, child) {
           return CustomPaint(
-            painter: _WaterPainter(_controller.value, theme),
+            painter: _WaterPainter(_controller.value, theme, _reusablePaths),
             size: Size.infinite,
           );
         },
@@ -76,11 +83,33 @@ class _AnimatedWaterBackgroundState extends ConsumerState<AnimatedWaterBackgroun
   }
 }
 
+class _WaterReusablePaths {
+  final Path path1 = Path();
+  final Path path2 = Path();
+  final Path path3 = Path();
+  final Path crestPath1 = Path();
+  final Path crestPath2 = Path();
+  final Path crestPath3 = Path();
+
+  void resetAll() {
+    path1.reset();
+    path2.reset();
+    path3.reset();
+    crestPath1.reset();
+    crestPath2.reset();
+    crestPath3.reset();
+  }
+}
+
 class _WaterPainter extends CustomPainter {
   final double animationValue;
   final AppThemeConfig theme;
+  final _WaterReusablePaths paths;
 
-  _WaterPainter(this.animationValue, this.theme);
+  static const Rect _unitRayShaderRect = Rect.fromLTRB(-1.0, -1.0, 1.0, 1.0);
+  static const Rect _unitRayDrawRect = Rect.fromLTRB(-1.0, 0.0, 1.0, 1.0);
+
+  _WaterPainter(this.animationValue, this.theme, this.paths);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -116,13 +145,14 @@ class _WaterPainter extends CustomPainter {
     canvas.drawRect(rect, sunlightPaint);
 
 
-    final path1 = Path();
-    final path2 = Path();
-    final path3 = Path();
+    paths.resetAll();
+    final path1 = paths.path1;
+    final path2 = paths.path2;
+    final path3 = paths.path3;
 
-    final crestPath1 = Path();
-    final crestPath2 = Path();
-    final crestPath3 = Path();
+    final crestPath1 = paths.crestPath1;
+    final crestPath2 = paths.crestPath2;
+    final crestPath3 = paths.crestPath3;
 
     // Wave baseline heights — balanced for depth & screen presence
     final y1 = size.height * (isLight ? 0.34 : 0.44);
@@ -301,12 +331,17 @@ class _WaterPainter extends CustomPainter {
       ..strokeWidth = isLight ? 1.5 : 3.0;
     canvas.drawPath(crestPath3, softCrest3);
 
-    // 5. Diagonal Volumetric God Rays (Streaming through water depth with Screen blend over waves)
+    // 5. Diagonal Volumetric God Rays (Hardware-feathered elliptical shaders — zero offscreen blur passes)
     final double sunOriginX = size.width * 0.72;
     final double sunOriginY = -size.height * 0.08;
+    final double length = size.height * 1.45;
 
     const rayAngles = [-0.64, -0.42, -0.20, 0.04];
     final rayWidths = [size.width * 0.28, size.width * 0.36, size.width * 0.32, size.width * 0.26];
+    final Color rayCoreColor = isLight ? const Color(0xFF7DD3FC) : const Color(0xFF00E5FF);
+    final Color rayMidColor = isLight ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
+    final Paint rayPaint = Paint()
+      ..blendMode = isDark ? BlendMode.plus : BlendMode.srcOver;
 
     canvas.save();
     canvas.clipRect(rect);
@@ -317,39 +352,31 @@ class _WaterPainter extends CustomPainter {
       final double rAlpha = (isLight ? 0.09 : 0.10) +
           math.sin(phase + rayOffset) * (isLight ? 0.025 : 0.028);
       final double angle = rayAngles[r] + math.sin(phase + rayOffset) * 0.035;
-      final double length = size.height * 1.45;
-
-      final double rayCenterX = sunOriginX + math.sin(angle) * length;
-      final double rayCenterY = sunOriginY + math.cos(angle) * length;
       final double halfWidth = rayWidths[r] * (0.85 + math.cos(phase * 2 + rayOffset) * 0.15);
+      final double featheredHalfWidth = halfWidth + 42.0;
 
-      final rayPath = Path()
-        ..moveTo(sunOriginX - 25, sunOriginY)
-        ..lineTo(sunOriginX + 25, sunOriginY)
-        ..lineTo(rayCenterX + halfWidth, rayCenterY)
-        ..lineTo(rayCenterX - halfWidth, rayCenterY)
-        ..close();
+      final double coreAlpha = (rAlpha * (isLight ? 1.15 : 1.45)).clamp(0.0, 1.0);
+      final double midAlpha = (rAlpha * (isLight ? 0.52 : 0.68)).clamp(0.0, 1.0);
+      final double softEdgeAlpha = (rAlpha * (isLight ? 0.16 : 0.22)).clamp(0.0, 1.0);
 
-      final rayShaderRect = Rect.fromPoints(
-        Offset(sunOriginX, sunOriginY),
-        Offset(rayCenterX, rayCenterY),
-      );
+      rayPaint.shader = RadialGradient(
+        center: const Alignment(0.0, 0.12),
+        radius: 0.44,
+        colors: [
+          rayCoreColor.withValues(alpha: coreAlpha),
+          rayMidColor.withValues(alpha: midAlpha),
+          rayMidColor.withValues(alpha: softEdgeAlpha),
+          Colors.transparent,
+        ],
+        stops: const [0.0, 0.38, 0.72, 1.0],
+      ).createShader(_unitRayShaderRect);
 
-      final Paint rayPaint = Paint()
-        ..blendMode = BlendMode.screen
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 28.0)
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            (isLight ? const Color(0xFF7DD3FC) : const Color(0xFF00E5FF)).withValues(alpha: rAlpha * (isLight ? 1.15 : 1.55)),
-            (isLight ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: rAlpha * (isLight ? 0.50 : 0.65)),
-            Colors.transparent,
-          ],
-          stops: const [0.0, 0.42, 1.0],
-        ).createShader(rayShaderRect);
-
-      canvas.drawPath(rayPath, rayPaint);
+      canvas.save();
+      canvas.translate(sunOriginX, sunOriginY);
+      canvas.rotate(-angle);
+      canvas.scale(featheredHalfWidth, length);
+      canvas.drawRect(_unitRayDrawRect, rayPaint);
+      canvas.restore();
     }
 
     canvas.restore();

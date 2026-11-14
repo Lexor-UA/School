@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
 import 'package:swimming_school_app/features/auth/models/app_user.dart';
+import 'package:swimming_school_app/features/coach/controllers/coach_portal_providers.dart';
 import 'package:swimming_school_app/features/schedule/models/group_class.dart';
 import 'package:swimming_school_app/features/parent/presentation/parent_chat_screen.dart';
 import 'package:swimming_school_app/features/chat/providers/chat_providers.dart';
@@ -26,37 +26,21 @@ class CoachProfileTab extends ConsumerStatefulWidget {
 }
 
 class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
+  static final RegExp _splitRegex = RegExp(
+    r'\u0441\u043f\u043b\u0456\u0442|split',
+    caseSensitive: false,
+  );
+  static final RegExp _indivRegex = RegExp(
+    r'\u0456\u043d\u0434\u0438\u0432\u0456\u0434\u0443\u0430\u043b|indiv',
+    caseSensitive: false,
+  );
+
   bool _isIncomeHidden = false;
   int _selectedPeriod = 0; // 0: This month, 1: Previous month, 2: All
   late AppThemeConfig _themeConfig;
   late bool _isLight;
   String _currencySymbol = '₴';
   String _currencyLabel = '₴';
-
-  String? _cachedUserId;
-  String? _cachedClassesScopeKey;
-  Stream<DocumentSnapshot<Map<String, dynamic>>>? _userDocStream;
-  Stream<QuerySnapshot<Map<String, dynamic>>>? _classesStream;
-
-  void _ensureStreams(AppUser user, String coachBranch) {
-    if (_cachedUserId != user.id || _userDocStream == null) {
-      _cachedUserId = user.id;
-      _userDocStream = FirebaseFirestore.instance
-          .collection('users')
-          .doc(user.id)
-          .snapshots();
-    }
-    final isSingleBranchCoach = user.branchIds.length <= 1 && coachBranch.isNotEmpty;
-    final scopeKey = isSingleBranchCoach ? 'branch:$coachBranch' : 'all';
-    if (_cachedClassesScopeKey != scopeKey || _classesStream == null) {
-      _cachedClassesScopeKey = scopeKey;
-      Query<Map<String, dynamic>> query = FirebaseFirestore.instance.collection('classes');
-      if (isSingleBranchCoach) {
-        query = query.where('branchId', isEqualTo: coachBranch);
-      }
-      _classesStream = query.snapshots();
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -82,213 +66,170 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
     final int defaultIndividualRate = upperCode == 'UAH' ? 450 : (upperCode == 'PLN' ? 130 : 35);
     final int defaultSplitRate = upperCode == 'UAH' ? 600 : (upperCode == 'PLN' ? 160 : 45);
 
-    _ensureStreams(user, coachBranchId);
+    final userData = ref.watch(coachScopedUserDocStreamProvider).value ?? const <String, dynamic>{};
+    final int rateGroup = (userData['rateGroup'] as num?)?.toInt() ?? defaultGroupRate;
+    final int rateIndividual = (userData['rateIndividual'] as num?)?.toInt() ?? defaultIndividualRate;
+    final int rateSplit = (userData['rateSplit'] as num?)?.toInt() ?? defaultSplitRate;
+
+    final coachClasses = ref.watch(coachProfileClassesProvider(_selectedPeriod));
+    final now = DateTime.now();
+    final filteredClasses = coachClasses.where((c) {
+      if (_selectedPeriod == 0) {
+        return c.branchStartTime.year == now.year && c.branchStartTime.month == now.month;
+      } else if (_selectedPeriod == 1) {
+        final prev = DateTime(now.year, now.month - 1, 1);
+        return c.branchStartTime.year == prev.year && c.branchStartTime.month == prev.month;
+      }
+      return true;
+    }).toList()
+      ..sort((a, b) => b.branchStartTime.compareTo(a.branchStartTime));
+
+    int conductedGroup = 0;
+    int conductedIndividual = 0;
+    int conductedSplit = 0;
+
+    int scheduledGroup = 0;
+    int scheduledIndividual = 0;
+    int scheduledSplit = 0;
+
+    for (final c in filteredClasses) {
+      final isConducted = c.attendedChildIds.isNotEmpty;
+      final tLower = c.title.toLowerCase();
+      final cLower = c.category.toLowerCase();
+      final isSplit = _splitRegex.hasMatch(tLower) ||
+          (_indivRegex.hasMatch(cLower) && c.maxCapacity == 2);
+      final isIndividual = !isSplit &&
+          (_indivRegex.hasMatch(cLower) ||
+              _indivRegex.hasMatch(tLower) ||
+              c.maxCapacity == 1);
+
+      if (isConducted) {
+        if (isSplit) {
+          conductedSplit++;
+        } else if (isIndividual) {
+          conductedIndividual++;
+        } else {
+          conductedGroup++;
+        }
+      } else {
+        if (isSplit) {
+          scheduledSplit++;
+        } else if (isIndividual) {
+          scheduledIndividual++;
+        } else {
+          scheduledGroup++;
+        }
+      }
+    }
+
+    final conductedGroupSum = conductedGroup * rateGroup;
+    final conductedIndividualSum = conductedIndividual * rateIndividual;
+    final conductedSplitSum = conductedSplit * rateSplit;
+    final totalEarned = conductedGroupSum + conductedIndividualSum + conductedSplitSum;
+    final totalConducted = conductedGroup + conductedIndividual + conductedSplit;
+
+    final scheduledSum =
+        (scheduledGroup * rateGroup) + (scheduledIndividual * rateIndividual) + (scheduledSplit * rateSplit);
+    final totalScheduled = scheduledGroup + scheduledIndividual + scheduledSplit;
+
+    int kpiEnrolledTotal = 0;
+    int kpiAttendedTotal = 0;
+    for (final c in filteredClasses) {
+      if (c.enrolledChildIds.isEmpty) continue;
+      if (c.attendedChildIds.isNotEmpty || c.branchEndTime.isBefore(now)) {
+        kpiEnrolledTotal += c.enrolledChildIds.length;
+        kpiAttendedTotal += c.attendedChildIds.length.clamp(0, c.enrolledChildIds.length);
+      }
+    }
+    final String attendanceKpiText = kpiEnrolledTotal > 0
+        ? '${((kpiAttendedTotal / kpiEnrolledTotal) * 100).round().clamp(0, 100)}%'
+        : '—';
+
+    final todaySource = _selectedPeriod == 0
+        ? coachClasses
+        : ref.watch(coachProfileClassesProvider(0));
+    final todayClasses = todaySource.where((c) {
+      return c.branchStartTime.year == now.year &&
+          c.branchStartTime.month == now.month &&
+          c.branchStartTime.day == now.day;
+    }).toList()
+      ..sort((a, b) => a.branchStartTime.compareTo(b.branchStartTime));
+    final upcomingClass = todayClasses.where((c) => c.branchEndTime.isAfter(now)).firstOrNull;
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-        stream: _userDocStream,
-        builder: (context, userDocSnap) {
-          final userData = userDocSnap.data?.data() ?? {};
-          final int rateGroup = (userData['rateGroup'] as num?)?.toInt() ?? defaultGroupRate;
-          final int rateIndividual = (userData['rateIndividual'] as num?)?.toInt() ?? defaultIndividualRate;
-          final int rateSplit = (userData['rateSplit'] as num?)?.toInt() ?? defaultSplitRate;
-
-          return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-            stream: _classesStream,
-            builder: (context, classSnap) {
-              final classDocs = classSnap.data?.docs ?? [];
-              final List<GroupClass> coachClasses = [];
-              final coachBranch = coachBranchId;
-
-              for (final d in classDocs) {
-                final data = Map<String, dynamic>.from(d.data() as Map);
-                data['id'] = d.id;
-                try {
-                  final gc = GroupClass.fromJson(data);
-                  final matchesBranch = coachBranch.isEmpty ||
-                      gc.branchId.isEmpty ||
-                      gc.branchId == coachBranch ||
-                      user.branchIds.contains(gc.branchId);
-                  if (matchesBranch && isClassForCoach(gc, user)) {
-                    coachClasses.add(gc);
-                  }
-                } catch (_) {}
-              }
-
-              // Period Filter
-              final now = DateTime.now();
-              final filteredClasses = coachClasses.where((c) {
-                if (_selectedPeriod == 0) {
-                  return c.branchStartTime.year == now.year && c.branchStartTime.month == now.month;
-                } else if (_selectedPeriod == 1) {
-                  final prev = DateTime(now.year, now.month - 1, 1);
-                  return c.branchStartTime.year == prev.year && c.branchStartTime.month == prev.month;
-                }
-                return true;
-              }).toList();
-
-              // Sort by startTime descending
-              filteredClasses.sort((a, b) => b.branchStartTime.compareTo(a.branchStartTime));
-
-              int conductedGroup = 0;
-              int conductedIndividual = 0;
-              int conductedSplit = 0;
-
-              int scheduledGroup = 0;
-              int scheduledIndividual = 0;
-              int scheduledSplit = 0;
-
-              for (final c in filteredClasses) {
-                final isConducted = c.attendedChildIds.isNotEmpty;
-                final tLower = c.title.toLowerCase();
-                final cLower = c.category.toLowerCase();
-                final isSplit = RegExp(r'\u0441\u043f\u043b\u0456\u0442|split', caseSensitive: false).hasMatch(tLower) ||
-                    (RegExp(r'\u0456\u043d\u0434\u0438\u0432\u0456\u0434\u0443\u0430\u043b|indiv', caseSensitive: false).hasMatch(cLower) && c.maxCapacity == 2);
-                final isIndividual = !isSplit &&
-                    (RegExp(r'\u0456\u043d\u0434\u0438\u0432\u0456\u0434\u0443\u0430\u043b|indiv', caseSensitive: false).hasMatch(cLower) ||
-                        RegExp(r'\u0456\u043d\u0434\u0438\u0432\u0456\u0434\u0443\u0430\u043b|indiv', caseSensitive: false).hasMatch(tLower) ||
-                        c.maxCapacity == 1);
-
-                if (isConducted) {
-                  if (isSplit) {
-                    conductedSplit++;
-                  } else if (isIndividual) {
-                    conductedIndividual++;
-                  } else {
-                    conductedGroup++;
-                  }
-                } else {
-                  if (isSplit) {
-                    scheduledSplit++;
-                  } else if (isIndividual) {
-                    scheduledIndividual++;
-                  } else {
-                    scheduledGroup++;
-                  }
-                }
-              }
-
-              final conductedGroupSum = conductedGroup * rateGroup;
-              final conductedIndividualSum = conductedIndividual * rateIndividual;
-              final conductedSplitSum = conductedSplit * rateSplit;
-              final totalEarned = conductedGroupSum + conductedIndividualSum + conductedSplitSum;
-              final totalConducted = conductedGroup + conductedIndividual + conductedSplit;
-
-              final scheduledSum = (scheduledGroup * rateGroup) + (scheduledIndividual * rateIndividual) + (scheduledSplit * rateSplit);
-              final totalScheduled = scheduledGroup + scheduledIndividual + scheduledSplit;
-
-              // Чесний KPI відвідуваності по проведених/минулих заняттях обраного періоду
-              int kpiEnrolledTotal = 0;
-              int kpiAttendedTotal = 0;
-              for (final c in filteredClasses) {
-                if (c.enrolledChildIds.isEmpty) continue;
-                if (c.attendedChildIds.isNotEmpty || c.branchEndTime.isBefore(now)) {
-                  kpiEnrolledTotal += c.enrolledChildIds.length;
-                  kpiAttendedTotal += c.attendedChildIds.length.clamp(0, c.enrolledChildIds.length);
-                }
-              }
-              final String attendanceKpiText = kpiEnrolledTotal > 0
-                  ? '${((kpiAttendedTotal / kpiEnrolledTotal) * 100).round().clamp(0, 100)}%'
-                  : '—';
-
-              final todayClasses = coachClasses.where((c) {
-                return c.branchStartTime.year == now.year &&
-                       c.branchStartTime.month == now.month &&
-                       c.branchStartTime.day == now.day;
-              }).toList();
-              todayClasses.sort((a, b) => a.branchStartTime.compareTo(b.branchStartTime));
-              final upcomingClass = todayClasses.where((c) => c.branchEndTime.isAfter(now)).firstOrNull;
-
-              return SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(14, 8, 14, 76),
-                child: Column(
-                  children: [
-                    // 1. Coach Identity Card (with integrated Theme Switcher)
-                    _buildIdentityCard(user),
-
-                    const SizedBox(height: 9),
-
-                    // 2. Interactive Salary Card (VisionOS Compact Executive)
-                    _buildSalaryCard(
-                      totalEarned: totalEarned,
-                      totalConducted: totalConducted,
-                      scheduledSum: scheduledSum,
-                      totalScheduled: totalScheduled,
-                      conductedGroup: conductedGroup,
-                      conductedGroupSum: conductedGroupSum,
-                      rateGroup: rateGroup,
-                      conductedIndividual: conductedIndividual,
-                      conductedIndividualSum: conductedIndividualSum,
-                      rateIndividual: rateIndividual,
-                      conductedSplit: conductedSplit,
-                      conductedSplitSum: conductedSplitSum,
-                      rateSplit: rateSplit,
-                      allFilteredClasses: filteredClasses,
-                    ),
-
-                    const SizedBox(height: 9),
-
-                    // 3. Communication Center (Admin & Clients)
-                    _buildCommunicationCenter(context, user),
-
-                    const SizedBox(height: 9),
-
-                    // 4. Performance KPI (Single Compact Horizontal Row: Attendance & Rating)
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildKpiCard(
-                            attendanceKpiText,
-                            'coach.kpi_attendance'.tr(),
-                            LucideIcons.trendingUp,
-                            _isLight ? const Color(0xFF059669) : const Color(0xFF10B981),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Builder(
-                            builder: (context) {
-                              final coachRatingData = ref.watch(
-                                coachAverageRatingProvider(user.id.isNotEmpty ? user.id : user.name),
-                              );
-                              final ratingString = coachRatingData.count > 0
-                                  ? '${coachRatingData.rating.toStringAsFixed(1)} ★'
-                                  : '— ★';
-                              final ratingLabel = coachRatingData.count > 0
-                                  ? 'coach.rating_with_count'.tr(args: ['${coachRatingData.count}'])
-                                  : 'coach.coach_rating_label'.tr();
-
-                              return _buildKpiCard(
-                                ratingString,
-                                ratingLabel,
-                                LucideIcons.award,
-                                _isLight ? const Color(0xFFDB2777) : const Color(0xFFEC4899),
-                                isRating: true,
-                              );
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    // 5. Today's Express Mission / Upcoming Class (Visible ONLY if there is an upcoming class today)
-                    if (upcomingClass != null) ...[
-                      const SizedBox(height: 9),
-                      _buildTodayMissionCard(upcomingClass, context),
-                    ],
-
-                    const SizedBox(height: 11),
-
-                    // 6. Logout Action & System Version
-                    _buildLogoutSection(context, ref),
-                  ],
+      body: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 76),
+        child: Column(
+          children: [
+            RepaintBoundary(child: _buildIdentityCard(user)),
+            const SizedBox(height: 9),
+            RepaintBoundary(
+              child: _buildSalaryCard(
+                totalEarned: totalEarned,
+                totalConducted: totalConducted,
+                scheduledSum: scheduledSum,
+                totalScheduled: totalScheduled,
+                conductedGroup: conductedGroup,
+                conductedGroupSum: conductedGroupSum,
+                rateGroup: rateGroup,
+                conductedIndividual: conductedIndividual,
+                conductedIndividualSum: conductedIndividualSum,
+                rateIndividual: rateIndividual,
+                conductedSplit: conductedSplit,
+                conductedSplitSum: conductedSplitSum,
+                rateSplit: rateSplit,
+                allFilteredClasses: filteredClasses,
+              ),
+            ),
+            const SizedBox(height: 9),
+            RepaintBoundary(child: _buildCommunicationCenter(context, user)),
+            const SizedBox(height: 9),
+            Row(
+              children: [
+                Expanded(
+                  child: _buildKpiCard(
+                    attendanceKpiText,
+                    'coach.kpi_attendance'.tr(),
+                    LucideIcons.trendingUp,
+                    _isLight ? const Color(0xFF059669) : const Color(0xFF10B981),
+                  ),
                 ),
-              );
-            },
-          );
-        },
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Builder(
+                    builder: (context) {
+                      final coachRatingData = ref.watch(
+                        coachAverageRatingProvider(user.id.isNotEmpty ? user.id : user.name),
+                      );
+                      final ratingString = coachRatingData.count > 0
+                          ? '${coachRatingData.rating.toStringAsFixed(1)} ★'
+                          : '— ★';
+                      final ratingLabel = coachRatingData.count > 0
+                          ? 'coach.rating_with_count'.tr(args: ['${coachRatingData.count}'])
+                          : 'coach.coach_rating_label'.tr();
+
+                      return _buildKpiCard(
+                        ratingString,
+                        ratingLabel,
+                        LucideIcons.award,
+                        _isLight ? const Color(0xFFDB2777) : const Color(0xFFEC4899),
+                        isRating: true,
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+            if (upcomingClass != null) ...[
+              const SizedBox(height: 9),
+              RepaintBoundary(child: _buildTodayMissionCard(upcomingClass, context)),
+            ],
+            const SizedBox(height: 11),
+            _buildLogoutSection(context, ref),
+          ],
+        ),
       ),
     );
   }

@@ -174,6 +174,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Subscribe directly to EasyLocalization and Localizations scope so route rebuilds immediately on locale changes
+    final _ = (context.locale, Localizations.maybeLocaleOf(context));
     return Scaffold(
       resizeToAvoidBottomInset: true,
       body: Stack(

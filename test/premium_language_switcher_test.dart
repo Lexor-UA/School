@@ -5,6 +5,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:swimming_school_app/core/providers/shared_prefs_provider.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
@@ -183,5 +184,138 @@ void main() {
       expect(find.text('UA'), findsOneWidget);
       expect(find.text('UK'), findsNothing);
     });
+
+    testWidgets(
+      'RoleSelectionScreen under cached GoRouter translates all 5 auth labels immediately on language selection without tapping any auth button',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(360, 780));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        final prefs = await SharedPreferences.getInstance();
+
+        // Keep a single cached GoRouter instance across MaterialApp.router rebuilds
+        // to match SwimmingSchoolApp + goRouterProvider in production.
+        final router = GoRouter(
+          initialLocation: '/',
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (context, state) =>
+                  const RoleSelectionScreen(skipSplash: true),
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+
+        await tester.pumpWidget(
+          EasyLocalization(
+            supportedLocales: const [
+              Locale('uk'),
+              Locale('en'),
+              Locale('de'),
+              Locale('ru'),
+            ],
+            path: 'assets/translations',
+            assetLoader: const _DiskJsonAssetLoader(),
+            startLocale: const Locale('uk'),
+            fallbackLocale: const Locale('uk'),
+            child: ProviderScope(
+              overrides: [
+                sharedPrefsProvider.overrideWithValue(prefs),
+                authControllerProvider.overrideWith(() => _NullAuthController()),
+                scheduleControllerProvider
+                    .overrideWith(() => _EmptyScheduleController()),
+              ],
+              child: Builder(
+                builder: (ctx) => MaterialApp.router(
+                  routerConfig: router,
+                  locale: ctx.locale,
+                  supportedLocales: ctx.supportedLocales,
+                  localizationsDelegates: ctx.localizationDelegates,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+
+        expect(tester.takeException(), isNull);
+        _expectZeroEllipsis(tester);
+
+        // 1. Initial Ukrainian (UA)
+        expect(find.text('UA'), findsOneWidget);
+        expect(find.text('Увійти через Google'), findsOneWidget);
+        expect(find.text('Увійти через Apple'), findsOneWidget);
+        expect(find.text('АБО'), findsOneWidget);
+        expect(find.text('Увійти за логіном або телефоном'), findsOneWidget);
+        expect(find.text('Вхід для персоналу'), findsOneWidget);
+
+        // 2. Switch UA -> DE (without tapping any auth button!)
+        await tester.tap(find.byType(PremiumLanguageSwitcher));
+        await tester.pump(const Duration(milliseconds: 250));
+        await tester.tap(find.text('Deutsch'));
+        // Pump just enough for async asset load + 180ms crossfade (even before/right as popover closes)
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 60));
+        expect(tester.takeException(), isNull);
+        expect(find.text('DE'), findsOneWidget);
+        expect(find.text('Weiter mit Google'), findsOneWidget);
+        expect(find.text('Weiter mit Apple'), findsOneWidget);
+        expect(find.text('ODER'), findsOneWidget);
+        expect(find.text('Mit Login oder Telefon anmelden'), findsOneWidget);
+        expect(find.text('Personal-Login'), findsOneWidget);
+
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(tester.takeException(), isNull);
+        _expectZeroEllipsis(tester);
+        expect(find.text('Увійти через Google'), findsNothing);
+
+        // 3. Switch DE -> EN
+        await tester.tap(find.byType(PremiumLanguageSwitcher));
+        await tester.pump(const Duration(milliseconds: 250));
+        await tester.tap(find.text('English'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+
+        expect(tester.takeException(), isNull);
+        _expectZeroEllipsis(tester);
+        expect(find.text('EN'), findsOneWidget);
+        expect(find.text('Continue with Google'), findsOneWidget);
+        expect(find.text('Continue with Apple'), findsOneWidget);
+        expect(find.text('OR'), findsOneWidget);
+        expect(find.text('Sign in with Login or Phone'), findsOneWidget);
+        expect(find.text('Staff Portal'), findsOneWidget);
+
+        // 4. Switch EN -> RU
+        await tester.tap(find.byType(PremiumLanguageSwitcher));
+        await tester.pump(const Duration(milliseconds: 250));
+        await tester.tap(find.text('Русский'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+
+        expect(tester.takeException(), isNull);
+        _expectZeroEllipsis(tester);
+        expect(find.text('RU'), findsOneWidget);
+        expect(find.text('Войти через Google'), findsOneWidget);
+        expect(find.text('Войти через Apple'), findsOneWidget);
+        expect(find.text('ИЛИ'), findsOneWidget);
+        expect(find.text('Войти по логину или телефону'), findsOneWidget);
+        expect(find.text('Вход для персонала'), findsOneWidget);
+
+        // 5. Switch RU -> UA
+        await tester.tap(find.byType(PremiumLanguageSwitcher));
+        await tester.pump(const Duration(milliseconds: 250));
+        await tester.tap(find.text('Українська'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 250));
+
+        expect(tester.takeException(), isNull);
+        _expectZeroEllipsis(tester);
+        expect(find.text('UA'), findsOneWidget);
+        expect(find.text('Увійти через Google'), findsOneWidget);
+        expect(find.text('Вхід для персоналу'), findsOneWidget);
+      },
+    );
   });
 }

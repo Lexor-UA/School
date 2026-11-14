@@ -1,5 +1,4 @@
 import 'dart:math';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -377,8 +376,8 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final mediaQuery = MediaQuery.of(context);
-    final maxHeight = mediaQuery.size.height * 0.92;
+    final maxHeight = MediaQuery.sizeOf(context).height * 0.92;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final themeConfig = ref.watch(appThemeControllerProvider);
     final tenancyState = ref.watch(tenancyControllerProvider);
     final branches = tenancyState.availableBranches.isNotEmpty
@@ -395,36 +394,33 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
         ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
         : (isDark ? const Color(0xFF10B981) : const Color(0xFF059669));
 
-    return Container(
-      constraints: BoxConstraints(maxHeight: maxHeight),
-      decoration: BoxDecoration(
-        color: isDark
-            ? const Color(0xFF030D1B).withValues(alpha: 0.96)
-            : const Color(0xFFF0F9FF),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-        border: Border.all(
+    return RepaintBoundary(
+      child: Container(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        decoration: BoxDecoration(
           color: isDark
-              ? accentColor.withValues(alpha: 0.35)
-              : const Color(0xFFBAE6FD),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
+              ? const Color(0xFF030D1B).withValues(alpha: 0.985)
+              : const Color(0xFFF0F9FF),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+          border: Border.all(
             color: isDark
-                ? Colors.black.withValues(alpha: 0.65)
-                : const Color(0xFF003B73).withValues(alpha: 0.12),
-            blurRadius: 36,
-            offset: const Offset(0, -8),
+                ? accentColor.withValues(alpha: 0.35)
+                : const Color(0xFFBAE6FD),
+            width: 1.2,
           ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
+          boxShadow: [
+            BoxShadow(
+              color: isDark
+                  ? Colors.black.withValues(alpha: 0.65)
+                  : const Color(0xFF003B73).withValues(alpha: 0.12),
+              blurRadius: 36,
+              offset: const Offset(0, -8),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
               // Header
               Container(
                 padding: const EdgeInsets.fromLTRB(24, 14, 16, 14),
@@ -507,7 +503,7 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
                     24,
                     18,
                     24,
-                    mediaQuery.viewInsets.bottom + 32,
+                    bottomInset + 32,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -871,8 +867,7 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 
   Widget _buildSelectorChip({
@@ -1169,33 +1164,30 @@ class _OwnerSelfCredentialsSheetState
 
   @override
   Widget build(BuildContext context) {
-    final mediaQuery = MediaQuery.of(context);
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final isDark = ref.watch(appThemeControllerProvider).isDark;
     const amberColor = Color(0xFFFFB300);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark
-            ? const Color(0xFF030D1B).withValues(alpha: 0.97)
-            : const Color(0xFFF0F9FF),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-        border: Border.all(
-          color: amberColor.withValues(alpha: 0.45),
-          width: 1.3,
+    return RepaintBoundary(
+      child: Container(
+        decoration: BoxDecoration(
+          color: isDark
+              ? const Color(0xFF030D1B).withValues(alpha: 0.985)
+              : const Color(0xFFF0F9FF),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+          border: Border.all(
+            color: amberColor.withValues(alpha: 0.45),
+            width: 1.3,
+          ),
         ),
-      ),
-      child: ClipRRect(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              24,
-              16,
-              24,
-              mediaQuery.viewInsets.bottom + 32,
-            ),
-            child: Column(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            24,
+            16,
+            24,
+            bottomInset + 32,
+          ),
+          child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1477,7 +1469,6 @@ class _OwnerSelfCredentialsSheetState
             ),
           ),
         ),
-      ),
-    );
+      );
   }
 }

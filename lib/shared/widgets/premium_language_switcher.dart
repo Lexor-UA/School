@@ -199,7 +199,12 @@ class _FlagVectorPainter extends CustomPainter {
 
 /// Cyber-Luxe / iOS 18 Glass Language Switcher Pill + Anchored Floating Popover.
 class PremiumLanguageSwitcher extends StatefulWidget {
-  const PremiumLanguageSwitcher({super.key});
+  final ValueChanged<Locale>? onLocaleChanged;
+
+  const PremiumLanguageSwitcher({
+    super.key,
+    this.onLocaleChanged,
+  });
 
   @override
   State<PremiumLanguageSwitcher> createState() => _PremiumLanguageSwitcherState();
@@ -219,11 +224,14 @@ class _PremiumLanguageSwitcherState extends State<PremiumLanguageSwitcher> {
     final overlayBox =
         Navigator.of(context).overlay?.context.findRenderObject() as RenderBox?;
 
+    final switcherContext = context;
     final currentOption = AppLanguageOption.fromLanguageCode(
-      context.locale.languageCode,
+      switcherContext.locale.languageCode,
     );
 
     setState(() => _isMenuOpen = true);
+
+    bool appliedImmediately = false;
 
     final selectedOption = await showGeneralDialog<AppLanguageOption>(
       context: context,
@@ -273,7 +281,31 @@ class _PremiumLanguageSwitcherState extends State<PremiumLanguageSwitcher> {
                     alignment: Alignment.topRight,
                     child: _LanguagePopoverCard(
                       currentOption: currentOption,
-                      onSelected: (opt) => Navigator.of(dialogCtx).pop(opt),
+                      onSelected: (opt) async {
+                        appliedImmediately = true;
+                        final prevCode = switcherContext.mounted
+                            ? switcherContext.locale.languageCode
+                            : currentOption.locale.languageCode;
+                        Navigator.of(dialogCtx).pop(opt);
+
+                        if (opt.locale.languageCode != prevCode &&
+                            switcherContext.mounted) {
+                          HapticFeedback.mediumImpact();
+                          await switcherContext.setLocale(opt.locale);
+                          if (mounted) {
+                            setState(() {});
+                            widget.onLocaleChanged?.call(opt.locale);
+                          }
+                        }
+
+                        try {
+                          final prefs = await SharedPreferences.getInstance();
+                          await prefs.setBool(
+                            AuthErrorLocalizer.manualLanguagePrefKey,
+                            true,
+                          );
+                        } catch (_) {}
+                      },
                     ),
                   ),
                 ),
@@ -288,7 +320,7 @@ class _PremiumLanguageSwitcherState extends State<PremiumLanguageSwitcher> {
     if (!mounted) return;
     setState(() => _isMenuOpen = false);
 
-    if (selectedOption != null) {
+    if (selectedOption != null && !appliedImmediately) {
       try {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setBool(AuthErrorLocalizer.manualLanguagePrefKey, true);
@@ -298,6 +330,9 @@ class _PremiumLanguageSwitcherState extends State<PremiumLanguageSwitcher> {
       if (selectedOption.locale.languageCode != context.locale.languageCode) {
         HapticFeedback.mediumImpact();
         await context.setLocale(selectedOption.locale);
+        if (mounted) {
+          widget.onLocaleChanged?.call(selectedOption.locale);
+        }
       }
     }
   }
@@ -311,7 +346,7 @@ class _PremiumLanguageSwitcherState extends State<PremiumLanguageSwitcher> {
 
     return Semantics(
       button: true,
-      label: '${'auth.choose_language'.tr()}: ${activeOption.nativeName}',
+      label: '${'auth.choose_language'.tr(context: context)}: ${activeOption.nativeName}',
       child: MouseRegion(
         onEnter: (_) => setState(() => _isHovered = true),
         onExit: (_) => setState(() => _isHovered = false),

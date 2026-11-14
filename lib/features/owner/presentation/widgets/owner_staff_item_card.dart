@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -155,37 +154,46 @@ class OwnerStaffItemCard extends StatelessWidget {
       );
     }
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF081C30).withValues(alpha: 0.85) : Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: isDark
-              ? accentColor.withValues(alpha: 0.25)
-              : (isCoach ? const Color(0xFFBAE6FD) : const Color(0xFFE9D5FF)),
-          width: 1.1,
+    return RepaintBoundary(
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 16),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: isDark
+                ? [
+                    const Color(0xFF0A2038).withValues(alpha: 0.94),
+                    const Color(0xFF061526).withValues(alpha: 0.96),
+                  ]
+                : [
+                    Colors.white,
+                    const Color(0xFFF8FAFC),
+                  ],
+          ),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(
+            color: isDark
+                ? accentColor.withValues(alpha: 0.25)
+                : (isCoach ? const Color(0xFFBAE6FD) : const Color(0xFFE9D5FF)),
+            width: 1.1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: isDark ? Colors.black.withValues(alpha: 0.35) : const Color(0xFF0F172A).withValues(alpha: 0.05),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
+            ),
+            BoxShadow(
+              color: accentColor.withValues(alpha: isDark ? 0.07 : 0.04),
+              blurRadius: 14,
+              offset: const Offset(0, 2),
+            ),
+          ],
         ),
-        boxShadow: [
-          BoxShadow(
-            color: isDark ? Colors.black.withValues(alpha: 0.35) : const Color(0xFF0F172A).withValues(alpha: 0.05),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-          BoxShadow(
-            color: accentColor.withValues(alpha: isDark ? 0.07 : 0.04),
-            blurRadius: 14,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // Top Row: Avatar + Info + Role & Branch Badges
@@ -652,7 +660,6 @@ class OwnerStaffItemCard extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
+      );
   }
 }

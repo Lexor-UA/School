@@ -1,5 +1,4 @@
 import 'dart:math';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -373,8 +372,8 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
 
   @override
   Widget build(BuildContext context) {
-    final mediaQuery = MediaQuery.of(context);
-    final maxHeight = mediaQuery.size.height * 0.90;
+    final maxHeight = MediaQuery.sizeOf(context).height * 0.90;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final isCoach = widget.role == 'coach';
     final themeConfig = ref.watch(appThemeControllerProvider);
     final isDark = themeConfig.isDark;
@@ -383,46 +382,43 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
     final perMonthUnit =
         '${widget.currencySymbol} / ${'owner.salary_sheet.per_month_short'.tr()}';
 
-    return Container(
-      constraints: BoxConstraints(maxHeight: maxHeight),
-      decoration: BoxDecoration(
-        color: isDark
-            ? const Color(0xFF030D1B).withValues(alpha: 0.96)
-            : const Color(0xFFF0F9FF),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-        border: Border.all(
+    return RepaintBoundary(
+      child: Container(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        decoration: BoxDecoration(
           color: isDark
-              ? (isCoach ? const Color(0xFF00E5FF) : const Color(0xFF10B981))
-                    .withValues(alpha: 0.35)
-              : const Color(0xFFBAE6FD),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
+              ? const Color(0xFF030D1B).withValues(alpha: 0.985)
+              : const Color(0xFFF0F9FF),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+          border: Border.all(
             color: isDark
-                ? Colors.black.withValues(alpha: 0.65)
-                : const Color(0xFF003B73).withValues(alpha: 0.12),
-            blurRadius: 36,
-            offset: const Offset(0, -8),
+                ? (isCoach ? const Color(0xFF00E5FF) : const Color(0xFF10B981))
+                      .withValues(alpha: 0.35)
+                : const Color(0xFFBAE6FD),
+            width: 1.2,
           ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildHeader(context, isCoach, isDark, themeConfig),
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: EdgeInsets.fromLTRB(
-                    24,
-                    16,
-                    24,
-                    mediaQuery.viewInsets.bottom + 32,
-                  ),
+          boxShadow: [
+            BoxShadow(
+              color: isDark
+                  ? Colors.black.withValues(alpha: 0.65)
+                  : const Color(0xFF003B73).withValues(alpha: 0.12),
+              blurRadius: 36,
+              offset: const Offset(0, -8),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildHeader(context, isCoach, isDark, themeConfig),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  24,
+                  16,
+                  24,
+                  bottomInset + 32,
+                ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -614,8 +610,7 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 
   Widget _buildHeader(

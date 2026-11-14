@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -70,9 +69,6 @@ class _OwnerMainState extends ConsumerState<OwnerMain> {
   @override
   Widget build(BuildContext context) {
     final themeConfig = ref.watch(appThemeControllerProvider);
-    final tenancyState = ref.watch(tenancyControllerProvider);
-    final analytics = ref.watch(ownerAnalyticsControllerProvider);
-    final adminDashboard = ref.watch(adminDashboardProvider);
     final isDark = themeConfig.isDark;
 
     return Scaffold(
@@ -80,28 +76,68 @@ class _OwnerMainState extends ConsumerState<OwnerMain> {
       extendBody: true,
       body: Stack(
         children: [
-          const AnimatedWaterBackground(),
-          if (isDark) const Positioned.fill(child: WaterParticles()),
+          const Positioned.fill(
+            child: RepaintBoundary(child: AnimatedWaterBackground()),
+          ),
+          if (isDark)
+            const Positioned.fill(
+              child: IgnorePointer(
+                child: RepaintBoundary(child: WaterParticles()),
+              ),
+            ),
           IndexedStack(
             index: _selectedTabIndex,
             children: [
-              _buildPulseTab(
-                context,
-                ref,
-                themeConfig,
-                tenancyState,
-                analytics,
-                adminDashboard,
+              TickerMode(
+                enabled: _selectedTabIndex == 0,
+                child: RepaintBoundary(
+                  child: Consumer(
+                    builder: (context, tabRef, _) {
+                      final tenancyState = tabRef.watch(tenancyControllerProvider);
+                      final analytics = tabRef.watch(ownerAnalyticsControllerProvider);
+                      final adminDashboard = tabRef.watch(adminDashboardProvider);
+                      return _buildPulseTab(
+                        context,
+                        tabRef,
+                        themeConfig,
+                        tenancyState,
+                        analytics,
+                        adminDashboard,
+                      );
+                    },
+                  ),
+                ),
               ),
-              _buildFinanceTab(
-                context,
-                ref,
-                themeConfig,
-                tenancyState,
-                analytics,
+              TickerMode(
+                enabled: _selectedTabIndex == 1,
+                child: RepaintBoundary(
+                  child: Consumer(
+                    builder: (context, tabRef, _) {
+                      final tenancyState = tabRef.watch(tenancyControllerProvider);
+                      final analytics = tabRef.watch(ownerAnalyticsControllerProvider);
+                      return _buildFinanceTab(
+                        context,
+                        tabRef,
+                        themeConfig,
+                        tenancyState,
+                        analytics,
+                      );
+                    },
+                  ),
+                ),
               ),
-              const OwnerStaffScreen(isEmbedded: true),
-              const OwnerPayoutsScreen(isEmbedded: true),
+              TickerMode(
+                enabled: _selectedTabIndex == 2,
+                child: const RepaintBoundary(
+                  child: OwnerStaffScreen(isEmbedded: true),
+                ),
+              ),
+              TickerMode(
+                enabled: _selectedTabIndex == 3,
+                child: const RepaintBoundary(
+                  child: OwnerPayoutsScreen(isEmbedded: true),
+                ),
+              ),
             ],
           ),
         ],
@@ -528,44 +564,50 @@ class _OwnerMainState extends ConsumerState<OwnerMain> {
                         const SizedBox(height: 3),
                         Row(
                           children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 7,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  colors: isDark
-                                      ? const [
-                                          Color(0xFF00E5FF),
-                                          Color(0xFF0284C7),
-                                        ]
-                                      : const [
-                                          Color(0xFF0284C7),
-                                          Color(0xFF0369A1),
-                                        ],
-                                ),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    LucideIcons.crown,
-                                    color: Colors.white,
-                                    size: 10,
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 2,
                                   ),
-                                  SizedBox(width: 4),
-                                  Text(
-                                    'CitySwim CEO',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w900,
-                                      letterSpacing: 0.8,
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: isDark
+                                          ? const [
+                                              Color(0xFF00E5FF),
+                                              Color(0xFF0284C7),
+                                            ]
+                                          : const [
+                                              Color(0xFF0284C7),
+                                              Color(0xFF0369A1),
+                                            ],
                                     ),
+                                    borderRadius: BorderRadius.circular(6),
                                   ),
-                                ],
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        LucideIcons.crown,
+                                        color: Colors.white,
+                                        size: 10,
+                                      ),
+                                      SizedBox(width: 4),
+                                      Text(
+                                        'CitySwim CEO',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w900,
+                                          letterSpacing: 0.8,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
                           ],
@@ -803,50 +845,44 @@ class _OwnerMainState extends ConsumerState<OwnerMain> {
 
     final useScroll = tabs.length > 3;
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: isDark
-                ? const Color(0xFF07182C).withValues(alpha: 0.85)
-                : Colors.white.withValues(alpha: 0.90),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: isDark
-                  ? const Color(0xFF00E5FF).withValues(alpha: 0.25)
-                  : const Color(0xFFBAE6FD),
-              width: 1.1,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: isDark
-                    ? Colors.black.withValues(alpha: 0.40)
-                    : const Color(0xFF0F172A).withValues(alpha: 0.05),
-                blurRadius: 16,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: useScroll
-              ? SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  child: Row(
-                    children: tabs
-                        .map((t) => buildTabChip(t, isScrollable: true))
-                        .toList(),
-                  ),
-                )
-              : Row(
-                  children: tabs
-                      .map((t) => buildTabChip(t, isScrollable: false))
-                      .toList(),
-                ),
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: isDark
+            ? const Color(0xFF071A2F).withValues(alpha: 0.94)
+            : Colors.white.withValues(alpha: 0.95),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isDark
+              ? const Color(0xFF00E5FF).withValues(alpha: 0.25)
+              : const Color(0xFFBAE6FD),
+          width: 1.1,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: isDark
+                ? Colors.black.withValues(alpha: 0.40)
+                : const Color(0xFF0F172A).withValues(alpha: 0.05),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
+      child: useScroll
+          ? SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              child: Row(
+                children: tabs
+                    .map((t) => buildTabChip(t, isScrollable: true))
+                    .toList(),
+              ),
+            )
+          : Row(
+              children: tabs
+                  .map((t) => buildTabChip(t, isScrollable: false))
+                  .toList(),
+            ),
     );
   }
 

@@ -695,6 +695,12 @@ void main() {
       expect(gradleContent, contains('isShrinkResources = true'));
       expect(File('android/key.properties.example').existsSync(), isTrue);
       expect(File('codemagic.yaml').existsSync(), isTrue);
+      final codemagicYaml = File('codemagic.yaml').readAsStringSync();
+      expect(
+        RegExp(r':\s*(""\s*$|' "''" r'\s*$)', multiLine: true).hasMatch(codemagicYaml),
+        isFalse,
+        reason: 'Codemagic YAML schema forbids empty string values in environment.vars',
+      );
 
       for (final lang in ['uk', 'en', 'de', 'ru']) {
         final plistStrings = File('ios/Runner/$lang.lproj/InfoPlist.strings');

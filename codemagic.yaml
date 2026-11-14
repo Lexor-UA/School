@@ -6,15 +6,8 @@ workflows:
     environment:
       flutter: stable
       vars:
-        APP_ENV: staging
+        APP_ENV: prod
         STRICT_ENV_ISOLATION: "false"
-        STAGING_FIREBASE_PROJECT_ID: ""
-        STAGING_FIREBASE_API_KEY: ""
-        STAGING_FIREBASE_APP_ID: ""
-        STAGING_FIREBASE_MESSAGING_SENDER_ID: ""
-        STAGING_FIREBASE_STORAGE_BUCKET: ""
-        STAGING_FIREBASE_AUTH_DOMAIN: ""
-        STAGING_FIREBASE_VAPID_KEY: ""
     scripts:
       - name: Get Flutter packages
         script: |
@@ -27,42 +20,48 @@ workflows:
           flutter test --no-pub
       - name: Build Web
         script: |
-          flutter build web --release \
-            --dart-define=APP_ENV=$APP_ENV \
-            --dart-define=STRICT_ENV_ISOLATION=$STRICT_ENV_ISOLATION \
-            --dart-define=FIREBASE_PROJECT_ID=$STAGING_FIREBASE_PROJECT_ID \
-            --dart-define=FIREBASE_API_KEY=$STAGING_FIREBASE_API_KEY \
-            --dart-define=FIREBASE_APP_ID=$STAGING_FIREBASE_APP_ID \
-            --dart-define=FIREBASE_MESSAGING_SENDER_ID=$STAGING_FIREBASE_MESSAGING_SENDER_ID \
-            --dart-define=FIREBASE_STORAGE_BUCKET=$STAGING_FIREBASE_STORAGE_BUCKET \
-            --dart-define=FIREBASE_AUTH_DOMAIN=$STAGING_FIREBASE_AUTH_DOMAIN \
-            --dart-define=FIREBASE_VAPID_KEY=$STAGING_FIREBASE_VAPID_KEY
-      - name: Build Android QA APK (local/staging preview)
+          DART_DEFINES=(
+            "--dart-define=APP_ENV=${APP_ENV:-prod}"
+            "--dart-define=STRICT_ENV_ISOLATION=${STRICT_ENV_ISOLATION:-false}"
+          )
+          if [ -n "${STAGING_FIREBASE_PROJECT_ID:-}" ]; then DART_DEFINES+=("--dart-define=FIREBASE_PROJECT_ID=$STAGING_FIREBASE_PROJECT_ID"); fi
+          if [ -n "${STAGING_FIREBASE_API_KEY:-}" ]; then DART_DEFINES+=("--dart-define=FIREBASE_API_KEY=$STAGING_FIREBASE_API_KEY"); fi
+          if [ -n "${STAGING_FIREBASE_APP_ID:-}" ]; then DART_DEFINES+=("--dart-define=FIREBASE_APP_ID=$STAGING_FIREBASE_APP_ID"); fi
+          if [ -n "${STAGING_FIREBASE_MESSAGING_SENDER_ID:-}" ]; then DART_DEFINES+=("--dart-define=FIREBASE_MESSAGING_SENDER_ID=$STAGING_FIREBASE_MESSAGING_SENDER_ID"); fi
+          if [ -n "${STAGING_FIREBASE_STORAGE_BUCKET:-}" ]; then DART_DEFINES+=("--dart-define=FIREBASE_STORAGE_BUCKET=$STAGING_FIREBASE_STORAGE_BUCKET"); fi
+          if [ -n "${STAGING_FIREBASE_AUTH_DOMAIN:-}" ]; then DART_DEFINES+=("--dart-define=FIREBASE_AUTH_DOMAIN=$STAGING_FIREBASE_AUTH_DOMAIN"); fi
+          if [ -n "${STAGING_FIREBASE_VAPID_KEY:-}" ]; then DART_DEFINES+=("--dart-define=FIREBASE_VAPID_KEY=$STAGING_FIREBASE_VAPID_KEY"); fi
+          flutter build web --release "${DART_DEFINES[@]}"
+      - name: Build Android QA APK
         script: |
-          CI=false flutter build apk --release \
-            --dart-define=APP_ENV=$APP_ENV \
-            --dart-define=STRICT_ENV_ISOLATION=$STRICT_ENV_ISOLATION \
-            --dart-define=FIREBASE_PROJECT_ID=$STAGING_FIREBASE_PROJECT_ID \
-            --dart-define=FIREBASE_API_KEY=$STAGING_FIREBASE_API_KEY \
-            --dart-define=FIREBASE_APP_ID=$STAGING_FIREBASE_APP_ID \
-            --dart-define=FIREBASE_MESSAGING_SENDER_ID=$STAGING_FIREBASE_MESSAGING_SENDER_ID \
-            --dart-define=FIREBASE_STORAGE_BUCKET=$STAGING_FIREBASE_STORAGE_BUCKET \
-            --dart-define=FIREBASE_AUTH_DOMAIN=$STAGING_FIREBASE_AUTH_DOMAIN
+          DART_DEFINES=(
+            "--dart-define=APP_ENV=${APP_ENV:-prod}"
+            "--dart-define=STRICT_ENV_ISOLATION=${STRICT_ENV_ISOLATION:-false}"
+          )
+          if [ -n "${STAGING_FIREBASE_PROJECT_ID:-}" ]; then DART_DEFINES+=("--dart-define=FIREBASE_PROJECT_ID=$STAGING_FIREBASE_PROJECT_ID"); fi
+          if [ -n "${STAGING_FIREBASE_API_KEY:-}" ]; then DART_DEFINES+=("--dart-define=FIREBASE_API_KEY=$STAGING_FIREBASE_API_KEY"); fi
+          if [ -n "${STAGING_FIREBASE_APP_ID:-}" ]; then DART_DEFINES+=("--dart-define=FIREBASE_APP_ID=$STAGING_FIREBASE_APP_ID"); fi
+          if [ -n "${STAGING_FIREBASE_MESSAGING_SENDER_ID:-}" ]; then DART_DEFINES+=("--dart-define=FIREBASE_MESSAGING_SENDER_ID=$STAGING_FIREBASE_MESSAGING_SENDER_ID"); fi
+          if [ -n "${STAGING_FIREBASE_STORAGE_BUCKET:-}" ]; then DART_DEFINES+=("--dart-define=FIREBASE_STORAGE_BUCKET=$STAGING_FIREBASE_STORAGE_BUCKET"); fi
+          if [ -n "${STAGING_FIREBASE_AUTH_DOMAIN:-}" ]; then DART_DEFINES+=("--dart-define=FIREBASE_AUTH_DOMAIN=$STAGING_FIREBASE_AUTH_DOMAIN"); fi
+          CI=false flutter build apk --release "${DART_DEFINES[@]}"
       - name: Build iOS Simulator (for Appetize.io)
         script: |
           cd ios
           pod deintegrate || true
           rm -rf Podfile Podfile.lock Pods
           cd ..
-          flutter build ios --simulator \
-            --dart-define=APP_ENV=$APP_ENV \
-            --dart-define=STRICT_ENV_ISOLATION=$STRICT_ENV_ISOLATION \
-            --dart-define=FIREBASE_PROJECT_ID=$STAGING_FIREBASE_PROJECT_ID \
-            --dart-define=FIREBASE_API_KEY=$STAGING_FIREBASE_API_KEY \
-            --dart-define=FIREBASE_APP_ID=$STAGING_FIREBASE_APP_ID \
-            --dart-define=FIREBASE_MESSAGING_SENDER_ID=$STAGING_FIREBASE_MESSAGING_SENDER_ID \
-            --dart-define=FIREBASE_STORAGE_BUCKET=$STAGING_FIREBASE_STORAGE_BUCKET \
-            --dart-define=FIREBASE_AUTH_DOMAIN=$STAGING_FIREBASE_AUTH_DOMAIN
+          DART_DEFINES=(
+            "--dart-define=APP_ENV=${APP_ENV:-prod}"
+            "--dart-define=STRICT_ENV_ISOLATION=${STRICT_ENV_ISOLATION:-false}"
+          )
+          if [ -n "${STAGING_FIREBASE_PROJECT_ID:-}" ]; then DART_DEFINES+=("--dart-define=FIREBASE_PROJECT_ID=$STAGING_FIREBASE_PROJECT_ID"); fi
+          if [ -n "${STAGING_FIREBASE_API_KEY:-}" ]; then DART_DEFINES+=("--dart-define=FIREBASE_API_KEY=$STAGING_FIREBASE_API_KEY"); fi
+          if [ -n "${STAGING_FIREBASE_APP_ID:-}" ]; then DART_DEFINES+=("--dart-define=FIREBASE_APP_ID=$STAGING_FIREBASE_APP_ID"); fi
+          if [ -n "${STAGING_FIREBASE_MESSAGING_SENDER_ID:-}" ]; then DART_DEFINES+=("--dart-define=FIREBASE_MESSAGING_SENDER_ID=$STAGING_FIREBASE_MESSAGING_SENDER_ID"); fi
+          if [ -n "${STAGING_FIREBASE_STORAGE_BUCKET:-}" ]; then DART_DEFINES+=("--dart-define=FIREBASE_STORAGE_BUCKET=$STAGING_FIREBASE_STORAGE_BUCKET"); fi
+          if [ -n "${STAGING_FIREBASE_AUTH_DOMAIN:-}" ]; then DART_DEFINES+=("--dart-define=FIREBASE_AUTH_DOMAIN=$STAGING_FIREBASE_AUTH_DOMAIN"); fi
+          flutter build ios --simulator "${DART_DEFINES[@]}"
           for lang in uk en de ru; do
             mkdir -p "build/ios/iphonesimulator/Runner.app/${lang}.lproj"
             cp "ios/Runner/${lang}.lproj/InfoPlist.strings" "build/ios/iphonesimulator/Runner.app/${lang}.lproj/InfoPlist.strings"

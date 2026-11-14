@@ -89,8 +89,8 @@ void main() {
       expect(infoPlist, contains('<string>cityswim</string>'));
 
       final entitlements = File('ios/Runner/Runner.entitlements').readAsStringSync();
-      expect(entitlements, contains('com.apple.developer.associated-domains'));
-      expect(entitlements, contains('applinks:cityswim.app'));
+      expect(entitlements, contains('aps-environment'));
+      expect(entitlements, contains('com.apple.developer.applesignin'));
 
       final webSw = File('web/firebase-messaging-sw.js');
       expect(webSw.existsSync(), isTrue);

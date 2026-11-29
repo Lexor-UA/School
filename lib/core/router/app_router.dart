@@ -18,6 +18,7 @@ import '../../features/owner/presentation/owner_payouts_screen.dart';
 import '../../features/admin/presentation/admin_chat_screen.dart';
 import '../../features/tenancy/controllers/tenancy_controller.dart';
 import '../../features/tenancy/presentation/aquatix_lab_super_admin_screen.dart';
+import '../../shared/widgets/legal_documents_sheet.dart';
 
 /// Returns the default home portal route for a verified [UserRole].
 String homeRouteForRole(UserRole role) {
@@ -57,11 +58,29 @@ String? normalizeIncomingDeepLinkUri(Uri uri) {
     return uri.hasQuery ? '$normalizedPath?${uri.query}' : normalizedPath;
   }
 
-  if ((scheme == 'https' || scheme == 'http') &&
-      (uri.host.toLowerCase() == 'cityswim.app' ||
-          uri.host.toLowerCase() == 'www.cityswim.app')) {
-    final rawPath = uri.path.trim().isEmpty ? '/' : uri.path.trim();
-    return uri.hasQuery ? '$rawPath?${uri.query}' : rawPath;
+  if (scheme == 'https' || scheme == 'http') {
+    final hostLower = uri.host.toLowerCase();
+    final isKnownWebHost = hostLower == 'cityswim.ua' ||
+        hostLower == 'www.cityswim.ua' ||
+        hostLower == 'cityswim.at' ||
+        hostLower == 'www.cityswim.at' ||
+        hostLower == 'cityswim.app' ||
+        hostLower == 'www.cityswim.app';
+    if (isKnownWebHost) {
+      final rawPath = uri.path.trim().isEmpty ? '/' : uri.path.trim();
+      final isAustriaHost =
+          hostLower == 'cityswim.at' || hostLower == 'www.cityswim.at';
+      final isRootOrRegisterWithoutBranch =
+          (rawPath == '/' || rawPath == '/register') &&
+              !uri.queryParameters.containsKey('branch') &&
+              isAustriaHost;
+      if (isRootOrRegisterWithoutBranch) {
+        final mergedQuery = Map<String, String>.from(uri.queryParameters)
+          ..['branch'] = 'vienna';
+        return Uri(path: rawPath, queryParameters: mergedQuery).toString();
+      }
+      return uri.hasQuery ? '$rawPath?${uri.query}' : rawPath;
+    }
   }
 
   return null;
@@ -99,7 +118,9 @@ String? resolveRouteGuardRedirect({
   final isPublicRoute = loc == '/' ||
       loc == '/register' ||
       loc.startsWith('/register/') ||
-      loc == '/password-recovery';
+      loc == '/password-recovery' ||
+      loc == '/privacy' ||
+      loc == '/terms';
 
   if (isPublicRoute) {
     return null;
@@ -226,6 +247,18 @@ final goRouterProvider = Provider<GoRouter>((ref) {
           final initialLogin = state.uri.queryParameters['initialLogin'] ?? '';
           return PasswordRecoveryScreen(initialLogin: initialLogin);
         },
+      ),
+      GoRoute(
+        path: '/privacy',
+        builder: (context, state) => const LegalDocumentScreen(
+          initialType: LegalDocumentType.privacy,
+        ),
+      ),
+      GoRoute(
+        path: '/terms',
+        builder: (context, state) => const LegalDocumentScreen(
+          initialType: LegalDocumentType.terms,
+        ),
       ),
       GoRoute(
         path: '/onboarding',

@@ -1026,6 +1026,75 @@ class AuthController extends _$AuthController {
     }
   }
 
+  /// Permanently deletes the signed-in client (`parent`) account via `authGateway`
+  /// (Apple App Store Guideline 5.1.1(v) & Google Play Account Deletion compliance).
+  Future<void> deleteOwnAccount() async {
+    final currentUser = state;
+    if (currentUser != null && currentUser.role != UserRole.parent) {
+      throw Exception(AuthErrorLocalizer.trKey('auth.err_permission_denied'));
+    }
+
+    _isLoggingOut = true;
+    try {
+      final canCallGateway = AuthGatewayClient.debugTransportOverride != null ||
+          (Firebase.apps.isNotEmpty &&
+              FirebaseAuth.instance.currentUser != null &&
+              !FirebaseAuth.instance.currentUser!.isAnonymous);
+
+      bool handledByServer = false;
+      if (canCallGateway) {
+        handledByServer = await AuthGatewayClient.deleteOwnAccount();
+      }
+
+      if (!handledByServer && Firebase.apps.isNotEmpty) {
+        final fbUser = FirebaseAuth.instance.currentUser;
+        final targetId = currentUser?.id ?? fbUser?.uid;
+        if (targetId != null && targetId.trim().isNotEmpty) {
+          try {
+            await FirebaseFirestore.instance
+                .collection('users')
+                .doc(targetId.trim())
+                .delete();
+          } catch (_) {}
+        }
+        try {
+          await fbUser?.delete();
+        } catch (_) {}
+      }
+
+      state = null;
+      await _syncRoleToPrefs(null);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('mockUserId');
+      await prefs.remove('clientId');
+      await prefs.remove('userName');
+      await prefs.remove('cachedUserJson');
+      await prefs.remove('needsOnboarding');
+      await prefs.remove('userRole');
+      await prefs.remove('last_fcm_device_token');
+
+      if (Firebase.apps.isNotEmpty) {
+        try {
+          await FirebaseMessaging.instance
+              .deleteToken()
+              .timeout(const Duration(seconds: 2));
+        } catch (_) {}
+        try {
+          await FirebaseAuth.instance
+              .signOut()
+              .timeout(const Duration(seconds: 3));
+        } catch (_) {}
+        try {
+          await GoogleSignIn.instance
+              .signOut()
+              .timeout(const Duration(seconds: 3));
+        } catch (_) {}
+      }
+    } finally {
+      _isLoggingOut = false;
+    }
+  }
+
   Future<void> updateAvatar(
     Uint8List bytes, {
     VoidCallback? onSuccess,

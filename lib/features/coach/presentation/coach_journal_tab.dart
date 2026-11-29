@@ -288,6 +288,17 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
       }
     } catch (e) {
       debugPrint('Error toggling attendance: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'coach.attendance_save_error'.tr(namedArgs: {'error': '$e'}),
+            ),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
     }
   }
 

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:swimming_school_app/features/auth/models/app_user.dart';
+import 'package:swimming_school_app/features/tenancy/models/branch_config.dart';
 
 class CreateClassCoachDropdown extends StatelessWidget {
   final AppUser? value;
@@ -743,7 +744,10 @@ class CreateClassRecurringBanner extends StatelessWidget {
                   'admin.recurring_banner_desc'.tr(namedArgs: {
                     'weekdays': weekdaysSummary,
                     'time': timeStr,
-                    'lane': selectedLane,
+                    'lane': BranchConfig.translatePoolOrLane(
+                      selectedLane,
+                      context.locale.languageCode,
+                    ),
                     'count': countFormatted,
                     'period': durationPeriodSummary,
                   }),

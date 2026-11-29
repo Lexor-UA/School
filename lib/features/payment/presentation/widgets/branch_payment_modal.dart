@@ -73,6 +73,7 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
   String? _activeLiqPayOrderId;
   String? _activeCheckoutUrl;
   bool _hasLaunchedCheckout = false;
+  bool _preferManualIbanInKyiv = false;
   StreamSubscription<Map<String, dynamic>?>? _liqPayOrderSub;
 
   @override
@@ -175,8 +176,9 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
             .firstOrNull ??
         BranchInvitationService.getRegisteredBranch(widget.package.branchId);
     final isVienna = widget.package.branchId == 'vienna';
-    final useOnlineLiqPay = widget.package.branchId == 'kyiv' &&
+    final canUseOnlineLiqPay = widget.package.branchId == 'kyiv' &&
         paymentConfig.provider.toLowerCase() == 'liqpay';
+    final useOnlineLiqPay = canUseOnlineLiqPay && !_preferManualIbanInKyiv;
     final isBankTransferBranch = !useOnlineLiqPay;
     final branchFlag = branchObj?.flagEmoji ?? (isVienna ? '🇦🇹' : '🇺🇦');
     final branchTitle = isVienna
@@ -370,7 +372,100 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
         ),
         const SizedBox(height: 18),
 
-        // Checkout content: LiqPay Online for Kyiv, Bank Transfer for Vienna & all 3rd+ branches
+        if (canUseOnlineLiqPay) ...[
+          Container(
+            padding: const EdgeInsets.all(4),
+            margin: const EdgeInsets.only(bottom: 14),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF071A2E) : const Color(0xFFF1F5F9),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: isDark
+                    ? const Color(0xFF00E5FF).withValues(alpha: 0.22)
+                    : const Color(0xFFCBD5E1),
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _preferManualIbanInKyiv = false);
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      decoration: BoxDecoration(
+                        gradient: !_preferManualIbanInKyiv
+                            ? const LinearGradient(
+                                colors: [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                              )
+                            : null,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: Text(
+                            'payment.mode_liqpay_online'.tr(),
+                            style: TextStyle(
+                              color: !_preferManualIbanInKyiv
+                                  ? Colors.white
+                                  : (isDark ? Colors.white70 : const Color(0xFF475569)),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _preferManualIbanInKyiv = true);
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      decoration: BoxDecoration(
+                        gradient: _preferManualIbanInKyiv
+                            ? const LinearGradient(
+                                colors: [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                              )
+                            : null,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: Text(
+                            'payment.mode_iban_transfer'.tr(),
+                            style: TextStyle(
+                              color: _preferManualIbanInKyiv
+                                  ? Colors.white
+                                  : (isDark ? Colors.white70 : const Color(0xFF475569)),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+
+        // Checkout content: LiqPay Online for Kyiv, Bank Transfer for Vienna & IBAN mode
         if (useOnlineLiqPay)
           _buildKyivLiqPaySection(context, currentTheme, isDark, paymentConfig)
         else ...[
@@ -472,7 +567,7 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
                       ? paymentConfig.legalEntityDetails['iban']!
                       : (isVienna
                           ? 'AT891400000910262955'
-                          : (widget.package.branchId == 'kyiv' ? 'UA82305299000002600123456789' : '—')),
+                          : (widget.package.branchId == 'kyiv' ? 'UA903052990000026002015019742' : '—')),
                   icon: LucideIcons.creditCard,
                   isMonospace: true,
                   isHighlight: true,

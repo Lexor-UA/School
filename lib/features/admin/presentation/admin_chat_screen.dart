@@ -78,6 +78,7 @@ class _AdminChatScreenState extends ConsumerState<AdminChatScreen> {
         clientAvatar: '',
         senderId: 'admin',
         text: text,
+        type: _dialogType,
         branchId: branchId,
       );
     } catch (e) {
@@ -163,6 +164,7 @@ class _AdminChatScreenState extends ConsumerState<AdminChatScreen> {
         senderId: 'admin',
         text: caption,
         imageUrl: imageUrl,
+        type: _dialogType,
         branchId: branchId,
       );
 
@@ -194,6 +196,22 @@ class _AdminChatScreenState extends ConsumerState<AdminChatScreen> {
 
   String get _effectiveDialogId =>
       (widget.dialogId != null && widget.dialogId!.isNotEmpty) ? widget.dialogId! : widget.clientId;
+
+  String get _dialogType {
+    final idLower = _effectiveDialogId.toLowerCase();
+    final clientLower = widget.clientId.toLowerCase();
+    final nameLower = widget.clientName.toLowerCase();
+    if (idLower.startsWith('recovery_') ||
+        clientLower.startsWith('recovery_') ||
+        nameLower.contains('відновлення') ||
+        nameLower.contains('🔑')) {
+      return 'recovery';
+    }
+    if (widget.coachId != null && widget.coachId!.trim().isNotEmpty) {
+      return 'coach_client';
+    }
+    return 'support';
+  }
 
   @override
   void initState() {

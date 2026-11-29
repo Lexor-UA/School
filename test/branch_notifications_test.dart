@@ -143,7 +143,7 @@ void main() {
       );
       expect(notifUk.branchId, equals('kyiv'));
       expect(notifUk.message, contains('18:30 (за Києвом)'));
-      expect(notifUk.message, contains('CitySwim Kyiv Center'));
+      expect(notifUk.message, contains('СК «Драгоманова»'));
 
       final notifEn = BranchNotificationService.createReminder24h(
         groupClass: kyivClass,
@@ -151,7 +151,7 @@ void main() {
         language: 'en',
       );
       expect(notifEn.message, contains('18:30 (Kyiv)'));
-      expect(notifEn.message, contains('CitySwim Kyiv Center'));
+      expect(notifEn.message, contains('SC Drahomanova'));
     });
 
     test('Schedule Change Notification: Formats localized date and time in branch timezone', () {

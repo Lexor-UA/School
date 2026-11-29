@@ -647,7 +647,18 @@ class SubscriptionController extends _$SubscriptionController {
 
           if (resolvedUserId != null) {
             explicitUserId = resolvedUserId;
-            final userSubs = state.where((s) => s.userId == resolvedUserId).toList();
+            var userSubs = state.where((s) => s.userId == resolvedUserId).toList();
+            if (userSubs.isEmpty) {
+              try {
+                final fsSubs = await FirebaseFirestore.instance
+                    .collection('subscriptions')
+                    .where('userId', isEqualTo: resolvedUserId)
+                    .get();
+                userSubs = fsSubs.docs
+                    .map((d) => Subscription.fromJson({'id': d.id, ...d.data()}))
+                    .toList();
+              } catch (_) {}
+            }
             if (userSubs.isNotEmpty) {
               try {
                 targetSub = userSubs.firstWhere(

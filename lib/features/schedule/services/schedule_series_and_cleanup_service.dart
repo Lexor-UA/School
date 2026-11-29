@@ -16,7 +16,9 @@ class ScheduleSeriesAndCleanupService {
   const ScheduleSeriesAndCleanupService._();
 
   static Future<({List<String> deletedIds, int count})>
-  cleanupDuplicateClassesInFirestore() async {
+  cleanupDuplicateClassesInFirestore({
+    Set<String>? allowedBranchIds,
+  }) async {
     final firestore = FirebaseFirestore.instance;
     final snap = await firestore
         .collection('classes')
@@ -28,6 +30,11 @@ class ScheduleSeriesAndCleanupService {
               .toIso8601String(),
         )
         .get();
+
+    final normalizedAllowed = allowedBranchIds
+        ?.map((b) => b.trim().toLowerCase())
+        .where((b) => b.isNotEmpty)
+        .toSet();
 
     final List<GroupClass> parsed = [];
     for (final doc in snap.docs) {
@@ -44,7 +51,15 @@ class ScheduleSeriesAndCleanupService {
               .toDate()
               .toIso8601String();
         }
-        parsed.add(GroupClass.fromJson(data));
+        final gc = GroupClass.fromJson(data);
+        if (normalizedAllowed != null && normalizedAllowed.isNotEmpty) {
+          final docBranch =
+              (gc.branchId.isEmpty ? 'kyiv' : gc.branchId).trim().toLowerCase();
+          if (!normalizedAllowed.contains(docBranch)) {
+            continue;
+          }
+        }
+        parsed.add(gc);
       } catch (_) {}
     }
 

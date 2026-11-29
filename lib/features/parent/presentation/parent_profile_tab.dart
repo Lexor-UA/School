@@ -9,6 +9,7 @@ import 'package:swimming_school_app/core/router/app_router.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
 import 'package:swimming_school_app/features/auth/models/app_user.dart';
+import 'package:swimming_school_app/features/auth/utils/auth_error_localizer.dart';
 import 'package:swimming_school_app/features/parent/controllers/children_controller.dart';
 import 'package:swimming_school_app/features/parent/controllers/parent_notifications_controller.dart';
 import 'package:swimming_school_app/features/parent/presentation/parent_main.dart';
@@ -18,6 +19,7 @@ import 'package:swimming_school_app/features/parent/presentation/widgets/parent_
 import 'package:swimming_school_app/features/schedule/controllers/schedule_controller.dart';
 import 'package:swimming_school_app/features/schedule/models/group_class.dart';
 import 'package:swimming_school_app/shared/widgets/avatar_picker.dart';
+import 'package:swimming_school_app/shared/widgets/legal_documents_sheet.dart';
 import 'package:swimming_school_app/shared/widgets/theme_header_button.dart';
 
 export 'package:swimming_school_app/features/parent/presentation/widgets/parent_family_access_section.dart'
@@ -225,11 +227,23 @@ class ParentProfileTab extends ConsumerWidget {
                   ),
                   Padding(
                     padding: EdgeInsets.only(top: isCompact ? 10 : 20),
-                    child: _buildLogoutFooter(
-                      context,
-                      ref,
-                      isDark,
-                      isCompact: isCompact,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _buildLogoutFooter(
+                          context,
+                          ref,
+                          isDark,
+                          isCompact: isCompact,
+                        ),
+                        const SizedBox(height: 10),
+                        _buildAccountDeletionAndLegalFooter(
+                          context,
+                          ref,
+                          isDark,
+                          textSubColor,
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -792,6 +806,182 @@ class ParentProfileTab extends ConsumerWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAccountDeletionAndLegalFooter(
+    BuildContext context,
+    WidgetRef ref,
+    bool isDark,
+    Color subColor,
+  ) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        TextButton.icon(
+          onPressed: () {
+            HapticFeedback.lightImpact();
+            _confirmDeleteAccount(context, ref, isDark);
+          },
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            minimumSize: const Size(0, 34),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          icon: Icon(
+            LucideIcons.trash2,
+            size: 14,
+            color: isDark
+                ? const Color(0xFFFB7185).withValues(alpha: 0.85)
+                : const Color(0xFFE11D48).withValues(alpha: 0.85),
+          ),
+          label: Text(
+            'parent.delete_account_btn'.tr(),
+            style: TextStyle(
+              color: isDark
+                  ? const Color(0xFFFB7185).withValues(alpha: 0.90)
+                  : const Color(0xFFE11D48).withValues(alpha: 0.90),
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        const SizedBox(height: 2),
+        LegalLinksFooter(
+          textColor: subColor.withValues(alpha: 0.85),
+          dotColor: subColor.withValues(alpha: 0.60),
+          fontSize: 11.5,
+          showUnderline: true,
+        ),
+      ],
+    );
+  }
+
+  void _confirmDeleteAccount(
+    BuildContext context,
+    WidgetRef ref,
+    bool isDark,
+  ) {
+    bool isDeleting = false;
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) => AlertDialog(
+          backgroundColor: isDark ? const Color(0xFF0F1E32) : Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(
+              color: isDark
+                  ? const Color(0xFFF43F5E).withValues(alpha: 0.35)
+                  : const Color(0xFFFECDD3),
+            ),
+          ),
+          title: Row(
+            children: [
+              const Icon(
+                LucideIcons.triangleAlert,
+                color: Color(0xFFE11D48),
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'parent.delete_account_title'.tr(),
+                  style: TextStyle(
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          content: Text(
+            'parent.delete_account_message'.tr(),
+            style: TextStyle(
+              color: isDark ? Colors.white70 : const Color(0xFF475569),
+              fontSize: 13.5,
+              height: 1.4,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: isDeleting ? null : () => Navigator.pop(dialogCtx),
+              child: Text(
+                'parent.cancel'.tr(),
+                style: TextStyle(
+                  color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                ),
+              ),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFE11D48),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              onPressed: isDeleting
+                  ? null
+                  : () async {
+                      setDialogState(() => isDeleting = true);
+                      final tabNotifier = ref.read(parentTabProvider.notifier);
+                      final router = ref.read(goRouterProvider);
+                      final authNotifier =
+                          ref.read(authControllerProvider.notifier);
+                      final messenger = ScaffoldMessenger.of(context);
+                      final langCode = context.locale.languageCode;
+                      try {
+                        await authNotifier.deleteOwnAccount();
+                        if (dialogCtx.mounted) {
+                          Navigator.pop(dialogCtx);
+                        }
+                        tabNotifier.setTab(0);
+                        router.go('/?skipSplash=true');
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text('parent.delete_account_success'.tr()),
+                            backgroundColor: const Color(0xFF10B981),
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      } catch (e) {
+                        if (dialogCtx.mounted) {
+                          setDialogState(() => isDeleting = false);
+                        }
+                        final cleanErr = AuthErrorLocalizer.localize(
+                          e,
+                          languageCode: langCode,
+                        );
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'parent.delete_account_error'.tr(
+                                namedArgs: {'error': cleanErr},
+                              ),
+                            ),
+                            backgroundColor: Colors.redAccent,
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      }
+                    },
+              child: isDeleting
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Text('parent.delete_account_confirm_btn'.tr()),
+            ),
+          ],
         ),
       ),
     );

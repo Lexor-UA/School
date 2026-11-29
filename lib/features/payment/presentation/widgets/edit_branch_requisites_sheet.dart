@@ -36,12 +36,16 @@ class EditBranchRequisitesSheet extends ConsumerStatefulWidget {
 
 class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisitesSheet> {
   late String _selectedBranchId;
+  late String _selectedProvider;
   late TextEditingController _companyController;
   late TextEditingController _taxIdController;
   late TextEditingController _taxIdLabelController;
   late TextEditingController _ibanController;
   late TextEditingController _bankNameController;
   late TextEditingController _addressController;
+  late TextEditingController _contactPhoneController;
+  late TextEditingController _contactEmailController;
+  late TextEditingController _websiteController;
   bool _isSaving = false;
   String? _hydratedBranchId;
   String? _errorMessage;
@@ -60,12 +64,16 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
         widget.initialBranchId ??
         tenancyState.activeBranchId ??
         'kyiv';
+    _selectedProvider = _selectedBranchId == 'kyiv' ? 'liqpay' : 'bank_transfer';
     _companyController = TextEditingController();
     _taxIdController = TextEditingController();
     _taxIdLabelController = TextEditingController();
     _ibanController = TextEditingController();
     _bankNameController = TextEditingController();
     _addressController = TextEditingController();
+    _contactPhoneController = TextEditingController();
+    _contactEmailController = TextEditingController();
+    _websiteController = TextEditingController();
 
     _loadConfigForBranch(_selectedBranchId);
   }
@@ -82,7 +90,12 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
     return branchId == 'vienna' ? 'UID-Nummer' : 'ЄДРПОУ';
   }
 
-  void _applyConfigDetails(String branchId, Map<String, String> details) {
+  void _applyConfigDetails(String branchId, BranchPaymentConfig config) {
+    final details = config.legalEntityDetails;
+    final normProv = config.provider.trim().toLowerCase();
+    _selectedProvider = branchId == 'kyiv'
+        ? (normProv == 'bank_transfer' ? 'bank_transfer' : 'liqpay')
+        : (normProv == 'liqpay' ? 'bank_transfer' : normProv);
     _companyController.text = details['companyName'] ?? '';
     _taxIdController.text = details['taxId'] ?? '';
     _taxIdLabelController.text = (details['taxIdLabel'] ?? '').trim().isNotEmpty
@@ -91,24 +104,32 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
     _ibanController.text = details['iban'] ?? '';
     _bankNameController.text = details['bankName'] ?? '';
     _addressController.text = details['address'] ?? '';
+    _contactPhoneController.text = details['contactPhone'] ??
+        (branchId == 'vienna' ? '+4367763148001' : '+380672032273');
+    _contactEmailController.text = details['contactEmail'] ??
+        (branchId == 'vienna' ? 'info@cityswim.at' : 'info@cityswim.ua');
+    _websiteController.text = details['websiteUrl'] ??
+        (branchId == 'vienna' ? 'https://cityswim.at' : 'https://cityswim.ua');
   }
 
   void _loadConfigForBranch(String branchId) {
     _hydratedBranchId = null;
     final cachedAsync = ref.read(branchPaymentConfigStreamProvider(branchId));
     if (cachedAsync.hasValue && cachedAsync.value != null) {
-      _applyConfigDetails(branchId, cachedAsync.value!.legalEntityDetails);
+      _applyConfigDetails(branchId, cachedAsync.value!);
       _hydratedBranchId = branchId;
       return;
     }
 
     final fallback = ref.read(branchPaymentServiceProvider).getPaymentConfig(branchId);
-    _applyConfigDetails(branchId, fallback.legalEntityDetails);
+    _applyConfigDetails(branchId, fallback);
 
     ref.read(branchPaymentServiceProvider).getPaymentConfigAsync(branchId).then((remoteCfg) {
       if (!mounted || _isSaving || _selectedBranchId != branchId || _hydratedBranchId == branchId) return;
-      _applyConfigDetails(branchId, remoteCfg.legalEntityDetails);
-      _hydratedBranchId = branchId;
+      setState(() {
+        _applyConfigDetails(branchId, remoteCfg);
+        _hydratedBranchId = branchId;
+      });
     });
   }
 
@@ -120,6 +141,9 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
     _ibanController.dispose();
     _bankNameController.dispose();
     _addressController.dispose();
+    _contactPhoneController.dispose();
+    _contactEmailController.dispose();
+    _websiteController.dispose();
     super.dispose();
   }
 
@@ -130,6 +154,9 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
     final taxId = _taxIdController.text.trim();
     final taxLabel = _taxIdLabelController.text.trim();
     final address = _addressController.text.trim();
+    final contactPhone = _contactPhoneController.text.trim();
+    final contactEmail = _contactEmailController.text.trim();
+    final websiteUrl = _websiteController.text.trim();
 
     if (company.isEmpty || iban.isEmpty) {
       setState(() {
@@ -154,8 +181,18 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
           ? taxLabel
           : _defaultTaxLabelForBranch(_selectedBranchId);
       updatedDetails['address'] = address;
+      if (contactPhone.isNotEmpty) updatedDetails['contactPhone'] = contactPhone;
+      if (contactEmail.isNotEmpty) updatedDetails['contactEmail'] = contactEmail;
+      if (websiteUrl.isNotEmpty) updatedDetails['websiteUrl'] = websiteUrl;
 
-      final updatedConfig = baseConfig.copyWith(legalEntityDetails: updatedDetails);
+      final resolvedGatewayName = _selectedProvider == 'liqpay'
+          ? 'LiqPay'
+          : (_selectedProvider == 'stripe' ? 'Stripe' : 'BankTransfer');
+      final updatedConfig = baseConfig.copyWith(
+        provider: _selectedProvider,
+        gatewayName: resolvedGatewayName,
+        legalEntityDetails: updatedDetails,
+      );
       await ref.read(branchPaymentServiceProvider).savePaymentConfig(updatedConfig);
 
       final admin = ref.read(authControllerProvider);
@@ -163,6 +200,7 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
         await logAdminAction(
           'Оновлено банківські реквізити філії $_selectedBranchId (IBAN: $iban)',
           admin.id,
+          branchId: _selectedBranchId,
         );
       }
 
@@ -198,8 +236,10 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
     ref.listen(branchPaymentConfigStreamProvider(_selectedBranchId), (prev, next) {
       next.whenData((cfg) {
         if (!_isSaving && _hydratedBranchId != _selectedBranchId) {
-          _applyConfigDetails(_selectedBranchId, cfg.legalEntityDetails);
-          _hydratedBranchId = _selectedBranchId;
+          setState(() {
+            _applyConfigDetails(_selectedBranchId, cfg);
+            _hydratedBranchId = _selectedBranchId;
+          });
         }
       });
     });
@@ -245,43 +285,47 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: isDark
-                                    ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
-                                    : const [Color(0xFF0284C7), Color(0xFF0369A1)],
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: isDark
+                                      ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                                      : const [Color(0xFF0284C7), Color(0xFF0369A1)],
+                                ),
+                                borderRadius: BorderRadius.circular(12),
                               ),
-                              borderRadius: BorderRadius.circular(12),
+                              child: const Icon(LucideIcons.landmark, color: Colors.white, size: 20),
                             ),
-                            child: const Icon(LucideIcons.landmark, color: Colors.white, size: 20),
-                          ),
-                          const SizedBox(width: 12),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'payment.req_sheet_title'.tr(),
-                                style: TextStyle(
-                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w800,
-                                ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'payment.req_sheet_title'.tr(),
+                                    style: TextStyle(
+                                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  Text(
+                                    'payment.req_sheet_subtitle'.tr(),
+                                    style: TextStyle(
+                                      color: isDark ? const Color(0xFFB0D4EC) : const Color(0xFF64748B),
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              Text(
-                                'payment.req_sheet_subtitle'.tr(),
-                                style: TextStyle(
-                                  color: isDark ? const Color(0xFFB0D4EC) : const Color(0xFF64748B),
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                            ),
+                          ],
+                        ),
                       ),
                       IconButton(
                         icon: const Icon(LucideIcons.x, size: 20),
@@ -390,6 +434,67 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
                       ),
                     ],
 
+                    // Independent Payment System Selector per Country/Region
+                    Text(
+                      'payment.req_payment_system_label'.tr(),
+                      style: TextStyle(
+                        color: isDark ? const Color(0xFFB0D4EC) : const Color(0xFF475569),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF0A2238) : const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: isDark
+                              ? const Color(0xFF00E5FF).withValues(alpha: 0.20)
+                              : const Color(0xFFCBD5E1),
+                        ),
+                      ),
+                      child: Row(
+                        children: _selectedBranchId == 'kyiv'
+                            ? [
+                                Expanded(
+                                  child: _buildProviderOptionChip(
+                                    value: 'liqpay',
+                                    label: 'payment.mode_liqpay_online'.tr(),
+                                    isDark: isDark,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: _buildProviderOptionChip(
+                                    value: 'bank_transfer',
+                                    label: 'payment.mode_iban_transfer'.tr(),
+                                    isDark: isDark,
+                                  ),
+                                ),
+                              ]
+                            : [
+                                Expanded(
+                                  child: _buildProviderOptionChip(
+                                    value: 'bank_transfer',
+                                    label: 'SEPA / IBAN',
+                                    isDark: isDark,
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: _buildProviderOptionChip(
+                                    value: 'stripe',
+                                    label: 'Stripe / SEPA',
+                                    isDark: isDark,
+                                  ),
+                                ),
+                              ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+
                     _buildField(
                       label: 'payment.req_company_field'.tr(),
                       controller: _companyController,
@@ -434,7 +539,9 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
                       currentTheme: currentTheme,
                       isDark: isDark,
                       isMonospace: true,
-                      hint: _selectedBranchId == 'vienna' ? 'AT891400000910262955' : 'UA82305299000002600123456789',
+                      hint: _selectedBranchId == 'vienna'
+                          ? 'AT891400000910262955'
+                          : 'UA903052990000026002015019742',
                     ),
                     const SizedBox(height: 12),
 
@@ -444,7 +551,9 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
                       icon: LucideIcons.landmark,
                       currentTheme: currentTheme,
                       isDark: isDark,
-                      hint: _selectedBranchId == 'vienna' ? 'Erste Bank' : 'АТ КБ "ПриватБанк"',
+                      hint: _selectedBranchId == 'vienna'
+                          ? 'BAWAG P.S.K., Austria'
+                          : 'АТ КБ «ПРИВАТБАНК»',
                     ),
                     const SizedBox(height: 12),
 
@@ -454,6 +563,49 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
                       icon: LucideIcons.mapPin,
                       currentTheme: currentTheme,
                       isDark: isDark,
+                    ),
+                    const SizedBox(height: 12),
+
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildField(
+                            label: 'payment.req_phone_field'.tr(),
+                            controller: _contactPhoneController,
+                            icon: LucideIcons.phone,
+                            currentTheme: currentTheme,
+                            isDark: isDark,
+                            hint: _selectedBranchId == 'vienna'
+                                ? '+4367763148001'
+                                : '+380672032273',
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _buildField(
+                            label: 'Email',
+                            controller: _contactEmailController,
+                            icon: LucideIcons.mail,
+                            currentTheme: currentTheme,
+                            isDark: isDark,
+                            hint: _selectedBranchId == 'vienna'
+                                ? 'info@cityswim.at'
+                                : 'info@cityswim.ua',
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+
+                    _buildField(
+                      label: 'payment.req_website_field'.tr(),
+                      controller: _websiteController,
+                      icon: LucideIcons.globe,
+                      currentTheme: currentTheme,
+                      isDark: isDark,
+                      hint: _selectedBranchId == 'vienna'
+                          ? 'https://cityswim.at'
+                          : 'https://cityswim.ua',
                     ),
                     const SizedBox(height: 22),
 
@@ -522,6 +674,48 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
     );
   }
 
+  Widget _buildProviderOptionChip({
+    required String value,
+    required String label,
+    required bool isDark,
+  }) {
+    final isSelected = _selectedProvider == value;
+    return InkWell(
+      borderRadius: BorderRadius.circular(11),
+      onTap: () {
+        HapticFeedback.selectionClick();
+        setState(() => _selectedProvider = value);
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+        decoration: BoxDecoration(
+          gradient: isSelected
+              ? const LinearGradient(
+                  colors: [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                )
+              : null,
+          borderRadius: BorderRadius.circular(11),
+        ),
+        child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: TextStyle(
+                color: isSelected
+                    ? Colors.white
+                    : (isDark ? const Color(0xFFB0D4EC) : const Color(0xFF64748B)),
+                fontSize: 12,
+                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildBranchTab({
     required String id,
     required String label,
@@ -562,14 +756,21 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
               : null,
         ),
         child: Center(
-          child: Text(
-            label,
-            style: TextStyle(
-              color: isSelected
-                  ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                  : (isDark ? const Color(0xFFB0D4EC) : const Color(0xFF64748B)),
-              fontSize: 12,
-              fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: TextStyle(
+                  color: isSelected
+                      ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                      : (isDark ? const Color(0xFFB0D4EC) : const Color(0xFF64748B)),
+                  fontSize: 12,
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                ),
+              ),
             ),
           ),
         ),

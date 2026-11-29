@@ -436,7 +436,14 @@ class BranchPaymentService {
 
       if (effectivePaymentId != null && effectivePaymentId.isNotEmpty) {
         final payRef = _db.collection('payments').doc(effectivePaymentId);
+        final orgId = data['organizationId'] as String? ??
+            data['organization_id'] as String? ??
+            'cityswim';
         batch.set(payRef, {
+          'branchId': branchId,
+          'branch_id': branchId,
+          'organizationId': orgId,
+          'organization_id': orgId,
           'status': 'completed',
           'confirmedAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));

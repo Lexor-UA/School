@@ -9,6 +9,7 @@ import 'package:swimming_school_app/features/admin/controllers/admin_dashboard_c
 import 'package:swimming_school_app/features/subscription/models/subscription.dart';
 import 'package:swimming_school_app/features/subscription/models/subscription_discount.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
+import 'package:swimming_school_app/features/tenancy/models/branch.dart';
 
 void showAddSubscriptionDialog({
   required BuildContext context,
@@ -99,6 +100,25 @@ void showAddSubscriptionDialog({
     return results;
   }
 
+  Branch resolveTargetClientBranch() {
+    final tenancy = ref.read(tenancyControllerProvider);
+    final fallbackBranch = ref.read(effectiveBranchProvider);
+    final userDocs = ref.read(adminAllUsersDocsProvider).value;
+    if (userDocs != null) {
+      for (final doc in userDocs) {
+        if (doc.id == clientId || effectiveParentIds.contains(doc.id)) {
+          final bId = (doc.data()['branchId'] as String?)?.trim();
+          if (bId != null && bId.isNotEmpty) {
+            for (final b in tenancy.availableBranches) {
+              if (b.id == bId) return b;
+            }
+          }
+        }
+      }
+    }
+    return fallbackBranch;
+  }
+
   final initialServices = getFilteredServices(selectedOwner);
   String selectedService = initialServices.isNotEmpty ? initialServices.first['name'] : services.first['name'];
 
@@ -112,7 +132,7 @@ void showAddSubscriptionDialog({
             selectedService = availableServices.first['name'];
           }
           final ownerAge = getOwnerAge(selectedOwner);
-          final effectiveBranchPreview = ref.read(effectiveBranchProvider);
+          final effectiveBranchPreview = resolveTargetClientBranch();
           final selectedServiceMap = availableServices.firstWhere(
             (s) => s['name'] == selectedService,
             orElse: () => services.first,
@@ -142,10 +162,11 @@ void showAddSubscriptionDialog({
               'admin.assign_subscription'.tr(),
               style: TextStyle(color: isDark ? Colors.white : const Color(0xFF0F172A), fontWeight: FontWeight.bold),
             ),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                 Text(
                   'admin.subscription_label'.tr(),
                   style: TextStyle(
@@ -288,7 +309,8 @@ void showAddSubscriptionDialog({
                       ],
                     ),
                   ),
-              ],
+                ],
+              ),
             ),
             actions: [
               TextButton(
@@ -301,6 +323,7 @@ void showAddSubscriptionDialog({
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                  foregroundColor: isDark ? const Color(0xFF041E3A) : Colors.white,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
                 onPressed: () async {
@@ -352,7 +375,20 @@ void showAddSubscriptionDialog({
                             : basePrice)
                         .toDouble();
 
-                    final effectiveBranch = ref.read(effectiveBranchProvider);
+                    var effectiveBranch = resolveTargetClientBranch();
+                    try {
+                      final clientDoc = await db.collection('users').doc(clientId).get();
+                      final docBranchId = (clientDoc.data()?['branchId'] as String?)?.trim();
+                      if (docBranchId != null && docBranchId.isNotEmpty) {
+                        final available = ref.read(tenancyControllerProvider).availableBranches;
+                        for (final b in available) {
+                          if (b.id == docBranchId) {
+                            effectiveBranch = b;
+                            break;
+                          }
+                        }
+                      }
+                    } catch (_) {}
                     final paymentDocRef = db.collection('payments').doc();
                     final now = DateTime.now();
                     final selectedMember = findMember(selectedOwner);
@@ -424,7 +460,11 @@ void showAddSubscriptionDialog({
 
                     final admin = ref.read(authControllerProvider);
                     if (admin != null) {
-                      await logAdminAction('admin.log_sub_assigned'.tr(namedArgs: {'service': '${serviceDetails['name']}', 'owner': selectedOwner}), admin.id);
+                      await logAdminAction(
+                        'admin.log_sub_assigned'.tr(namedArgs: {'service': '${serviceDetails['name']}', 'owner': selectedOwner}),
+                        admin.id,
+                        branchId: effectiveBranch.id,
+                      );
                     }
                   } catch (e) {
                     debugPrint('Error assigning sub: $e');
@@ -438,7 +478,10 @@ void showAddSubscriptionDialog({
                 },
                 child: Text(
                   'admin.assign_btn'.tr(),
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                  style: TextStyle(
+                    color: isDark ? const Color(0xFF041E3A) : Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ],

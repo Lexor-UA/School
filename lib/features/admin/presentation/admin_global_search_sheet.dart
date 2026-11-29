@@ -22,6 +22,7 @@ import 'package:swimming_school_app/features/admin/controllers/admin_dashboard_c
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
 import 'package:swimming_school_app/features/auth/models/app_user.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
+import 'package:swimming_school_app/features/tenancy/models/branch_config.dart';
 
 class AdminGlobalSearchSheet extends ConsumerStatefulWidget {
   final int initialCategoryIndex;
@@ -689,6 +690,8 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
                 phone: d['phone'] ?? '',
                 loginId: d['loginId'] ?? '',
                 password: '••••••',
+                branchId: d['branchId'] as String?,
+                age: (d['age'] as num?)?.toInt(),
               );
             }),
           ],
@@ -911,6 +914,8 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
               phone: d['phone'] ?? '',
               loginId: d['loginId'] ?? '',
               password: '••••••',
+              branchId: d['branchId'] as String?,
+              age: (d['age'] as num?)?.toInt(),
             );
           }),
           const SizedBox(height: 14),
@@ -1003,7 +1008,11 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
     required String phone,
     required String loginId,
     String password = '1',
+    String? branchId,
+    int? age,
   }) {
+    final langCode = context.locale.languageCode;
+    final isLatinLang = langCode == 'en' || langCode == 'de';
     return Container(
       margin: const EdgeInsets.only(bottom: 9),
       decoration: BoxDecoration(
@@ -1070,7 +1079,7 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
           ),
           alignment: Alignment.center,
           child: Text(
-            _getInitials(name, 'К'),
+            _getInitials(name, isLatinLang ? 'C' : 'К'),
             style: const TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.w900,
@@ -1087,45 +1096,47 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
             fontWeight: FontWeight.bold,
           ),
         ),
-        subtitle: Row(
-          children: [
-            Text(
-              phone,
-              style: TextStyle(
-                color: _isDark ? const Color(0xFFB0D4EC) : _theme.textSecondary,
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            if (phone.isNotEmpty && loginId.isNotEmpty) ...[
-              Text(
-                ' • ',
-                style: TextStyle(
-                  color: _isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.6) : _theme.textMuted,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
+        subtitle: Text.rich(
+          TextSpan(
+            children: [
+              if (phone.isNotEmpty)
+                TextSpan(
+                  text: phone,
+                  style: TextStyle(
+                    color: _isDark ? const Color(0xFFB0D4EC) : _theme.textSecondary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
-              ),
+              if (phone.isNotEmpty && loginId.isNotEmpty)
+                TextSpan(
+                  text: ' • ',
+                  style: TextStyle(
+                    color: _isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.6) : _theme.textMuted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              if (loginId.isNotEmpty) ...[
+                TextSpan(
+                  text: 'admin.search_login_prefix'.tr(),
+                  style: TextStyle(
+                    color: _isDark ? const Color(0xFFB0D4EC).withValues(alpha: 0.70) : const Color(0xFF64748B),
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                TextSpan(
+                  text: loginId,
+                  style: TextStyle(
+                    color: _isDark ? const Color(0xFFE0F2FE) : const Color(0xFF0F172A),
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
             ],
-            if (loginId.isNotEmpty) ...[
-              Text(
-                'admin.search_login_prefix'.tr(),
-                style: TextStyle(
-                  color: _isDark ? const Color(0xFFB0D4EC).withValues(alpha: 0.70) : const Color(0xFF64748B),
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              Text(
-                loginId,
-                style: TextStyle(
-                  color: _isDark ? const Color(0xFFE0F2FE) : const Color(0xFF0F172A),
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ],
+          ),
         ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1206,8 +1217,10 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
                       clientId: clientId,
                       initialName: name,
                       initialPhone: phone,
+                      initialAge: age,
                       initialLoginId: loginId,
                       initialPassword: password,
+                      initialBranchId: branchId,
                     ),
                   );
                 },
@@ -1431,7 +1444,13 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
           ),
           alignment: Alignment.center,
           child: Text(
-            _getInitials(name, 'Т'),
+            _getInitials(
+              name,
+              (context.locale.languageCode == 'en' ||
+                      context.locale.languageCode == 'de')
+                  ? 'T'
+                  : 'Т',
+            ),
             style: const TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.w900,
@@ -1448,45 +1467,47 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
             fontWeight: FontWeight.bold,
           ),
         ),
-        subtitle: Row(
-          children: [
-            Text(
-              phone,
-              style: TextStyle(
-                color: _isDark ? const Color(0xFFB0D4EC) : _theme.textSecondary,
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            if (phone.isNotEmpty && loginId.isNotEmpty) ...[
-              Text(
-                ' • ',
-                style: TextStyle(
-                  color: _isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.6) : _theme.textMuted,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
+        subtitle: Text.rich(
+          TextSpan(
+            children: [
+              if (phone.isNotEmpty)
+                TextSpan(
+                  text: phone,
+                  style: TextStyle(
+                    color: _isDark ? const Color(0xFFB0D4EC) : _theme.textSecondary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
-              ),
+              if (phone.isNotEmpty && loginId.isNotEmpty)
+                TextSpan(
+                  text: ' • ',
+                  style: TextStyle(
+                    color: _isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.6) : _theme.textMuted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              if (loginId.isNotEmpty) ...[
+                TextSpan(
+                  text: 'admin.search_login_prefix'.tr(),
+                  style: TextStyle(
+                    color: _isDark ? const Color(0xFFB0D4EC).withValues(alpha: 0.70) : const Color(0xFF64748B),
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                TextSpan(
+                  text: loginId,
+                  style: TextStyle(
+                    color: _isDark ? const Color(0xFFE0F2FE) : const Color(0xFF0F172A),
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
             ],
-            if (loginId.isNotEmpty) ...[
-              Text(
-                'admin.search_login_prefix'.tr(),
-                style: TextStyle(
-                  color: _isDark ? const Color(0xFFB0D4EC).withValues(alpha: 0.70) : const Color(0xFF64748B),
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              Text(
-                loginId,
-                style: TextStyle(
-                  color: _isDark ? const Color(0xFFE0F2FE) : const Color(0xFF0F172A),
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ],
+          ),
         ),
         trailing: Container(
           width: 36,
@@ -1536,7 +1557,11 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
 
   Widget _buildClassResultRow(GroupClass cl) {
     final timeFormat = DateFormat('dd.MM HH:mm');
-    final timeStr = timeFormat.format(cl.startTime);
+    final timeStr = timeFormat.format(cl.branchStartTime);
+    final localizedLane = BranchConfig.translatePoolOrLane(
+      cl.lane,
+      context.locale.languageCode,
+    );
 
     return Container(
       margin: const EdgeInsets.only(bottom: 9),
@@ -1626,7 +1651,7 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'admin.search_coach_lane_row'.tr(namedArgs: {'coach': cl.coachName, 'lane': cl.lane}),
+                  'admin.search_coach_lane_row'.tr(namedArgs: {'coach': cl.coachName, 'lane': localizedLane}),
                   style: TextStyle(
                     color: _isDark ? const Color(0xFFB0D4EC) : _theme.textSecondary,
                     fontSize: 12,

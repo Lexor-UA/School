@@ -183,8 +183,8 @@ class AdminNearestClassCard extends ConsumerWidget {
     final currentTheme = ref.watch(appThemeControllerProvider);
     final isDark = currentTheme.isDark;
     final timeFormat = DateFormat('HH:mm');
-    final startTimeStr = timeFormat.format(nearest.startTime);
-    final endTimeStr = timeFormat.format(nearest.endTime);
+    final startTimeStr = timeFormat.format(nearest.branchStartTime);
+    final endTimeStr = timeFormat.format(nearest.branchEndTime);
     final occupancy = nearest.enrolledChildIds.length;
     final maxCapacity = nearest.maxCapacity;
     final percent = maxCapacity > 0 ? (occupancy / maxCapacity).clamp(0.0, 1.0) : 0.0;
@@ -620,7 +620,9 @@ class _StudentFacepileAvatar extends ConsumerWidget {
     final cached = ref.watch(
       adminStudentAvatarLookupProvider.select((map) => map[childId]),
     );
-    final initials = cached?.initials ?? 'У';
+    final lang = context.locale.languageCode;
+    final isLatin = lang == 'en' || lang == 'de';
+    final initials = cached?.initials ?? (isLatin ? 'S' : 'У');
     final avatarUrl = cached?.avatarUrl;
 
     if (avatarUrl != null &&

@@ -13,7 +13,7 @@ void main() {
 
       final happyland = config.locations.first;
       expect(happyland.id, equals('happyland'));
-      expect(happyland.name, equals('HappyLand'));
+      expect(happyland.name, equals('HappyLand Klosterneuburg'));
       expect(happyland.address, contains('Klosterneuburg'));
       expect(happyland.pools.length, equals(2));
 

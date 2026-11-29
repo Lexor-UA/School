@@ -33,6 +33,9 @@ class _BranchSelectorPillState extends ConsumerState<BranchSelectorPill> {
       isScrollControlled: true,
       builder: (ctx) {
         return Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(ctx).size.height * 0.85,
+          ),
           padding: EdgeInsets.only(
                 left: 20,
                 right: 20,
@@ -61,43 +64,45 @@ class _BranchSelectorPillState extends ConsumerState<BranchSelectorPill> {
                   ),
                 ],
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Top Grab Bar Handle
-                  Center(
-                    child: Container(
-                      width: 44,
-                      height: 4.5,
-                      decoration: BoxDecoration(
-                        color: isDark ? Colors.white.withValues(alpha: 0.2) : const Color(0xFFBAE6FD),
-                        borderRadius: BorderRadius.circular(3),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Top Grab Bar Handle
+                    Center(
+                      child: Container(
+                        width: 44,
+                        height: 4.5,
+                        decoration: BoxDecoration(
+                          color: isDark ? Colors.white.withValues(alpha: 0.2) : const Color(0xFFBAE6FD),
+                          borderRadius: BorderRadius.circular(3),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
+                    const SizedBox(height: 16),
 
-                  // Header
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  'tenancy.branches_title'.tr(),
-                                  style: TextStyle(
-                                    color: isDark ? Colors.white : currentTheme.textPrimary,
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.bold,
-                                    letterSpacing: 0.3,
+                    // Header
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      'tenancy.branches_title'.tr(),
+                                      style: TextStyle(
+                                        color: isDark ? Colors.white : currentTheme.textPrimary,
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.bold,
+                                        letterSpacing: 0.3,
+                                      ),
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: 8),
+                                  const SizedBox(width: 8),
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
                                   decoration: BoxDecoration(
@@ -203,7 +208,8 @@ class _BranchSelectorPillState extends ConsumerState<BranchSelectorPill> {
                   },
                 ),
                 const SizedBox(height: 12),
-              ],
+                ],
+              ),
             ),
           );
         },
@@ -410,12 +416,14 @@ class _BranchSelectorPillState extends ConsumerState<BranchSelectorPill> {
                   children: [
                     Row(
                       children: [
-                        Text(
-                          'tenancy.all_branches_option'.tr(),
-                          style: TextStyle(
-                            color: currentTheme.textPrimary,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
+                        Flexible(
+                          child: Text(
+                            'tenancy.all_branches_option'.tr(),
+                            style: TextStyle(
+                              color: currentTheme.textPrimary,
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -536,13 +544,16 @@ class _BranchSelectorPillState extends ConsumerState<BranchSelectorPill> {
           children: [
             Text(flag, style: const TextStyle(fontSize: 14)),
             const SizedBox(width: 7),
-            Text(
-              label,
-              style: TextStyle(
-                color: currentTheme.textPrimary,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.2,
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                style: TextStyle(
+                  color: currentTheme.textPrimary,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.2,
+                ),
               ),
             ),
           ],
@@ -626,13 +637,16 @@ class _BranchSelectorPillState extends ConsumerState<BranchSelectorPill> {
                       style: const TextStyle(fontSize: 15),
                     ),
                     const SizedBox(width: 7),
-                    Text(
-                      label,
-                      style: TextStyle(
-                        color: currentTheme.textPrimary,
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 0.2,
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        style: TextStyle(
+                          color: currentTheme.textPrimary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 0.2,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 6),

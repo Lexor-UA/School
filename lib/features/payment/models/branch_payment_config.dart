@@ -1,17 +1,16 @@
 import 'package:flutter/foundation.dart';
 
-/// Конфігурація платіжного шлюзу для конкретної філії (ТЗ п. 20, 21, 22)
-/// Архітектура забезпечує розділення провайдерів (LiqPay для Києва, Stripe для Відня)
-/// у безпечному тестовому режимі без підключення живих платіжних API.
+/// Конфігурація платіжного шлюзу та реквізитів для конкретної філії / країни.
+/// Забезпечує незалежні налаштування для України (UAH, LiqPay + IBAN) та Австрії (EUR, SEPA IBAN / Stripe).
 @immutable
 class BranchPaymentConfig {
   final String branchId;
   final String organizationId;
-  final String provider; // 'liqpay', 'stripe'
-  final String gatewayName; // 'LiqPay', 'Stripe'
+  final String provider; // 'liqpay', 'stripe', 'bank_transfer'
+  final String gatewayName; // 'LiqPay', 'Stripe', 'BankTransfer'
   final String currency; // 'UAH', 'EUR'
   final String currencySymbol; // '₴', '€'
-  final List<String> supportedMethods; // ['card', 'apple_pay', 'google_pay', 'sepa']
+  final List<String> supportedMethods;
   final bool isTestMode;
   final Map<String, String> legalEntityDetails;
 
@@ -27,7 +26,7 @@ class BranchPaymentConfig {
     required this.legalEntityDetails,
   });
 
-  /// Конфігурація шлюзу для CitySwim Kyiv (🇺🇦 LiqPay, UAH ₴)
+  /// Конфігурація для CitySwim Київ (🇺🇦 LiqPay + IBAN ПриватБанк, UAH ₴, Europe/Kyiv)
   static const BranchPaymentConfig kyiv = BranchPaymentConfig(
     branchId: 'kyiv',
     organizationId: 'cityswim',
@@ -35,20 +34,27 @@ class BranchPaymentConfig {
     gatewayName: 'LiqPay',
     currency: 'UAH',
     currencySymbol: '₴',
-    supportedMethods: ['apple_pay', 'google_pay', 'card', 'privat24'],
+    supportedMethods: ['apple_pay', 'google_pay', 'card', 'privat24', 'bank_transfer'],
     isTestMode: true,
     legalEntityDetails: {
-      'companyName': 'ТОВ "СітіСвім Україна"',
+      'companyName': 'ТОВ «СІТІСВІМ»',
+      'companyNameEn': 'CITYSWIM LLC',
       'taxIdLabel': 'ЄДРПОУ',
-      'taxId': '43892104',
-      'address': 'м. Київ, вул. Ділова, 10, Басейн CitySwim',
-      'iban': 'UA82305299000002600123456789',
-      'bankName': 'АТ КБ "ПриватБанк"',
+      'taxId': '43273746',
+      'duns': '537796440',
+      'legalAddress': 'Україна, 03067, м. Київ, вул. Виборзька, 84',
+      'address': 'м. Київ, вул. Олександра Кониського, 3/9, СК «Драгоманова»',
+      'iban': 'UA903052990000026002015019742',
+      'bankName': 'АТ КБ «ПРИВАТБАНК»',
+      'contactPhone': '+380672032273',
+      'contactEmail': 'info@cityswim.ua',
+      'websiteUrl': 'https://cityswim.ua',
+      'timezone': 'Europe/Kyiv',
       'country': 'Україна',
     },
   );
 
-  /// Конфігурація шлюзу для CitySwim Vienna (🇦🇹 Stripe / IBAN, EUR €)
+  /// Конфігурація для CitySwim Відень (🇦🇹 SEPA IBAN / Stripe, EUR €, Europe/Vienna)
   static const BranchPaymentConfig vienna = BranchPaymentConfig(
     branchId: 'vienna',
     organizationId: 'cityswim',
@@ -56,15 +62,19 @@ class BranchPaymentConfig {
     gatewayName: 'Stripe',
     currency: 'EUR',
     currencySymbol: '€',
-    supportedMethods: ['apple_pay', 'google_pay', 'card', 'sepa', 'eps'],
+    supportedMethods: ['apple_pay', 'google_pay', 'card', 'sepa', 'eps', 'bank_transfer'],
     isTestMode: true,
     legalEntityDetails: {
       'companyName': 'Andrii Forys',
       'taxIdLabel': '',
       'taxId': '',
-      'address': 'HappyLand Klosterneuburg (In der Au 1, 3400 Klosterneuburg)',
+      'address': 'HappyLand Klosterneuburg (In der Au 2–4, 3400 Klosterneuburg, Austria)',
       'iban': 'AT891400000910262955',
-      'bankName': '',
+      'bankName': 'BAWAG P.S.K., Austria',
+      'contactPhone': '+4367763148001',
+      'contactEmail': 'info@cityswim.at',
+      'websiteUrl': 'https://cityswim.at',
+      'timezone': 'Europe/Vienna',
       'country': 'Österreich',
     },
   );
@@ -91,7 +101,6 @@ class BranchPaymentConfig {
   }
 
   /// Реєструє дефолтну банківську конфігурацію для кастомної 3-ї+ філії.
-  /// За замовчуванням для всіх не-київських філій активується IBAN (BankTransfer) з підтвердженням адміном.
   static void registerBranchConfig({
     required String branchId,
     String organizationId = 'cityswim',
@@ -104,7 +113,9 @@ class BranchPaymentConfig {
     Map<String, String>? legalEntityDetails,
   }) {
     final normalizedId = branchId.trim().toLowerCase();
-    if (normalizedId.isEmpty || normalizedId == 'kyiv' || normalizedId == 'vienna') {
+    if (normalizedId.isEmpty ||
+        normalizedId == 'kyiv' ||
+        normalizedId == 'vienna') {
       return;
     }
 
@@ -213,25 +224,64 @@ class BranchPaymentConfig {
     );
   }
 
-  factory BranchPaymentConfig.fromMap(Map<String, dynamic> map, {required String defaultBranchId}) {
+  factory BranchPaymentConfig.fromMap(
+    Map<String, dynamic> map, {
+    required String defaultBranchId,
+  }) {
     final base = BranchPaymentConfig.forBranch(defaultBranchId);
     final rawDetails = map['legalEntityDetails'] as Map<String, dynamic>?;
-    final Map<String, String> details = rawDetails != null
-        ? rawDetails.map((k, v) => MapEntry(k, v.toString()))
-        : Map<String, String>.from(base.legalEntityDetails);
+    final Map<String, String> details = <String, String>{
+      ...base.legalEntityDetails,
+      if (rawDetails != null)
+        ...rawDetails.map((k, v) => MapEntry(k, v.toString())),
+    };
+
+    if (defaultBranchId == 'kyiv') {
+      if (details['companyName'] == 'ТОВ "СітіСвім Україна"' ||
+          (details['companyName'] ?? '').trim().isEmpty) {
+        details['companyName'] = kyiv.legalEntityDetails['companyName']!;
+      }
+      if (details['taxId'] == '43892104' ||
+          (details['taxId'] ?? '').trim().isEmpty) {
+        details['taxId'] = kyiv.legalEntityDetails['taxId']!;
+      }
+      if (details['iban'] == 'UA82305299000002600123456789' ||
+          (details['iban'] ?? '').trim().isEmpty) {
+        details['iban'] = kyiv.legalEntityDetails['iban']!;
+      }
+      if (details['bankName'] == 'АТ КБ "Монобанк"' ||
+          details['bankName'] == 'АТ КБ "ПриватБанк"' ||
+          (details['bankName'] ?? '').trim().isEmpty) {
+        details['bankName'] = kyiv.legalEntityDetails['bankName']!;
+      }
+      if (details['address'] == 'м. Київ, вул. Васляєва CitySwim' ||
+          details['address'] == 'м. Київ, вул. Ділова, 10, Басейн CitySwim' ||
+          (details['address'] ?? '').trim().isEmpty) {
+        details['address'] = kyiv.legalEntityDetails['address']!;
+      }
+    }
 
     if (defaultBranchId == 'vienna') {
-      if (details['companyName'] == 'CitySwim Vienna GmbH' || (details['companyName'] ?? '').isEmpty) {
+      if (details['companyName'] == 'CitySwim Vienna GmbH' ||
+          (details['companyName'] ?? '').isEmpty) {
         details['companyName'] = 'Andrii Forys';
       }
-      if (details['iban'] == 'AT893700000001234567' || (details['iban'] ?? '').isEmpty) {
+      if (details['iban'] == 'AT893700000001234567' ||
+          (details['iban'] ?? '').isEmpty) {
         details['iban'] = 'AT891400000910262955';
       }
       if (details['taxId'] == 'ATU78945612') {
         details['taxId'] = '';
       }
-      if (details['bankName'] == 'Erste Bank der oesterreichischen Sparkassen AG') {
-        details['bankName'] = '';
+      if (details['bankName'] ==
+              'Erste Bank der oesterreichischen Sparkassen AG' ||
+          (details['bankName'] ?? '').trim().isEmpty) {
+        details['bankName'] = 'BAWAG P.S.K., Austria';
+      }
+      if ((details['address'] ?? '').contains('In der Au 1') ||
+          (details['address'] ?? '').contains('Klobuckygasse 25') ||
+          (details['address'] ?? '').trim().isEmpty) {
+        details['address'] = vienna.legalEntityDetails['address']!;
       }
     }
 
@@ -242,7 +292,10 @@ class BranchPaymentConfig {
       gatewayName: map['gatewayName'] as String? ?? base.gatewayName,
       currency: map['currency'] as String? ?? base.currency,
       currencySymbol: map['currencySymbol'] as String? ?? base.currencySymbol,
-      supportedMethods: (map['supportedMethods'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? base.supportedMethods,
+      supportedMethods: (map['supportedMethods'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          base.supportedMethods,
       isTestMode: map['isTestMode'] as bool? ?? base.isTestMode,
       legalEntityDetails: details,
     );

@@ -312,7 +312,7 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
               ),
               dayForegroundColor: WidgetStateProperty.resolveWith((states) {
                 if (states.contains(WidgetState.selected)) {
-                  return const Color(0xFF04182B);
+                  return isDark ? const Color(0xFF04182B) : Colors.white;
                 }
                 if (states.contains(WidgetState.disabled)) {
                   return isDark ? Colors.white24 : Colors.black26;
@@ -321,18 +321,23 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
               }),
               dayBackgroundColor: WidgetStateProperty.resolveWith((states) {
                 if (states.contains(WidgetState.selected)) {
-                  return const Color(0xFF00E5FF);
+                  return isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7);
                 }
                 return null;
               }),
-              todayForegroundColor: WidgetStateProperty.all(const Color(0xFF00E5FF)),
-              todayBackgroundColor: WidgetStateProperty.all(const Color(0xFF00E5FF).withValues(alpha: 0.15)),
+              todayForegroundColor: WidgetStateProperty.all(
+                isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+              ),
+              todayBackgroundColor: WidgetStateProperty.all(
+                (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                    .withValues(alpha: 0.15),
+              ),
               cancelButtonStyle: TextButton.styleFrom(
                 foregroundColor: isDark ? Colors.white70 : const Color(0xFF64748B),
                 textStyle: const TextStyle(fontWeight: FontWeight.w700),
               ),
               confirmButtonStyle: TextButton.styleFrom(
-                foregroundColor: const Color(0xFF00E5FF),
+                foregroundColor: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
                 textStyle: const TextStyle(fontWeight: FontWeight.w800),
               ),
             ),
@@ -408,11 +413,16 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
     final themeConfig = ref.read(appThemeControllerProvider);
     final isDark = themeConfig.isDark;
 
+    final coachNameLower = (_selectedCoach?.name ?? '').trim().toLowerCase();
     final isUnassigned = _selectedCoach == null ||
         _selectedCoach!.id == 'unassigned' ||
-        _selectedCoach!.name.toLowerCase().contains('не призначен');
+        coachNameLower.contains('не призначен') ||
+        coachNameLower.contains('unassigned') ||
+        coachNameLower.contains('kein trainer') ||
+        coachNameLower.contains('не назначен');
     final effectiveCoachId = isUnassigned ? 'unassigned' : _selectedCoach!.id;
-    final effectiveCoachName = isUnassigned ? 'Тренер не призначений' : _selectedCoach!.name;
+    final effectiveCoachName =
+        isUnassigned ? 'admin.unassigned_coach'.tr() : _selectedCoach!.name;
 
     final activeBranch = ref.read(effectiveBranchProvider);
 
@@ -488,6 +498,25 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
 
     bool success = false;
     if (_isEditing) {
+      if (_maxCapacity < widget.classToEdit!.enrolledChildIds.length) {
+        setState(() => _isSaving = false);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                'schedule.err_capacity_below_enrolled'.tr(namedArgs: {
+                  'enrolled': '${widget.classToEdit!.enrolledChildIds.length}',
+                }),
+              ),
+              backgroundColor: Colors.redAccent,
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+          );
+        }
+        return;
+      }
+
       final conflict = ref.read(scheduleControllerProvider.notifier).checkClassConflict(
         startTime: startTime,
         endTime: endTime,

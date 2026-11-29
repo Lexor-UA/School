@@ -82,10 +82,11 @@ class _AdminChatImagePreviewSheetState extends State<AdminChatImagePreviewSheet>
                 width: 1.2,
               ),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Center(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Center(
                   child: Container(
                     width: 44,
                     height: 4.5,
@@ -254,6 +255,7 @@ class _AdminChatImagePreviewSheetState extends State<AdminChatImagePreviewSheet>
                   ],
                 ),
               ],
+            ),
             ),
           ),
         ),

@@ -792,7 +792,7 @@ class TenancyNotifier extends Notifier<TenancyState> {
             'role': 'admin',
             'branchId': 'vienna',
             'branchIds': ['vienna'],
-            'phone': '+43 1 234 5678',
+            'phone': '+4367763148001',
             'loginId': 'vienna.admin@cityswim.at',
             'currency': '€',
             'adminSalary': 1900,

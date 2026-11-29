@@ -54,7 +54,7 @@ class ViennaSeedService {
     id: 'admin_vienna',
     name: 'Admin Vienna',
     loginId: 'vienna.admin@cityswim.at',
-    phone: '+43 1 234 5678',
+    phone: '+4367763148001',
     role: UserRole.admin,
     organizationId: 'cityswim',
     branchId: 'vienna',

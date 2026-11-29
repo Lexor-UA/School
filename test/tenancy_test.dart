@@ -88,7 +88,7 @@ void main() {
       expect(config.locations.length, 1);
 
       final happyLand = config.locations.first;
-      expect(happyLand.name, 'HappyLand');
+      expect(happyLand.name, 'HappyLand Klosterneuburg');
       expect(happyLand.pools.length, 2);
 
       final sportsPool = happyLand.pools.firstWhere((p) => p.id == 'sports_pool');

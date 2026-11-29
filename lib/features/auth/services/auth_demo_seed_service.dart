@@ -76,7 +76,7 @@ Future<void> ensureAdminInFirestore() async {
         'name': 'Адміністратор Відень',
         'role': 'admin',
         'loginId': 'admin_vienna',
-        'phone': '+43 1 234 5678',
+        'phone': '+4367763148001',
         'branchId': 'vienna',
         'branchIds': ['vienna'],
         'currency': '€',

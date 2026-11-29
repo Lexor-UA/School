@@ -120,10 +120,12 @@ class ClassPoolLaneSelector extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
                       decoration: BoxDecoration(
                         gradient: isSelected
-                            ? const LinearGradient(
+                            ? LinearGradient(
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
-                                colors: [Color(0xFF0E3D64), Color(0xFF082038)],
+                                colors: isDark
+                                    ? const [Color(0xFF0E3D64), Color(0xFF082038)]
+                                    : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                               )
                             : null,
                         color: isSelected
@@ -153,7 +155,7 @@ class ClassPoolLaneSelector extends StatelessWidget {
                             isWellen ? LucideIcons.baby : LucideIcons.waves,
                             size: 16,
                             color: isSelected
-                                ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF38BDF8))
+                                ? (isDark ? const Color(0xFF00E5FF) : Colors.white)
                                 : (isDark ? const Color(0xFFB0D4EC) : const Color(0xFF64748B)),
                           ),
                           const SizedBox(width: 7),
@@ -207,7 +209,10 @@ class ClassPoolLaneSelector extends StatelessWidget {
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
-                  selectedLane.isNotEmpty ? selectedLane : (currentLanes.first),
+                  BranchConfig.translatePoolOrLane(
+                    selectedLane.isNotEmpty ? selectedLane : currentLanes.first,
+                    context.locale.languageCode,
+                  ),
                   style: TextStyle(
                     color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
                     fontSize: 11,
@@ -224,6 +229,10 @@ class ClassPoolLaneSelector extends StatelessWidget {
               children: currentLanes.map((lane) {
                 final isSelected = selectedLane == lane;
                 final isLaneBusy = isLaneConflict?.call(lane) ?? false;
+                final localizedLane = BranchConfig.translatePoolOrLane(
+                  lane,
+                  context.locale.languageCode,
+                );
 
                 return Padding(
                   padding: const EdgeInsets.only(right: 8),
@@ -244,10 +253,12 @@ class ClassPoolLaneSelector extends StatelessWidget {
                                   ? const LinearGradient(
                                       colors: [Color(0xFFEF4444), Color(0xFFB91C1C)],
                                     )
-                                  : const LinearGradient(
+                                  : LinearGradient(
                                       begin: Alignment.topLeft,
                                       end: Alignment.bottomRight,
-                                      colors: [Color(0xFF0E3D64), Color(0xFF082038)],
+                                      colors: isDark
+                                          ? const [Color(0xFF0E3D64), Color(0xFF082038)]
+                                          : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                                     ))
                               : null,
                           color: isSelected
@@ -288,12 +299,12 @@ class ClassPoolLaneSelector extends StatelessWidget {
                                 size: 13,
                                 color: isLaneBusy
                                     ? Colors.white
-                                    : (isDark ? const Color(0xFF00E5FF) : const Color(0xFF38BDF8)),
+                                    : (isDark ? const Color(0xFF00E5FF) : Colors.white),
                               ),
                               const SizedBox(width: 5),
                             ],
                             Text(
-                              isLaneBusy ? '$lane ⚠️' : lane,
+                              isLaneBusy ? '$localizedLane ⚠️' : localizedLane,
                               style: TextStyle(
                                 color: isSelected
                                     ? Colors.white

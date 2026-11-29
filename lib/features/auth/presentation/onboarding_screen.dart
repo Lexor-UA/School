@@ -59,7 +59,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   void initState() {
     super.initState();
     final user = ref.read(authControllerProvider);
-    final fbUser = Firebase.apps.isNotEmpty ? FirebaseAuth.instance.currentUser : null;
+    final fbUser = Firebase.apps.isNotEmpty
+        ? FirebaseAuth.instance.currentUser
+        : null;
 
     _selectedBranchId = (user?.branchId != null && user!.branchId.isNotEmpty)
         ? user.branchId
@@ -325,7 +327,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                             ),
                                             alignment: Alignment.center,
                                             child: Padding(
-                                              padding: const EdgeInsets.symmetric(horizontal: 6),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 6,
+                                                  ),
                                               child: Row(
                                                 mainAxisAlignment:
                                                     MainAxisAlignment.center,
@@ -348,7 +353,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                                           color: _isAdultOnly
                                                               ? Colors.white
                                                               : Colors.white70,
-                                                          fontWeight: FontWeight.bold,
+                                                          fontWeight:
+                                                              FontWeight.bold,
                                                           fontSize: 13,
                                                         ),
                                                       ),
@@ -383,7 +389,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                             ),
                                             alignment: Alignment.center,
                                             child: Padding(
-                                              padding: const EdgeInsets.symmetric(horizontal: 6),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 6,
+                                                  ),
                                               child: Row(
                                                 mainAxisAlignment:
                                                     MainAxisAlignment.center,
@@ -406,7 +415,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                                           color: !_isAdultOnly
                                                               ? Colors.white
                                                               : Colors.white70,
-                                                          fontWeight: FontWeight.bold,
+                                                          fontWeight:
+                                                              FontWeight.bold,
                                                           fontSize: 13,
                                                         ),
                                                       ),
@@ -673,7 +683,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                               ),
                                             ],
                                             validator: (v) {
-                                              if (v == null || v.trim().isEmpty) {
+                                              if (v == null ||
+                                                  v.trim().isEmpty) {
                                                 return 'onboarding.child_age_error'
                                                     .tr();
                                               }
@@ -868,7 +879,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         address: isKyiv
             ? 'onboarding.address_kyiv'.tr()
             : (isVienna
-                  ? 'In der Au 1'
+                  ? 'In der Au 2–4'
                   : (invDetails?.address ?? b.city as String)),
         subAddress: isKyiv
             ? 'onboarding.city_kyiv'.tr()
@@ -1040,7 +1051,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   Text(
                     pool,
                     style: TextStyle(
-                      color: isSelected ? const Color(0xFF00E5FF) : Colors.white70,
+                      color: isSelected
+                          ? const Color(0xFF00E5FF)
+                          : Colors.white70,
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
                       height: 1.25,
@@ -1094,7 +1107,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 child: Text(
                   currencyBadge,
                   style: TextStyle(
-                    color: isSelected ? const Color(0xFF00E5FF) : Colors.white60,
+                    color: isSelected
+                        ? const Color(0xFF00E5FF)
+                        : Colors.white60,
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
                   ),

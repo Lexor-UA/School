@@ -18,7 +18,12 @@ void main() {
         const config = WhiteLabelConfig.citySwimDefault;
         expect(config.organizationId, 'cityswim');
         expect(config.appName, 'CitySwim');
-        expect(config.legalEntityName, 'CitySwim International Group');
+        expect(config.legalEntityName, 'ТОВ «СІТІСВІМ»');
+        expect(config.legalEntityNameEn, 'CITYSWIM LLC');
+        expect(config.taxId, '43273746');
+        expect(config.dunsNumber, '537796440');
+        expect(config.supportEmail, 'info@cityswim.ua');
+        expect(config.supportPhone, '+380672032273');
         expect(config.primaryColorValue, 0xFF00E5FF);
         expect(config.secondaryColorValue, 0xFF001F3F);
         expect(config.featuresEnabled['multiBranch'], isTrue);

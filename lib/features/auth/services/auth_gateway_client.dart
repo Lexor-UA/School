@@ -636,4 +636,23 @@ class AuthGatewayClient {
           : AuthErrorLocalizer.trKey('auth.err_server_unavailable'),
     );
   }
+
+  /// Atomically deletes the authenticated parent's own account, credentials, solo children,
+  /// and future class bookings via `authGateway` while preserving historical coach attendance.
+  /// Returns `false` if the deployed `authGateway` does not yet support `deleteOwnAccount`.
+  static Future<bool> deleteOwnAccount() async {
+    final res = await _postRawAuthenticated({'action': 'deleteOwnAccount'});
+    if (_isUnknownGatewayAction(res)) {
+      return false;
+    }
+    if (res['ok'] == true) {
+      return true;
+    }
+    final err = (res['error'] as String?)?.trim();
+    throw Exception(
+      (err != null && err.isNotEmpty)
+          ? AuthErrorLocalizer.localize(err)
+          : AuthErrorLocalizer.trKey('auth.err_server_unavailable'),
+    );
+  }
 }

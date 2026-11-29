@@ -193,7 +193,9 @@ class ClientClassesSection extends ConsumerWidget {
                                   ),
                                 ),
                                 child: Text(
-                                  session.category,
+                                  session.localizedCategory(
+                                    context.locale.languageCode,
+                                  ),
                                   style: TextStyle(
                                     color: isDark
                                         ? Colors.blueAccent
@@ -213,16 +215,19 @@ class ClientClassesSection extends ConsumerWidget {
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text(
-                                    idToName[enrolledId] ?? 'common.child_default'.tr(),
-                                    style: TextStyle(
-                                      color: isDark
-                                          ? Colors.white70
-                                          : const Color(0xFF475569),
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w500,
+                                  Expanded(
+                                    child: Text(
+                                      idToName[enrolledId] ?? 'common.child_default'.tr(),
+                                      style: TextStyle(
+                                        color: isDark
+                                            ? Colors.white70
+                                            : const Color(0xFF475569),
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w500,
+                                      ),
                                     ),
                                   ),
+                                  const SizedBox(width: 8),
                                   TextButton(
                                     onPressed: () async {
                                       final messenger = ScaffoldMessenger.of(

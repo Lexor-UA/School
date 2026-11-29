@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 @immutable
 class BranchPool {
   final String id;
-  final String name; // 'Sports Pool', 'Wellenbecken', 'Головний басейн'
+  final String name; // 'Sports Pool', 'Wellenbecken', 'Спортивний басейн 25м'
   final List<String> lanes; // ['Lane 1', 'Lane 2', 'Lane 5']
   final double? lengthMeters; // 25.0, 50.0
 
@@ -31,7 +31,10 @@ class BranchPool {
     return BranchPool(
       id: json['id'] as String? ?? '',
       name: json['name'] as String? ?? '',
-      lanes: (json['lanes'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? const [],
+      lanes: (json['lanes'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const [],
       lengthMeters: (json['lengthMeters'] as num?)?.toDouble(),
     );
   }
@@ -40,7 +43,7 @@ class BranchPool {
 @immutable
 class BranchLocation {
   final String id;
-  final String name; // 'HappyLand', 'Басейн Олімпійський'
+  final String name; // 'HappyLand Klosterneuburg', 'СК «Драгоманова»'
   final String address;
   final List<BranchPool> pools;
 
@@ -50,6 +53,9 @@ class BranchLocation {
     required this.address,
     this.pools = const [],
   });
+
+  String getLocalizedName(String langCode) =>
+      BranchConfig.localizeLocationName(name, langCode);
 
   String getLocalizedAddress(String langCode) =>
       BranchConfig.localizeAddress(address, langCode);
@@ -80,27 +86,35 @@ class BranchConfig {
   final List<BranchLocation> locations;
   final String contactPhone;
   final String contactEmail;
+  final String websiteUrl;
 
   const BranchConfig({
     required this.branchId,
     this.locations = const [],
     this.contactPhone = '',
     this.contactEmail = '',
+    this.websiteUrl = '',
   });
 
-  /// Дефолтна конфігурація для Kyiv
+  /// Дефолтна конфігурація для Філії Київ (СК «Драгоманова»)
   static const BranchConfig kyivConfig = BranchConfig(
     branchId: 'kyiv',
     locations: [
       BranchLocation(
         id: 'kyiv_main',
-        name: 'CitySwim Kyiv Center',
-        address: 'вул. Ділова, 10, Київ',
+        name: 'СК «Драгоманова»',
+        address: 'м. Київ, вул. Олександра Кониського, 3/9, СК «Драгоманова»',
         pools: [
           BranchPool(
             id: 'pool_25m',
             name: 'Спортивний басейн 25м',
-            lanes: ['Доріжка 1', 'Доріжка 2', 'Доріжка 3', 'Доріжка 4', 'Доріжка 5'],
+            lanes: [
+              'Доріжка 1',
+              'Доріжка 2',
+              'Доріжка 3',
+              'Доріжка 4',
+              'Доріжка 5',
+            ],
             lengthMeters: 25.0,
           ),
           BranchPool(
@@ -112,18 +126,19 @@ class BranchConfig {
         ],
       ),
     ],
-    contactPhone: '+380 44 123 4567',
-    contactEmail: 'kyiv@cityswim.app',
+    contactPhone: '+380672032273',
+    contactEmail: 'info@cityswim.ua',
+    websiteUrl: 'https://cityswim.ua',
   );
 
-  /// Дефолтна конфігурація для Vienna (HappyLand)
+  /// Дефолтна конфігурація для Філії Відень (HappyLand Klosterneuburg)
   static const BranchConfig viennaConfig = BranchConfig(
     branchId: 'vienna',
     locations: [
       BranchLocation(
         id: 'happyland',
-        name: 'HappyLand',
-        address: 'Klobuckygasse 25, 3400 Klosterneuburg, Wien',
+        name: 'HappyLand Klosterneuburg',
+        address: 'In der Au 2–4, 3400 Klosterneuburg, Austria',
         pools: [
           BranchPool(
             id: 'sports_pool',
@@ -140,26 +155,67 @@ class BranchConfig {
         ],
       ),
     ],
-    contactPhone: '+43 1 234 5678',
-    contactEmail: 'vienna@cityswim.app',
+    contactPhone: '+4367763148001',
+    contactEmail: 'info@cityswim.at',
+    websiteUrl: 'https://cityswim.at',
   );
+
+  BranchConfig copyWith({
+    String? branchId,
+    List<BranchLocation>? locations,
+    String? contactPhone,
+    String? contactEmail,
+    String? websiteUrl,
+  }) {
+    return BranchConfig(
+      branchId: branchId ?? this.branchId,
+      locations: locations ?? this.locations,
+      contactPhone: contactPhone ?? this.contactPhone,
+      contactEmail: contactEmail ?? this.contactEmail,
+      websiteUrl: websiteUrl ?? this.websiteUrl,
+    );
+  }
 
   Map<String, dynamic> toJson() => {
     'branchId': branchId,
     'locations': locations.map((l) => l.toJson()).toList(),
     'contactPhone': contactPhone,
     'contactEmail': contactEmail,
+    'websiteUrl': websiteUrl,
   };
 
   factory BranchConfig.fromJson(Map<String, dynamic> json) {
+    final id = json['branchId'] as String? ?? 'kyiv';
+    final fallback = id == 'vienna'
+        ? viennaConfig
+        : (id == 'kyiv' ? kyivConfig : null);
+    final rawPhone = (json['contactPhone'] as String?)?.trim() ?? '';
+    final rawEmail = (json['contactEmail'] as String?)?.trim() ?? '';
+    final rawWebsite = (json['websiteUrl'] as String?)?.trim() ?? '';
+
+    final effectivePhone = (rawPhone.isEmpty ||
+            rawPhone == '+380 44 123 4567' ||
+            rawPhone == '+43 1 234 5678')
+        ? (fallback?.contactPhone ?? rawPhone)
+        : rawPhone;
+    final effectiveEmail = (rawEmail.isEmpty ||
+            rawEmail == 'kyiv@cityswim.app' ||
+            rawEmail == 'vienna@cityswim.app')
+        ? (fallback?.contactEmail ?? rawEmail)
+        : rawEmail;
+    final effectiveWebsite = rawWebsite.isEmpty
+        ? (fallback?.websiteUrl ?? '')
+        : rawWebsite;
+
     return BranchConfig(
-      branchId: json['branchId'] as String? ?? 'kyiv',
+      branchId: id,
       locations: (json['locations'] as List<dynamic>?)
               ?.map((e) => BranchLocation.fromJson(e as Map<String, dynamic>))
               .toList() ??
-          const [],
-      contactPhone: json['contactPhone'] as String? ?? '',
-      contactEmail: json['contactEmail'] as String? ?? '',
+          (fallback?.locations ?? const []),
+      contactPhone: effectivePhone,
+      contactEmail: effectiveEmail,
+      websiteUrl: effectiveWebsite,
     );
   }
 
@@ -187,26 +243,36 @@ class BranchConfig {
         BranchLocation(
           id: locId,
           name: '$branchName Center',
-          address: city.isNotEmpty ? 'вул. Спортивна, 1, $city' : 'вул. Спортивна, 1',
+          address: city.isNotEmpty ? '$city Aquatics Center' : branchName,
           pools: [
             BranchPool(
               id: poolId,
               name: 'Спортивний басейн 25м',
-              lanes: const ['Доріжка 1', 'Доріжка 2', 'Доріжка 3', 'Доріжка 4'],
+              lanes: const [
+                'Доріжка 1',
+                'Доріжка 2',
+                'Доріжка 3',
+                'Доріжка 4',
+              ],
               lengthMeters: 25.0,
             ),
           ],
         ),
       ],
-      contactPhone: '+380 00 000 0000',
-      contactEmail: '$branchId@cityswim.app',
+      contactPhone: '+380672032273',
+      contactEmail: 'info@cityswim.ua',
+      websiteUrl: 'https://cityswim.ua',
     );
   }
 
-  static BranchConfig forBranch(String branchId, [String? branchName, String? city]) {
+  static BranchConfig forBranch(
+    String branchId, [
+    String? branchName,
+    String? city,
+  ]) {
+    if (_customConfigs.containsKey(branchId)) return _customConfigs[branchId]!;
     if (branchId == 'vienna') return viennaConfig;
     if (branchId == 'kyiv') return kyivConfig;
-    if (_customConfigs.containsKey(branchId)) return _customConfigs[branchId]!;
     final created = createDefault(
       branchId: branchId,
       branchName: branchName ?? branchId,
@@ -216,10 +282,30 @@ class BranchConfig {
     return created;
   }
 
+  static String localizeLocationName(String rawName, String langCode) {
+    final code = langCode.trim().toLowerCase();
+    final trimmed = rawName.trim();
+    if (trimmed == 'СК «Драгоманова»' ||
+        trimmed == 'CitySwim Kyiv Center') {
+      switch (code) {
+        case 'en':
+          return 'SC Drahomanova';
+        case 'de':
+          return 'SK Drahomanowa';
+        case 'ru':
+          return 'СК «Драгоманова»';
+        default:
+          return 'СК «Драгоманова»';
+      }
+    }
+    return rawName;
+  }
+
   static String localizePoolName(String rawName, String langCode) {
     final code = langCode.trim().toLowerCase();
     final trimmed = rawName.trim();
-    if (trimmed == 'Головний басейн 25м' || trimmed == 'Спортивний басейн 25м') {
+    if (trimmed == 'Головний басейн 25м' ||
+        trimmed == 'Спортивний басейн 25м') {
       switch (code) {
         case 'en':
           return 'Sports Pool 25m';
@@ -274,10 +360,14 @@ class BranchConfig {
     final code = langCode.trim().toLowerCase();
     final trimmed = rawLane.trim();
 
-    final laneMatchUk = RegExp(r'^Доріжка\s+(\d+)$', caseSensitive: false).firstMatch(trimmed);
-    final laneMatchEn = RegExp(r'^Lane\s+(\d+)$', caseSensitive: false).firstMatch(trimmed);
-    final laneMatchDe = RegExp(r'^Bahn\s+(\d+)$', caseSensitive: false).firstMatch(trimmed);
-    final laneMatchRu = RegExp(r'^Дорожка\s+(\d+)$', caseSensitive: false).firstMatch(trimmed);
+    final laneMatchUk =
+        RegExp(r'^Доріжка\s+(\d+)$', caseSensitive: false).firstMatch(trimmed);
+    final laneMatchEn =
+        RegExp(r'^Lane\s+(\d+)$', caseSensitive: false).firstMatch(trimmed);
+    final laneMatchDe =
+        RegExp(r'^Bahn\s+(\d+)$', caseSensitive: false).firstMatch(trimmed);
+    final laneMatchRu =
+        RegExp(r'^Дорожка\s+(\d+)$', caseSensitive: false).firstMatch(trimmed);
     final numStr = laneMatchUk?.group(1) ??
         laneMatchEn?.group(1) ??
         laneMatchDe?.group(1) ??
@@ -315,7 +405,9 @@ class BranchConfig {
       }
     }
 
-    final zoneMatch = RegExp(r'^(?:Zone|Зона)\s+(\d+)$', caseSensitive: false).firstMatch(trimmed);
+    final zoneMatch =
+        RegExp(r'^(?:Zone|Зона)\s+(\d+)$', caseSensitive: false)
+            .firstMatch(trimmed);
     if (zoneMatch != null) {
       final zNum = zoneMatch.group(1)!;
       switch (code) {
@@ -333,28 +425,32 @@ class BranchConfig {
   static String localizeAddress(String rawAddress, String langCode) {
     final code = langCode.trim().toLowerCase();
     final trimmed = rawAddress.trim();
-    if (trimmed == 'вул. Ділова, 10, Київ') {
+    if (trimmed ==
+            'м. Київ, вул. Олександра Кониського, 3/9, СК «Драгоманова»' ||
+        trimmed == 'вул. Ділова, 10, Київ') {
       switch (code) {
         case 'en':
-          return '10 Dilova St, Kyiv';
+          return '3/9 Oleksandra Konyskoho St, SC Drahomanova, Kyiv';
         case 'de':
-          return 'Dilowa-Str. 10, Kiew';
+          return 'Oleksandra-Konyskoho-Str. 3/9, SK Drahomanowa, Kiew';
         case 'ru':
-          return 'ул. Деловая, 10, Киев';
+          return 'г. Киев, ул. Александра Конисского, 3/9, СК «Драгоманова»';
         default:
-          return 'вул. Ділова, 10, Київ';
+          return 'м. Київ, вул. Олександра Кониського, 3/9, СК «Драгоманова»';
       }
     }
-    if (trimmed == 'Klobuckygasse 25, 3400 Klosterneuburg, Wien') {
+    if (trimmed == 'In der Au 2–4, 3400 Klosterneuburg, Austria' ||
+        trimmed == 'In der Au 1, 3400 Klosterneuburg, Österreich' ||
+        trimmed == 'Klobuckygasse 25, 3400 Klosterneuburg, Wien') {
       switch (code) {
         case 'uk':
-          return 'Klobuckygasse 25, 3400 Klosterneuburg, Відень';
+          return 'In der Au 2–4, 3400 Klosterneuburg, Австрія';
         case 'en':
-          return 'Klobuckygasse 25, 3400 Klosterneuburg, Vienna';
+          return 'In der Au 2–4, 3400 Klosterneuburg, Austria';
         case 'ru':
-          return 'Klobuckygasse 25, 3400 Klosterneuburg, Вена';
+          return 'In der Au 2–4, 3400 Klosterneuburg, Австрия';
         default:
-          return 'Klobuckygasse 25, 3400 Klosterneuburg, Wien';
+          return 'In der Au 2–4, 3400 Klosterneuburg, Österreich';
       }
     }
     return rawAddress;
@@ -364,7 +460,10 @@ class BranchConfig {
     final trimmed = raw.trim();
     if (trimmed.isEmpty) return raw;
     if (trimmed.contains('•')) {
-      final parts = trimmed.split('•').map((p) => translatePoolOrLane(p.trim(), langCode)).toList();
+      final parts = trimmed
+          .split('•')
+          .map((p) => translatePoolOrLane(p.trim(), langCode))
+          .toList();
       return parts.join(' • ');
     }
     final byPool = localizePoolName(trimmed, langCode);

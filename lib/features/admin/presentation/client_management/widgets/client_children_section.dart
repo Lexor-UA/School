@@ -5,10 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
+import 'package:swimming_school_app/features/auth/services/auth_gateway_client.dart';
 import 'package:swimming_school_app/features/admin/controllers/admin_dashboard_controller.dart';
 import 'package:swimming_school_app/features/parent/models/child.dart';
 import 'package:swimming_school_app/features/parent/models/family.dart';
 import 'package:swimming_school_app/features/parent/presentation/graduate_child_sheet.dart';
+import 'package:swimming_school_app/features/schedule/models/group_class.dart';
+import 'package:swimming_school_app/features/schedule/services/schedule_domain_engine.dart';
 import 'package:swimming_school_app/features/admin/presentation/client_management/dialogs/add_child_dialog.dart';
 import 'package:swimming_school_app/features/admin/presentation/client_management/dialogs/edit_child_dialog.dart';
 
@@ -75,60 +78,117 @@ class ClientChildrenSection extends ConsumerWidget {
                 Navigator.pop(ctx);
                 try {
                   final db = FirebaseFirestore.instance;
-                  await db
-                      .collection('children')
-                      .doc(childId)
-                      .delete();
+                  bool deletedViaServer = false;
                   try {
-                    final classesSnap = await db
-                        .collection('classes')
-                        .where('enrolledChildIds', arrayContains: childId)
-                        .get();
-                    for (var doc in classesSnap.docs) {
-                      final data = doc.data();
-                      final enrolled = List<String>.from(
-                        data['enrolledChildIds'] ?? [],
-                      )..remove(childId);
-                      final attended = List<String>.from(
-                        data['attendedChildIds'] ?? [],
-                      )..remove(childId);
-                      final bookedMap = Map<String, dynamic>.from(
-                        data['bookedSubscriptions'] as Map? ?? {},
-                      )..remove(childId);
-
-                      final isCustom = data['isCustomBooking'] == true ||
-                          data['createdByRole'] == 'parent';
-                      if (enrolled.isEmpty && isCustom) {
-                        await doc.reference.delete();
-                      } else {
-                        await doc.reference.update({
-                          'enrolledChildIds': enrolled,
-                          'attendedChildIds': attended,
-                          'bookedSubscriptions': bookedMap,
-                        });
-                      }
-                    }
-
-                    // Also delete subscriptions belonging to this child
-                    final subsSnap = await db
-                        .collection('subscriptions')
-                        .where('userId', whereIn: parentIds.isNotEmpty ? parentIds : [clientId])
-                        .get();
-                    for (final sDoc in subsSnap.docs) {
-                      final owner = (sDoc.data()['ownerName'] as String?)?.trim().toLowerCase() ?? '';
-                      if (owner.isNotEmpty && owner == childName.trim().toLowerCase()) {
-                        await sDoc.reference.delete();
-                      }
-                    }
-                  } catch (err) {
-                    debugPrint('Error cleaning up classes/subs for child: $err');
+                    deletedViaServer = await AuthGatewayClient.deleteChild(
+                      childId: childId,
+                    );
+                  } catch (_) {
+                    deletedViaServer = false;
                   }
-  
+
+                  if (!deletedViaServer) {
+                    await db.collection('children').doc(childId).delete();
+                    try {
+                      final classesSnap = await db
+                          .collection('classes')
+                          .where('enrolledChildIds', arrayContains: childId)
+                          .get();
+                      final inputs = classesSnap.docs.map((doc) {
+                        final data = doc.data();
+                        final rawStart = data['startTime'];
+                        final branchOrTz =
+                            (data['timezone'] as String?)?.trim().isNotEmpty == true
+                                ? data['timezone'] as String
+                                : (data['branchId'] as String? ?? 'kyiv');
+                        return ClassCleanupInput(
+                          classId: doc.id,
+                          title: data['title'] as String? ?? '',
+                          startTime: rawStart != null
+                              ? GroupClassDateCodec.parseUtc(
+                                  rawStart,
+                                  branchOrTimezone: branchOrTz,
+                                )
+                              : null,
+                          enrolledChildIds: List<String>.from(
+                            data['enrolledChildIds'] ?? const [],
+                          ),
+                          attendedChildIds: List<String>.from(
+                            data['attendedChildIds'] ?? const [],
+                          ),
+                          bookedSubscriptions: (data['bookedSubscriptions'] as Map?)
+                                  ?.map((k, v) => MapEntry(k.toString(), v.toString())) ??
+                              const {},
+                          isCustomBooking: data['isCustomBooking'] == true ||
+                              data['createdByRole'] == 'parent',
+                        );
+                      }).toList();
+
+                      final plan = ScheduleDomainEngine.evaluateChildDeletionCleanup(
+                        childId: childId,
+                        classes: inputs,
+                      );
+
+                      for (final mut in plan.classMutations) {
+                        final refDoc = db.collection('classes').doc(mut.classId);
+                        if (mut.deleteClass) {
+                          await refDoc.delete();
+                        } else {
+                          await refDoc.update({
+                            'enrolledChildIds': mut.updatedEnrolledChildIds,
+                            'attendedChildIds': mut.updatedAttendedChildIds,
+                            'bookedSubscriptions': mut.updatedBookedSubscriptions,
+                          });
+                        }
+                      }
+
+                      for (final entry in plan.refundsBySubId.entries) {
+                        final sRef = db.collection('subscriptions').doc(entry.key);
+                        final sSnap = await sRef.get();
+                        if (sSnap.exists) {
+                          final curRem =
+                              (sSnap.data()?['remainingClasses'] as num?)?.toInt() ?? 0;
+                          final nextRem = curRem + entry.value;
+                          await sRef.update({
+                            'remainingClasses': nextRem,
+                            'isActive': nextRem > 0,
+                          });
+                        }
+                      }
+
+                      // Delete subscriptions owned exclusively by this child (non-Split)
+                      final subsSnap = await db
+                          .collection('subscriptions')
+                          .where(
+                            'userId',
+                            whereIn: parentIds.isNotEmpty ? parentIds : [clientId],
+                          )
+                          .get();
+                      for (final sDoc in subsSnap.docs) {
+                        final sData = sDoc.data();
+                        final owner =
+                            (sData['ownerName'] as String?)?.trim().toLowerCase() ?? '';
+                        final serviceLower =
+                            (sData['serviceName'] as String?)?.toLowerCase() ?? '';
+                        final isSplitSub = serviceLower.contains('спліт') ||
+                            serviceLower.contains('split');
+                        if (!isSplitSub &&
+                            owner.isNotEmpty &&
+                            owner == childName.trim().toLowerCase()) {
+                          await sDoc.reference.delete();
+                        }
+                      }
+                    } catch (err) {
+                      debugPrint('Error cleaning up classes/subs for child: $err');
+                    }
+                  }
+
                   final admin = ref.read(authControllerProvider);
                   if (admin != null) {
                     await logAdminAction(
                       'admin.log_child_deleted'.tr(namedArgs: {'child': childName, 'client': clientName}),
                       admin.id,
+                      branchId: family?.branchId,
                     );
                   }
                 } catch (e) {
@@ -323,7 +383,10 @@ class ClientChildrenSection extends ConsumerWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Row(
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
                                   Text(
                                     cName,
@@ -335,8 +398,7 @@ class ClientChildrenSection extends ConsumerWidget {
                                       fontSize: 14.5,
                                     ),
                                   ),
-                                  if (isPartnerChild) ...[
-                                    const SizedBox(width: 8),
+                                  if (isPartnerChild)
                                     Container(
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 6,
@@ -365,9 +427,7 @@ class ClientChildrenSection extends ConsumerWidget {
                                         ),
                                       ),
                                     ),
-                                  ],
-                                  if (cAge != null && cAge >= 16) ...[
-                                    const SizedBox(width: 6),
+                                  if (cAge != null && cAge >= 16)
                                     Container(
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 6,
@@ -394,7 +454,6 @@ class ClientChildrenSection extends ConsumerWidget {
                                         ),
                                       ),
                                     ),
-                                  ],
                                 ],
                               ),
                               const SizedBox(height: 2),

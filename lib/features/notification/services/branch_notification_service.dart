@@ -17,7 +17,7 @@ class BranchNotificationService {
     DateTime? timestamp,
   }) {
     final localTimeFormatted = groupClass.formatBranchTime();
-    final names = _resolveLocationAndPoolNames(groupClass);
+    final names = _resolveLocationAndPoolNames(groupClass, language: language);
 
     final template = BranchNotificationTemplates.reminder24h(
       branchId: groupClass.branchId,
@@ -58,7 +58,7 @@ class BranchNotificationService {
     DateTime? timestamp,
   }) {
     final localTimeFormatted = groupClass.formatBranchTime();
-    final names = _resolveLocationAndPoolNames(groupClass);
+    final names = _resolveLocationAndPoolNames(groupClass, language: language);
 
     final template = BranchNotificationTemplates.reminder2h(
       branchId: groupClass.branchId,
@@ -264,14 +264,17 @@ class BranchNotificationService {
     }
   }
 
-  static ({String locationName, String poolName}) _resolveLocationAndPoolNames(GroupClass groupClass) {
+  static ({String locationName, String poolName}) _resolveLocationAndPoolNames(
+    GroupClass groupClass, {
+    String language = 'uk',
+  }) {
     final config = BranchConfig.forBranch(groupClass.branchId);
     String locationName = '';
     String poolName = '';
 
     for (final loc in config.locations) {
       if (loc.id == groupClass.locationId || locationName.isEmpty) {
-        locationName = loc.name;
+        locationName = loc.getLocalizedName(language);
         for (final p in loc.pools) {
           if (p.id == groupClass.poolId || poolName.isEmpty) {
             poolName = p.name;

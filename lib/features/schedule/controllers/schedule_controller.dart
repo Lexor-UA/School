@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:collection/collection.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -8,6 +9,7 @@ import 'package:swimming_school_app/features/auth/controllers/auth_controller.da
 import 'package:swimming_school_app/features/auth/models/app_user.dart';
 import 'package:swimming_school_app/features/parent/controllers/children_controller.dart';
 import 'package:swimming_school_app/features/parent/controllers/family_controller.dart';
+import 'package:swimming_school_app/features/parent/models/child.dart';
 import 'package:swimming_school_app/features/schedule/models/class_activity.dart';
 import 'package:swimming_school_app/features/schedule/models/class_conflict.dart';
 import 'package:swimming_school_app/features/schedule/models/group_class.dart';
@@ -364,16 +366,83 @@ class ScheduleController extends _$ScheduleController {
     final user = ref.read(authControllerProvider);
     if (user == null) return BookingResult.error;
 
-    final family = ref.read(familyStreamProvider).value;
-    final familyParentIds = (family != null && family.parentIds.isNotEmpty)
-        ? family.parentIds
-        : [user.id];
+    final bool isStaffBookingForClient =
+        targetUserId != null &&
+        targetUserId != user.id &&
+        user.role != UserRole.parent;
+
+    var family = isStaffBookingForClient
+        ? null
+        : ref.read(familyStreamProvider).value;
+    var familyParentIds = (family != null && family.parentIds.isNotEmpty)
+        ? List<String>.from(family.parentIds)
+        : <String>[isStaffBookingForClient ? targetUserId : user.id];
     final effectiveUserId =
         targetUserId ?? (familyParentIds.contains(childId) ? childId : user.id);
-    final children = ref.read(childrenControllerProvider).value ?? [];
+    var children = isStaffBookingForClient
+        ? <Child>[]
+        : (ref.read(childrenControllerProvider).value ?? <Child>[]);
+
+    String resolvedClientBranchId = user.branchId;
+    String resolvedClientName = user.name;
+    String? resolvedClientPhone = user.phone;
+    final Map<String, String> staffResolvedNames = {};
+
+    if (isStaffBookingForClient && Firebase.apps.isNotEmpty) {
+      try {
+        final db = FirebaseFirestore.instance;
+        final targetSnap =
+            await db.collection('users').doc(effectiveUserId).get();
+        final targetData = targetSnap.data();
+        if (targetData != null) {
+          final b = (targetData['branchId'] as String?)?.trim();
+          if (b != null && b.isNotEmpty) resolvedClientBranchId = b;
+          final n = (targetData['name'] as String?)?.trim();
+          if (n != null && n.isNotEmpty) {
+            resolvedClientName = n;
+            staffResolvedNames[effectiveUserId] = n;
+          }
+          resolvedClientPhone = (targetData['phone'] as String?)?.trim();
+        }
+        final famSnap = await db
+            .collection('families')
+            .where('parentIds', arrayContains: effectiveUserId)
+            .limit(1)
+            .get();
+        if (famSnap.docs.isNotEmpty) {
+          final fData = famSnap.docs.first.data();
+          final pIds = (fData['parentIds'] as List?)
+                  ?.map((e) => e.toString().trim())
+                  .where((e) => e.isNotEmpty)
+                  .toList() ??
+              const <String>[];
+          if (pIds.isNotEmpty) {
+            familyParentIds = pIds;
+          }
+          final pNames = fData['parentNames'];
+          if (pNames is Map) {
+            pNames.forEach((k, v) {
+              if (k != null && v != null && v.toString().trim().isNotEmpty) {
+                staffResolvedNames[k.toString()] = v.toString().trim();
+              }
+            });
+          }
+        }
+        final childSnap = await db
+            .collection('children')
+            .where('parentId', whereIn: familyParentIds.take(10).toList())
+            .get();
+        children = childSnap.docs
+            .map((d) => Child.fromJson({'id': d.id, ...d.data()}))
+            .toList();
+      } catch (e) {
+        debugPrint('Error resolving target client context in bookClass: $e');
+      }
+    }
 
     String getMemberName(String id) {
-      if (id == user.id) return user.name;
+      if (!isStaffBookingForClient && id == user.id) return user.name;
+      if (staffResolvedNames.containsKey(id)) return staffResolvedNames[id]!;
       if (family != null &&
           family.parentNames.containsKey(id) &&
           family.parentNames[id]!.trim().isNotEmpty) {
@@ -381,12 +450,12 @@ class ScheduleController extends _$ScheduleController {
       }
       final ch = children.where((c) => c.id == id).firstOrNull;
       if (ch != null) return ch.name;
+      if (targetOwnerName != null && id == childId) return targetOwnerName;
       return id;
     }
 
     final ownerName = targetOwnerName ?? getMemberName(childId);
-    final isAdult = childId == effectiveUserId ||
-        (targetUserId == null && familyParentIds.contains(childId));
+    final isAdult = childId == effectiveUserId || familyParentIds.contains(childId);
 
     final subscriptionController =
         ref.read(subscriptionControllerProvider.notifier);
@@ -565,14 +634,22 @@ class ScheduleController extends _$ScheduleController {
           liveRemainingClasses: remainingClasses,
           liveIsSubActive: isSubActive && !isPendingApproval,
           liveSubExpiry: subExpiry,
-          clientBranchId: user.branchId,
+          clientBranchId: isStaffBookingForClient
+              ? (resolvedClientBranchId.isNotEmpty
+                    ? resolvedClientBranchId
+                    : groupClass.branchId)
+              : user.branchId,
           effectiveUserId: effectiveUserId,
-          requestingUserId: user.id,
+          requestingUserId: isStaffBookingForClient ? effectiveUserId : user.id,
           childId: childId,
           secondParticipantId: secondParticipantId,
-          autoEnrollFamilyForSplit: autoEnrollFamilyForSplit,
+          autoEnrollFamilyForSplit: isStaffBookingForClient
+              ? false
+              : autoEnrollFamilyForSplit,
           familyParentIds: familyParentIds,
-          partnerId: family?.getOtherParentId(user.id),
+          partnerId: isStaffBookingForClient
+              ? familyParentIds.where((id) => id != effectiveUserId).firstOrNull
+              : family?.getOtherParentId(user.id),
           children: children,
           existingBookedSubscriptions: existingBookedSubs,
           allKnownClasses: state.value ?? const <GroupClass>[],
@@ -611,8 +688,8 @@ class ScheduleController extends _$ScheduleController {
           coachName: bookedClass!.coachName,
           attendeeId: childId,
           attendeeName: enrolledNames,
-          parentName: user.name,
-          parentPhone: user.phone,
+          parentName: isStaffBookingForClient ? resolvedClientName : user.name,
+          parentPhone: isStaffBookingForClient ? resolvedClientPhone : user.phone,
           branchId: bookedClass!.branchId,
           message: 'schedule.log_new_booking'.tr(namedArgs: {
             'names': enrolledNames,
@@ -1481,8 +1558,18 @@ class ScheduleController extends _$ScheduleController {
     _isCleaningUpDuplicates = true;
 
     try {
-      final res =
-          await ScheduleSeriesAndCleanupService.cleanupDuplicateClassesInFirestore();
+      final currentUser = ref.read(authControllerProvider);
+      Set<String>? allowedBranches;
+      if (currentUser != null && !currentUser.isOwnerOrSuperAdmin) {
+        allowedBranches = <String>{
+          if (currentUser.branchId.trim().isNotEmpty) currentUser.branchId.trim(),
+          ...currentUser.branchIds.map((b) => b.trim()).where((b) => b.isNotEmpty),
+        };
+      }
+      final res = await ScheduleSeriesAndCleanupService
+          .cleanupDuplicateClassesInFirestore(
+            allowedBranchIds: allowedBranches,
+          );
       final deletedSet = res.deletedIds.toSet();
       final current = state.value ?? [];
       final Map<String, GroupClass> uniqueState = {
@@ -1590,6 +1677,18 @@ class ScheduleController extends _$ScheduleController {
       final currentEnrolled = List<String>.from(
         existingData['enrolledChildIds'] ?? inMem?.enrolledChildIds ?? [],
       );
+      if (maxCapacity < currentEnrolled.length) {
+        lastConflict = ClassConflict(
+          type: ClassConflictType.participantConflict,
+          message: 'schedule.err_capacity_below_enrolled'.tr(
+            namedArgs: {
+              'max': '$maxCapacity',
+              'enrolled': '${currentEnrolled.length}',
+            },
+          ),
+        );
+        return false;
+      }
       final currentAttended = List<String>.from(
         existingData['attendedChildIds'] ?? inMem?.attendedChildIds ?? [],
       );

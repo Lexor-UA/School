@@ -3123,6 +3123,197 @@ const authGateway = onRequest(
         return;
       }
 
+      if (action === "deleteOwnAccount") {
+        const caller = await verifyBearerCaller(req, db, adminAuth);
+        if (["owner", "superAdmin", "admin", "coach"].includes(caller.role)) {
+          res.status(403).json({
+            ok: false,
+            error: "Службові акаунти персоналу видаляються лише власником школи",
+          });
+          return;
+        }
+
+        const canonicalId =
+          String(caller.decoded.appUserId || caller.uid || "").trim() ||
+          caller.uid;
+        const aliasId = String(caller.userData?.aliasOf || "").trim();
+        const callerIds = Array.from(
+          new Set([caller.uid, canonicalId, aliasId].filter(Boolean))
+        );
+        const nowDate = new Date();
+        const batch = db.batch();
+
+        // 1. Resolve family membership: preserve partner & shared children if paired
+        let remainingPartnerIds = [];
+        if (callerIds.length > 0) {
+          const famSnap = await db
+            .collection("families")
+            .where("parentIds", "array-contains-any", callerIds.slice(0, 10))
+            .get();
+          for (const famDoc of famSnap.docs) {
+            const famData = famDoc.data() || {};
+            const pIds = Array.isArray(famData.parentIds)
+              ? famData.parentIds.map((x) => String(x)).filter(Boolean)
+              : [];
+            const survivors = pIds.filter((id) => !callerIds.includes(id));
+            if (survivors.length === 0) {
+              batch.delete(famDoc.ref);
+            } else {
+              remainingPartnerIds = Array.from(
+                new Set([...remainingPartnerIds, ...survivors])
+              );
+              const nextNames = { ...(famData.parentNames || {}) };
+              const nextPhones = { ...(famData.parentPhones || {}) };
+              for (const cid of callerIds) {
+                delete nextNames[cid];
+                delete nextPhones[cid];
+              }
+              batch.update(famDoc.ref, {
+                primaryParentId: callerIds.includes(
+                  String(famData.primaryParentId || "")
+                )
+                  ? survivors[0]
+                  : famData.primaryParentId,
+                parentIds: survivors,
+                parentNames: nextNames,
+                parentPhones: nextPhones,
+              });
+            }
+          }
+        }
+
+        // 2. Resolve children: transfer to surviving partner if paired, else delete solo children
+        const childDocsMap = new Map();
+        for (const cid of callerIds) {
+          const byParent = await db
+            .collection("children")
+            .where("parentId", "==", cid)
+            .get();
+          for (const d of byParent.docs) childDocsMap.set(d.id, d);
+          const byParents = await db
+            .collection("children")
+            .where("parentIds", "array-contains", cid)
+            .get();
+          for (const d of byParents.docs) childDocsMap.set(d.id, d);
+        }
+
+        const participantIdsToUnenroll = new Set(callerIds);
+        for (const [childId, childDoc] of childDocsMap.entries()) {
+          const cData = childDoc.data() || {};
+          const existingParents = Array.isArray(cData.parentIds)
+            ? cData.parentIds.map((x) => String(x)).filter(Boolean)
+            : [];
+          const childSurvivors = Array.from(
+            new Set([
+              ...existingParents.filter((id) => !callerIds.includes(id)),
+              ...remainingPartnerIds,
+            ])
+          );
+          if (childSurvivors.length > 0) {
+            batch.update(childDoc.ref, {
+              parentId: callerIds.includes(String(cData.parentId || ""))
+                ? childSurvivors[0]
+                : cData.parentId,
+              parentIds: childSurvivors.slice(0, 2),
+            });
+          } else {
+            participantIdsToUnenroll.add(childId);
+            batch.delete(childDoc.ref);
+          }
+        }
+
+        // 3. Unenroll ONLY from future unattended classes (preserve all historical attendance for payroll!)
+        const touchedClassDocs = new Map();
+        for (const pid of participantIdsToUnenroll) {
+          const clsSnap = await db
+            .collection("classes")
+            .where("enrolledChildIds", "array-contains", pid)
+            .get();
+          for (const clsDoc of clsSnap.docs) {
+            if (!touchedClassDocs.has(clsDoc.id)) {
+              touchedClassDocs.set(clsDoc.id, {
+                ref: clsDoc.ref,
+                data: { ...(clsDoc.data() || {}) },
+              });
+            }
+          }
+        }
+
+        for (const [clsId, entry] of touchedClassDocs.entries()) {
+          let currentData = entry.data;
+          let shouldDelete = false;
+          let mutated = false;
+          for (const pid of participantIdsToUnenroll) {
+            const evalRes = evaluateChildDeletionCleanup({
+              childId: pid,
+              nowMs: nowDate.getTime(),
+              classes: [{ classId: clsId, ...currentData }],
+            });
+            if (evalRes.classMutations.length > 0) {
+              const mut = evalRes.classMutations[0];
+              mutated = true;
+              if (mut.deleteClass) {
+                shouldDelete = true;
+                break;
+              }
+              currentData = {
+                ...currentData,
+                enrolledChildIds: mut.updatedEnrolledChildIds,
+                bookedSubscriptions: mut.updatedBookedSubscriptions,
+              };
+            }
+          }
+          if (shouldDelete) {
+            batch.delete(entry.ref);
+          } else if (mutated) {
+            batch.update(entry.ref, {
+              enrolledChildIds: currentData.enrolledChildIds || [],
+              bookedSubscriptions: currentData.bookedSubscriptions || {},
+              updatedAt: FieldValue.serverTimestamp(),
+            });
+          }
+        }
+
+        // 4. Deactivate/delete subscriptions (unless shared with surviving family partner)
+        for (const cid of callerIds) {
+          const subsSnap = await db
+            .collection("subscriptions")
+            .where("userId", "==", cid)
+            .get();
+          for (const subDoc of subsSnap.docs) {
+            if (remainingPartnerIds.length > 0) {
+              batch.update(subDoc.ref, {
+                userId: remainingPartnerIds[0],
+                user_id: remainingPartnerIds[0],
+              });
+            } else {
+              batch.delete(subDoc.ref);
+            }
+          }
+        }
+
+        // 5. Delete /user_secrets and /users records for caller
+        for (const cid of callerIds) {
+          batch.delete(db.collection("user_secrets").doc(cid));
+          batch.delete(db.collection("users").doc(cid));
+        }
+
+        await batch.commit();
+
+        // 6. Delete Firebase Auth account(s)
+        for (const authId of new Set([caller.uid, canonicalId])) {
+          if (authId) {
+            await adminAuth.deleteUser(authId).catch(() => {});
+          }
+        }
+
+        res.status(200).json({
+          ok: true,
+          deletedUserId: canonicalId,
+        });
+        return;
+      }
+
       if (action === "allocateClientLoginId") {
         const caller = await verifyBearerCaller(req, db, adminAuth);
         if (!["owner", "superAdmin", "admin"].includes(caller.role)) {

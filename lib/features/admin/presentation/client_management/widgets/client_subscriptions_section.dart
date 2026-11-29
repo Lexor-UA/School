@@ -56,16 +56,24 @@ class _ClientSubscriptionsSectionState
     if (newClasses < 0) return;
 
     try {
+      final updatePayload = <String, dynamic>{
+        'remainingClasses': newClasses,
+        'isActive': newClasses > 0,
+      };
+      if (newClasses > sub.totalClasses) {
+        updatePayload['totalClasses'] = newClasses;
+      }
       await FirebaseFirestore.instance
           .collection('subscriptions')
           .doc(sub.id)
-          .update({'remainingClasses': newClasses, 'isActive': newClasses > 0});
+          .update(updatePayload);
 
       final admin = ref.read(authControllerProvider);
       if (admin != null) {
         await logAdminAction(
           'admin.log_sub_classes_updated'.tr(namedArgs: {'client': widget.clientName, 'count': '$newClasses'}),
           admin.id,
+          branchId: sub.branchId,
         );
       }
     } catch (e) {
@@ -564,7 +572,7 @@ class _ClientSubscriptionsSectionState
                                     ),
                                     const SizedBox(height: 3),
                                     Text(
-                                      '${'admin.for_label'.tr()}: ${sub.ownerName ?? widget.clientName}',
+                                      '${'admin.for_label'.tr()} ${sub.ownerName ?? widget.clientName}',
                                       style: TextStyle(
                                         color: isDark
                                             ? Colors.white.withValues(

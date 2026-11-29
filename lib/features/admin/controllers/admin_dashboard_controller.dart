@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:swimming_school_app/features/schedule/models/group_class.dart';
 import 'package:swimming_school_app/features/admin/models/admin_task.dart';
 import 'package:swimming_school_app/features/admin/models/activity_log.dart';
@@ -237,7 +238,22 @@ Stream<List<AdminTask>> adminTasks(Ref ref) {
 @riverpod
 Stream<int> unpaidSubscriptionsCount(Ref ref) async* {
   final subs = await ref.watch(allSubscriptionsProvider.future);
-  yield subs.where((s) => s.isActive && s.remainingClasses == 0).length;
+  yield countExhaustedSubscriptionOwners(subs);
+}
+
+int countExhaustedSubscriptionOwners(Iterable<Subscription> subs) {
+  final activeOwnerKeys = <String>{};
+  final exhaustedOwnerKeys = <String>{};
+  for (final s in subs) {
+    if (s.pendingApproval) continue;
+    final ownerKey = '${s.userId}::${(s.ownerName ?? '').trim().toLowerCase()}';
+    if (s.isActive && s.remainingClasses > 0) {
+      activeOwnerKeys.add(ownerKey);
+    } else if (s.remainingClasses <= 0) {
+      exhaustedOwnerKeys.add(ownerKey);
+    }
+  }
+  return exhaustedOwnerKeys.difference(activeOwnerKeys).length;
 }
 
 @riverpod
@@ -824,7 +840,27 @@ Future<void> logAdminAction(String action, String adminId, {String? branchId}) a
   if (resolvedBranchId.isEmpty && adminId.trim().isNotEmpty) {
     try {
       final adminDoc = await FirebaseFirestore.instance.collection('users').doc(adminId).get();
-      resolvedBranchId = ((adminDoc.data()?['branchId'] as String?) ?? '').trim().toLowerCase();
+      final adminData = adminDoc.data();
+      final role = (adminData?['role'] as String? ?? '').trim();
+      if (role == 'owner' || role == 'superAdmin') {
+        final prefs = await SharedPreferences.getInstance();
+        final selected = (prefs.getString('selected_branch_id') ?? '').trim().toLowerCase();
+        if (selected.isNotEmpty && selected != 'all') {
+          resolvedBranchId = selected;
+        }
+      }
+      if (resolvedBranchId.isEmpty) {
+        resolvedBranchId = ((adminData?['branchId'] as String?) ?? '').trim().toLowerCase();
+      }
+    } catch (_) {}
+  }
+  if (resolvedBranchId.isEmpty) {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final selected = (prefs.getString('selected_branch_id') ?? '').trim().toLowerCase();
+      if (selected.isNotEmpty && selected != 'all') {
+        resolvedBranchId = selected;
+      }
     } catch (_) {}
   }
   if (resolvedBranchId.isEmpty) {

@@ -25,13 +25,14 @@ void main() {
       expect(config.isTestMode, isTrue);
       expect(config.supportedMethods, containsAll(['card', 'apple_pay', 'google_pay']));
 
-      // Перевірка реквізитів інвойсингу
+      // Перевірка реквізитів інвойсингу ТОВ «СІТІСВІМ»
       final legal = config.legalEntityDetails;
-      expect(legal['companyName'], contains('СітіСвім Україна'));
+      expect(legal['companyName'], equals('ТОВ «СІТІСВІМ»'));
       expect(legal['taxIdLabel'], equals('ЄДРПОУ'));
-      expect(legal['taxId'], equals('43892104'));
-      expect(legal['address'], contains('Київ'));
-      expect(legal['iban'], startsWith('UA'));
+      expect(legal['taxId'], equals('43273746'));
+      expect(legal['address'], contains('Драгоманова'));
+      expect(legal['iban'], equals('UA903052990000026002015019742'));
+      expect(legal['bankName'], equals('АТ КБ «ПРИВАТБАНК»'));
     });
 
     test('Vienna payment config is isolated to Stripe, EUR €, and Austrian legal entity', () {

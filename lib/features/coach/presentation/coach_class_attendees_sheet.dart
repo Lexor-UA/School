@@ -13,9 +13,11 @@ import 'package:swimming_school_app/features/subscription/controllers/subscripti
 import 'package:swimming_school_app/features/subscription/models/subscription.dart';
 import 'package:swimming_school_app/features/schedule/controllers/schedule_controller.dart';
 import 'package:swimming_school_app/features/parent/presentation/parent_chat_screen.dart';
+import 'package:swimming_school_app/features/admin/presentation/admin_chat_screen.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
 import 'package:swimming_school_app/features/auth/models/app_user.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
+import 'package:swimming_school_app/features/tenancy/models/branch_config.dart';
 import 'package:swimming_school_app/features/tenancy/utils/branch_timezone_helper.dart';
 
 void showCoachClassAttendeesSheet(BuildContext context, GroupClass gClass) {
@@ -634,9 +636,23 @@ class _CoachClassAttendeesSheetState
         ? (attendee.parentName ??
               'coach.parents_of_child'.tr(args: [attendee.name]))
         : attendee.name;
-    final dialogId = 'coach_${coach?.id}_client_$targetClientId';
 
     nav.pop();
+    if (coach != null &&
+        (coach.role == UserRole.admin || coach.isOwnerOrSuperAdmin)) {
+      nav.push(
+        MaterialPageRoute(
+          builder: (_) => AdminChatScreen(
+            clientId: targetClientId,
+            clientName: targetClientName,
+            childName: attendee.isChild ? attendee.name : null,
+          ),
+        ),
+      );
+      return;
+    }
+
+    final dialogId = 'coach_${coach?.id}_client_$targetClientId';
     nav.push(
       MaterialPageRoute(
         builder: (_) => ParentChatScreen(
@@ -930,7 +946,9 @@ class _CoachClassAttendeesSheetState
                       children: [
                         if (_currentClass.category.isNotEmpty)
                           _buildPill(
-                            label: _currentClass.category,
+                            label: _currentClass.localizedCategory(
+                              context.locale.languageCode,
+                            ),
                             color: isDark
                                 ? const Color(0xFF38BDF8)
                                 : const Color(0xFF0284C7),
@@ -941,7 +959,10 @@ class _CoachClassAttendeesSheetState
                           ),
                         if (_currentClass.lane.isNotEmpty)
                           _buildPill(
-                            label: _currentClass.lane,
+                            label: BranchConfig.translatePoolOrLane(
+                              _currentClass.lane,
+                              context.locale.languageCode,
+                            ),
                             color: isDark
                                 ? Colors.white70
                                 : const Color(0xFF475569),

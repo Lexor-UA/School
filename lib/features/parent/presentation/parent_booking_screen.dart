@@ -535,6 +535,7 @@ class _ParentBookingScreenState extends ConsumerState<ParentBookingScreen> {
 
     final user = ref.read(authControllerProvider);
     if (user == null) return;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final childrenAsync = ref.read(childrenControllerProvider);
     final children = childrenAsync.value ?? [];
@@ -593,21 +594,49 @@ class _ParentBookingScreenState extends ConsumerState<ParentBookingScreen> {
           showDialog(
             context: context,
             builder: (context) => AlertDialog(
-              backgroundColor: const Color(0xFF1E293B),
-              title: Text('parent.no_split_subscription_title'.tr(), style: const TextStyle(color: Colors.white)),
+              backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+                side: BorderSide(
+                  color: isDark ? Colors.white12 : const Color(0xFFBAE6FD),
+                ),
+              ),
+              title: Text(
+                'parent.no_split_subscription_title'.tr(),
+                style: TextStyle(
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
               content: Text(
                 'parent.no_split_subscription_desc'.tr(),
-                style: const TextStyle(color: Colors.white70),
+                style: TextStyle(
+                  color: isDark ? Colors.white70 : const Color(0xFF475569),
+                ),
               ),
               actions: [
-                TextButton(onPressed: () => Navigator.pop(context), child: Text('admin.cancel'.tr(), style: const TextStyle(color: Colors.white54))),
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(
+                    'admin.cancel'.tr(),
+                    style: TextStyle(
+                      color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                    ),
+                  ),
+                ),
                 TextButton(
                   onPressed: () {
                     Navigator.pop(context);
                     Navigator.pop(context);
                     ref.read(parentTabProvider.notifier).setTab(2);
                   },
-                  child: Text('parent.buy_subscription_btn'.tr(), style: const TextStyle(color: Colors.cyanAccent, fontWeight: FontWeight.bold)),
+                  child: Text(
+                    'parent.buy_subscription_btn'.tr(),
+                    style: TextStyle(
+                      color: isDark ? Colors.cyanAccent : const Color(0xFF0284C7),
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -715,16 +744,38 @@ class _ParentBookingScreenState extends ConsumerState<ParentBookingScreen> {
         showDialog(
           context: context,
           builder: (context) => AlertDialog(
-            backgroundColor: const Color(0xFF1E293B),
-            title: Text('parent.no_subscription_title'.tr(), style: const TextStyle(color: Colors.white)),
+            backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: BorderSide(
+                color: isDark ? Colors.white12 : const Color(0xFFBAE6FD),
+              ),
+            ),
+            title: Text(
+              'parent.no_subscription_title'.tr(),
+              style: TextStyle(
+                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                fontWeight: FontWeight.w800,
+              ),
+            ),
             content: Text(
               isAdult
                   ? 'parent.no_adult_sub_for_owner_desc'.tr(args: [ownerName])
                   : 'parent.no_child_sub_for_owner_desc'.tr(args: [ownerName]),
-              style: const TextStyle(color: Colors.white70),
+              style: TextStyle(
+                color: isDark ? Colors.white70 : const Color(0xFF475569),
+              ),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(context), child: Text('admin.cancel'.tr(), style: const TextStyle(color: Colors.white54))),
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(
+                  'admin.cancel'.tr(),
+                  style: TextStyle(
+                    color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                  ),
+                ),
+              ),
               TextButton(
                 onPressed: () {
                   Navigator.pop(context);
@@ -732,7 +783,13 @@ class _ParentBookingScreenState extends ConsumerState<ParentBookingScreen> {
                   ref.read(selectedSubscriptionOwnerProvider.notifier).setSelectedOwner(ownerName);
                   ref.read(parentTabProvider.notifier).setTab(2);
                 },
-                child: Text('parent.buy_subscription_btn'.tr(), style: const TextStyle(color: Colors.cyanAccent, fontWeight: FontWeight.bold)),
+                child: Text(
+                  'parent.buy_subscription_btn'.tr(),
+                  style: TextStyle(
+                    color: isDark ? Colors.cyanAccent : const Color(0xFF0284C7),
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
             ],
           ),

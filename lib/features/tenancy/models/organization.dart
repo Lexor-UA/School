@@ -43,7 +43,15 @@ class Organization {
       'secondaryColorValue': 0xFF001F3F,
       'accentColorValue': 0xFF10B981,
       'appName': 'CitySwim',
-      'legalEntityName': 'CitySwim International Group',
+      'legalEntityName': 'ТОВ «СІТІСВІМ»',
+      'legalEntityNameEn': 'CITYSWIM LLC',
+      'taxId': '43273746',
+      'dunsNumber': '537796440',
+      'legalAddress': 'Україна, 03067, м. Київ, вул. Виборзька, 84',
+      'legalAddressEn': '84 Vyborzka St, 03067 Kyiv, Ukraine',
+      'websiteUrl': 'https://cityswim.ua',
+      'supportEmail': 'info@cityswim.ua',
+      'supportPhone': '+380672032273',
     },
   );
 

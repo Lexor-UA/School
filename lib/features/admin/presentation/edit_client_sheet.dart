@@ -59,14 +59,18 @@ class _EditClientSheetState extends ConsumerState<EditClientSheet> {
   late TextEditingController _loginIdController;
   late TextEditingController _passwordController;
   late String _selectedBranchId;
+  String? _loadedBranchId;
   bool _isLoading = false;
   String? _errorMessage;
   bool _isSuccess = false;
 
   List<Map<String, dynamic>> get _services {
     final effectiveBranch = ref.watch(effectiveBranchProvider);
+    final targetBranchId = _selectedBranchId.trim().isNotEmpty
+        ? _selectedBranchId.trim()
+        : effectiveBranch.id;
     return SubscriptionPackageCatalog.getServicesMapForBranch(
-      effectiveBranch.id,
+      targetBranchId,
     );
   }
 
@@ -87,7 +91,37 @@ class _EditClientSheetState extends ConsumerState<EditClientSheet> {
           ? _hashedPasswordPlaceholder
           : rawInitialPassword,
     );
+    _loadedBranchId = widget.initialBranchId;
     _selectedBranchId = widget.initialBranchId ?? 'kyiv';
+    if (widget.initialBranchId == null || widget.initialAge == null) {
+      _hydrateClientMetadata();
+    }
+  }
+
+  Future<void> _hydrateClientMetadata() async {
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(widget.clientId)
+          .get();
+      if (!doc.exists || !mounted) return;
+      final data = doc.data() ?? const <String, dynamic>{};
+      final docBranchId = (data['branchId'] as String?)?.trim();
+      final docAge = (data['age'] as num?)?.toInt();
+      setState(() {
+        if (docBranchId != null && docBranchId.isNotEmpty) {
+          _loadedBranchId = docBranchId;
+          if (widget.initialBranchId == null) {
+            _selectedBranchId = docBranchId;
+          }
+        }
+        if (widget.initialAge == null &&
+            docAge != null &&
+            _ageController.text.trim().isEmpty) {
+          _ageController.text = docAge.toString();
+        }
+      });
+    } catch (_) {}
   }
 
   @override
@@ -115,9 +149,10 @@ class _EditClientSheetState extends ConsumerState<EditClientSheet> {
     });
 
     try {
+      final baselineBranchId = _loadedBranchId ?? widget.initialBranchId;
       final branchChanged =
-          widget.initialBranchId != null &&
-          widget.initialBranchId != _selectedBranchId;
+          baselineBranchId != null &&
+          baselineBranchId != _selectedBranchId;
 
       if (branchChanged) {
         final familySnap = await FirebaseFirestore.instance
@@ -216,6 +251,7 @@ class _EditClientSheetState extends ConsumerState<EditClientSheet> {
           await logAdminAction(
             '${'admin.log_client_updated'.tr(namedArgs: {'client': _nameController.text.trim()})}$branchNote',
             admin.id,
+            branchId: _selectedBranchId,
           );
         }
 
@@ -425,7 +461,8 @@ class _EditClientSheetState extends ConsumerState<EditClientSheet> {
                 ClientBranchSelector(
                   selectedBranchId: _selectedBranchId,
                   onBranchChanged: (id) {
-                    final origBranch = widget.initialBranchId ?? 'kyiv';
+                    final origBranch =
+                        _loadedBranchId ?? widget.initialBranchId ?? 'kyiv';
                     if (id != origBranch && hasActiveSubs) {
                       setState(() {
                         _errorMessage =
@@ -446,7 +483,7 @@ class _EditClientSheetState extends ConsumerState<EditClientSheet> {
             ClientFamilySection(
               clientId: widget.clientId,
               clientName: widget.initialName,
-              initialBranchId: widget.initialBranchId,
+              initialBranchId: _selectedBranchId,
               family: family,
               parentIds: parentIds,
               isDark: isDark,

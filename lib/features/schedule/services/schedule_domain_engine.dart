@@ -800,12 +800,27 @@ class ScheduleDomainEngine {
     final unAttendedPreBooked = candidateEnrolledIds
         .where((id) => !liveAttendedChildIds.contains(id))
         .toList();
+    final bool isOpenSplitSecondSlot =
+        subscription.isSplitSubscription &&
+        targetClass.isSplit &&
+        liveBookedSubscriptions.values.where((v) => v == subscription.id).length == 1 &&
+        candidateEnrolledIds.length < 2;
 
     if (unAttendedPreBooked.isNotEmpty) {
       final unAttendedId = unAttendedPreBooked.first;
       attendeeId = unAttendedId;
       if (familyChildrenById.containsKey(unAttendedId)) {
         studentName = familyChildrenById[unAttendedId]!;
+      }
+    } else if (candidateEnrolledIds.isNotEmpty && !isOpenSplitSecondSlot) {
+      // Pre-booked participant(s) for this subscription/family in this class are ALREADY attended.
+      // Never fall through to an unbooked sibling and deduct an extra walk-in pass on re-scan!
+      final alreadyMarkedId = candidateEnrolledIds.contains(attendeeId)
+          ? attendeeId
+          : candidateEnrolledIds.first;
+      attendeeId = alreadyMarkedId;
+      if (familyChildrenById.containsKey(alreadyMarkedId)) {
+        studentName = familyChildrenById[alreadyMarkedId]!;
       }
     } else if (familyChildrenById.length > 1 &&
         familyChildrenById.keys.any((id) => !liveAttendedChildIds.contains(id))) {
@@ -814,14 +829,6 @@ class ScheduleDomainEngine {
       );
       attendeeId = nextChildId;
       studentName = familyChildrenById[nextChildId]!;
-    } else if (candidateEnrolledIds.isNotEmpty &&
-        (!subscription.isSplitSubscription ||
-            candidateEnrolledIds.length >= 2 ||
-            candidateEnrolledIds.contains(attendeeId))) {
-      attendeeId = candidateEnrolledIds.first;
-      if (familyChildrenById.containsKey(attendeeId)) {
-        studentName = familyChildrenById[attendeeId]!;
-      }
     } else if (!subscription.isSplitSubscription &&
         attendeeId == subscription.userId &&
         familyChildrenById.isNotEmpty) {

@@ -27,88 +27,140 @@ Future<void> showEditChildDialog({
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
           side: BorderSide(
-            color: isDark ? Colors.white.withValues(alpha: 0.15) : const Color(0xFFBAE6FD),
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.15)
+                : const Color(0xFFBAE6FD),
             width: 1.2,
           ),
         ),
         title: Row(
           children: [
-            Icon(LucideIcons.pencil, color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7), size: 20),
+            Icon(
+              LucideIcons.pencil,
+              color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
+              size: 20,
+            ),
             const SizedBox(width: 8),
-            Text(
-              'admin.child_edit_title'.tr(),
-              style: TextStyle(
-                color: isDark ? Colors.white : const Color(0xFF0F172A),
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
+            Expanded(
+              child: Text(
+                'admin.child_edit_title'.tr(),
+                style: TextStyle(
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ],
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameCtrl,
-              style: TextStyle(
-                color: isDark ? Colors.white : const Color(0xFF0F172A),
-                fontWeight: FontWeight.w600,
-              ),
-              decoration: InputDecoration(
-                labelText: 'admin.child_name'.tr(),
-                labelStyle: TextStyle(color: isDark ? Colors.white60 : const Color(0xFF64748B)),
-                prefixIcon: Icon(LucideIcons.baby, color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7), size: 18),
-                filled: true,
-                fillColor: isDark ? Colors.white.withValues(alpha: 0.05) : const Color(0xFFF8FAFC),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(color: isDark ? Colors.white.withValues(alpha: 0.15) : const Color(0xFFBAE6FD)),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nameCtrl,
+                style: TextStyle(
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  fontWeight: FontWeight.w600,
                 ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(color: isDark ? Colors.white.withValues(alpha: 0.15) : const Color(0xFFBAE6FD)),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: ageCtrl,
-              keyboardType: TextInputType.number,
-              style: TextStyle(
-                color: isDark ? Colors.white : const Color(0xFF0F172A),
-                fontWeight: FontWeight.w600,
-              ),
-              decoration: InputDecoration(
-                labelText: 'admin.child_age'.tr(),
-                labelStyle: TextStyle(color: isDark ? Colors.white60 : const Color(0xFF64748B)),
-                prefixIcon: Icon(LucideIcons.calendarDays, color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7), size: 18),
-                filled: true,
-                fillColor: isDark ? Colors.white.withValues(alpha: 0.05) : const Color(0xFFF8FAFC),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(color: isDark ? Colors.white.withValues(alpha: 0.15) : const Color(0xFFBAE6FD)),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(color: isDark ? Colors.white.withValues(alpha: 0.15) : const Color(0xFFBAE6FD)),
+                decoration: InputDecoration(
+                  labelText: 'admin.child_name'.tr(),
+                  labelStyle: TextStyle(
+                    color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                  ),
+                  prefixIcon: Icon(
+                    LucideIcons.baby,
+                    color: isDark
+                        ? const Color(0xFF38BDF8)
+                        : const Color(0xFF0284C7),
+                    size: 18,
+                  ),
+                  filled: true,
+                  fillColor: isDark
+                      ? Colors.white.withValues(alpha: 0.05)
+                      : const Color(0xFFF8FAFC),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.15)
+                          : const Color(0xFFBAE6FD),
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.15)
+                          : const Color(0xFFBAE6FD),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ],
+              const SizedBox(height: 12),
+              TextField(
+                controller: ageCtrl,
+                keyboardType: TextInputType.number,
+                style: TextStyle(
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  fontWeight: FontWeight.w600,
+                ),
+                decoration: InputDecoration(
+                  labelText: 'admin.child_age'.tr(),
+                  labelStyle: TextStyle(
+                    color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                  ),
+                  prefixIcon: Icon(
+                    LucideIcons.calendarDays,
+                    color: isDark
+                        ? const Color(0xFF38BDF8)
+                        : const Color(0xFF0284C7),
+                    size: 18,
+                  ),
+                  filled: true,
+                  fillColor: isDark
+                      ? Colors.white.withValues(alpha: 0.05)
+                      : const Color(0xFFF8FAFC),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.15)
+                          : const Color(0xFFBAE6FD),
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.15)
+                          : const Color(0xFFBAE6FD),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: Text(
               'admin.cancel'.tr(),
-              style: TextStyle(color: isDark ? Colors.white54 : const Color(0xFF64748B)),
+              style: TextStyle(
+                color: isDark ? Colors.white54 : const Color(0xFF64748B),
+              ),
             ),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              backgroundColor: isDark
+                  ? const Color(0xFF38BDF8)
+                  : const Color(0xFF0284C7),
+              foregroundColor: isDark ? const Color(0xFF041E3A) : Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             onPressed: () async {
               final name = nameCtrl.text.trim();
@@ -117,9 +169,11 @@ Future<void> showEditChildDialog({
               if (age != null && (age < 1 || age > 15)) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text(age > 15
-                        ? 'admin.child_age_max_error'.tr()
-                        : 'admin.child_age_range_error'.tr()),
+                    content: Text(
+                      age > 15
+                          ? 'admin.child_age_max_error'.tr()
+                          : 'admin.child_age_range_error'.tr(),
+                    ),
                     backgroundColor: Colors.redAccent,
                   ),
                 );
@@ -127,20 +181,33 @@ Future<void> showEditChildDialog({
               }
               Navigator.pop(ctx);
               try {
-                await FirebaseFirestore.instance.collection('children').doc(childId).update({
-                  'name': name,
-                  'age': age,
-                  'notes': age != null ? '${'admin.child_age'.tr()}: $age' : '',
-                });
+                await FirebaseFirestore.instance
+                    .collection('children')
+                    .doc(childId)
+                    .update({
+                      'name': name,
+                      'age': age,
+                      'notes': age != null
+                          ? '${'admin.child_age'.tr()}: $age'
+                          : '',
+                    });
                 final admin = ref.read(authControllerProvider);
                 if (admin != null) {
-                  await logAdminAction('admin.log_child_updated'.tr(namedArgs: {'child': name, 'client': initialName}), admin.id);
+                  await logAdminAction(
+                    'admin.log_child_updated'.tr(
+                      namedArgs: {'child': name, 'client': initialName},
+                    ),
+                    admin.id,
+                  );
                 }
               } catch (e) {
                 debugPrint('Error updating child: $e');
               }
             },
-            child: Text('admin.save'.tr(), style: const TextStyle(fontWeight: FontWeight.bold)),
+            child: Text(
+              'admin.save'.tr(),
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
         ],
       ),

@@ -9,19 +9,19 @@ import 'package:swimming_school_app/core/providers/shared_prefs_provider.dart';
 
 void main() {
   group('Stage 12: Client Registration via Branch Links & QR Codes (Branch Invitations & QR Onboarding)', () {
-    test('BranchInvitationService: buildRegistrationUrl generates correct HTTPS registration links', () {
+    test('BranchInvitationService: buildRegistrationUrl generates correct regional HTTPS registration links', () {
       expect(
         BranchInvitationService.buildRegistrationUrl('vienna'),
-        'https://cityswim.app/register/vienna',
+        'https://cityswim.at/register/vienna',
       );
       expect(
         BranchInvitationService.buildRegistrationUrl('kyiv'),
-        'https://cityswim.app/register/kyiv',
+        'https://cityswim.ua/register/kyiv',
       );
       // Fallback for unknown branch
       expect(
         BranchInvitationService.buildRegistrationUrl('unknown_city'),
-        'https://cityswim.app/register/kyiv',
+        'https://cityswim.ua/register/kyiv',
       );
     });
 
@@ -96,7 +96,7 @@ void main() {
       expect(kyivDetails.branchId, 'kyiv');
       expect(kyivDetails.flag, '🇺🇦');
       expect(kyivDetails.branchName, 'CitySwim Київ');
-      expect(kyivDetails.locationName, 'Київський Центр Плавання');
+      expect(kyivDetails.locationName, 'СК «Драгоманова»');
       expect(kyivDetails.currencyCode, 'UAH');
       expect(kyivDetails.currencySymbol, '₴');
       expect(kyivDetails.primaryPoolName, contains('25м'));

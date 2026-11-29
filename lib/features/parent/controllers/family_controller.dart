@@ -821,6 +821,17 @@ class FamilyController {
       if (phoneA.isNotEmpty) parentPhones[parentAId] = phoneA;
       if (phoneB.isNotEmpty) parentPhones[parentBId] = phoneB;
 
+      final branchA = (userA['branchId'] as String?)?.trim() ?? '';
+      final branchB = (userB['branchId'] as String?)?.trim() ?? '';
+      final resolvedBranchId = branchA.isNotEmpty
+          ? branchA
+          : (branchB.isNotEmpty ? branchB : 'kyiv');
+      final orgA = (userA['organizationId'] as String?)?.trim() ?? '';
+      final orgB = (userB['organizationId'] as String?)?.trim() ?? '';
+      final resolvedOrgId = orgA.isNotEmpty
+          ? orgA
+          : (orgB.isNotEmpty ? orgB : 'cityswim');
+
       final family = Family(
         id: docRef.id,
         primaryParentId: parentAId,
@@ -829,6 +840,8 @@ class FamilyController {
         parentPhones: parentPhones,
         inviteCode: code,
         createdAt: DateTime.now(),
+        organizationId: resolvedOrgId,
+        branchId: resolvedBranchId,
       );
 
       batch.set(docRef, family.toJson());
@@ -850,9 +863,14 @@ class FamilyController {
           .get();
 
       for (final cDoc in childrenSnap.docs) {
+        final cData = cDoc.data();
+        final existingChildBranch = (cData['branchId'] as String?)?.trim() ?? '';
         batch.update(cDoc.reference, {
           'parentIds': parentIds,
           'familyId': docRef.id,
+          if (existingChildBranch.isEmpty) 'branchId': resolvedBranchId,
+          if ((cData['organizationId'] as String?)?.trim().isEmpty ?? true)
+            'organizationId': resolvedOrgId,
         });
       }
 

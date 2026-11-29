@@ -19,6 +19,7 @@ import 'package:swimming_school_app/features/tenancy/models/branch.dart';
 import 'package:swimming_school_app/features/schedule/controllers/schedule_controller.dart';
 import 'package:swimming_school_app/features/auth/presentation/widgets/staff_auth_dialogs.dart';
 import 'package:swimming_school_app/features/auth/utils/auth_error_localizer.dart';
+import 'package:swimming_school_app/shared/widgets/legal_documents_sheet.dart';
 
 class RoleSelectionScreen extends ConsumerStatefulWidget {
   final bool skipSplash;
@@ -459,47 +460,60 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                   ),
                 ),
 
-                // Bottom Isolated Staff Access Portal Button
+                // Bottom Isolated Staff Access Portal Button + Legal Footer
                 IgnorePointer(
                   ignoring: !_splashFinished,
                   child: Padding(
-                    padding: const EdgeInsets.only(bottom: 12, top: 4),
-                    child: TextButton.icon(
-                      style: TextButton.styleFrom(
-                        foregroundColor: Colors.white.withValues(alpha: 0.85),
-                        backgroundColor: Colors.white.withValues(alpha: 0.08),
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(22),
-                          side: BorderSide(
-                            color: Colors.white.withValues(alpha: 0.2),
-                            width: 1,
+                    padding: const EdgeInsets.fromLTRB(24, 4, 24, 10),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextButton.icon(
+                          style: TextButton.styleFrom(
+                            foregroundColor: Colors.white.withValues(alpha: 0.85),
+                            backgroundColor: Colors.white.withValues(alpha: 0.08),
+                            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
+                            minimumSize: const Size(0, 38),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(22),
+                              side: BorderSide(
+                                color: Colors.white.withValues(alpha: 0.2),
+                                width: 1,
+                              ),
+                            ),
+                          ),
+                          onPressed: () {
+                            HapticFeedback.lightImpact();
+                            showStaffLoginModal(
+                              context: context,
+                              ref: ref,
+                              showModalToast: _showModalToast,
+                              clearModalToast: _clearModalToast,
+                            );
+                          },
+                          icon: const Icon(LucideIcons.shieldCheck, size: 15, color: Color(0xFFFFB300)),
+                          label: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 180),
+                            transitionBuilder: (child, anim) =>
+                                FadeTransition(opacity: anim, child: child),
+                            child: Text(
+                              staffPortalLabel,
+                              key: ValueKey('staff_$staffPortalLabel'),
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                      onPressed: () {
-                        HapticFeedback.lightImpact();
-                        showStaffLoginModal(
-                          context: context,
-                          ref: ref,
-                          showModalToast: _showModalToast,
-                          clearModalToast: _clearModalToast,
-                        );
-                      },
-                      icon: const Icon(LucideIcons.shieldCheck, size: 16, color: Color(0xFFFFB300)),
-                      label: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 180),
-                        transitionBuilder: (child, anim) =>
-                            FadeTransition(opacity: anim, child: child),
-                        child: Text(
-                          staffPortalLabel,
-                          key: ValueKey('staff_$staffPortalLabel'),
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
+                        const SizedBox(height: 12),
+                        const LegalLinksFooter(
+                          forceDarkStyle: true,
+                          showConsentPrefix: true,
+                          fontSize: 11.5,
                         ),
-                      ),
+                      ],
                     ),
                   )
                       .animate()
@@ -1271,6 +1285,11 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                                               isLoading: isModalLoading,
                                               onPressed: submitLogin,
                                             ),
+                                            const SizedBox(height: 12),
+                                            const LegalLinksFooter(
+                                              forceDarkStyle: true,
+                                              fontSize: 11.5,
+                                            ),
                                           ],
                                         ),
                                       )
@@ -1529,6 +1548,11 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                                               icon: LucideIcons.userCheck,
                                               isLoading: isModalLoading,
                                               onPressed: submitRegister,
+                                            ),
+                                            const SizedBox(height: 12),
+                                            const LegalLinksFooter(
+                                              forceDarkStyle: true,
+                                              fontSize: 11.5,
                                             ),
                                           ],
                                         ),

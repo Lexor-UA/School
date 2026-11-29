@@ -8,9 +8,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
 import 'package:swimming_school_app/features/admin/controllers/admin_dashboard_controller.dart';
+import 'package:swimming_school_app/features/admin/presentation/client_management/widgets/client_branch_selector.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
+import 'package:swimming_school_app/features/auth/models/app_user.dart';
 import 'package:swimming_school_app/features/auth/services/auth_gateway_client.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
+import 'package:swimming_school_app/features/tenancy/models/branch.dart';
 
 class AddCoachSheet extends ConsumerStatefulWidget {
   const AddCoachSheet({super.key});
@@ -30,6 +33,45 @@ class _AddCoachSheetState extends ConsumerState<AddCoachSheet> {
   bool _isSuccess = false;
   String? _errorMessage;
   String? _generatedLogin;
+  String? _selectedBranchId;
+  bool _ratesInitialized = false;
+
+  Branch _resolveBranch(TenancyState tenancy, Branch fallback) {
+    final targetId = _selectedBranchId ?? tenancy.activeBranchId ?? fallback.id;
+    for (final b in tenancy.availableBranches) {
+      if (b.id == targetId) return b;
+    }
+    return fallback;
+  }
+
+  void _syncDefaultRatesForBranch(Branch branch) {
+    final isEur = branch.currency.toUpperCase() == 'EUR' || branch.id == 'vienna';
+    final g = _rateGroupController.text.trim();
+    final i = _rateIndividualController.text.trim();
+    final s = _rateSplitController.text.trim();
+    if (isEur && g == '400' && i == '450' && s == '600') {
+      _rateGroupController.text = '45';
+      _rateIndividualController.text = '55';
+      _rateSplitController.text = '70';
+    } else if (!isEur && g == '45' && i == '55' && s == '70') {
+      _rateGroupController.text = '400';
+      _rateIndividualController.text = '450';
+      _rateSplitController.text = '600';
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_ratesInitialized) {
+      _ratesInitialized = true;
+      final tenancy = ref.read(tenancyControllerProvider);
+      final fallback = ref.read(effectiveBranchProvider);
+      final branch = _resolveBranch(tenancy, fallback);
+      _selectedBranchId = branch.id;
+      _syncDefaultRatesForBranch(branch);
+    }
+  }
 
   @override
   void dispose() {
@@ -76,11 +118,18 @@ class _AddCoachSheetState extends ConsumerState<AddCoachSheet> {
       final db = FirebaseFirestore.instance;
       final userRef = db.collection('users').doc();
       final coachRef = db.collection('coaches').doc(userRef.id);
-      final rateGroup = int.tryParse(_rateGroupController.text.trim()) ?? 400;
-      final rateIndividual = int.tryParse(_rateIndividualController.text.trim()) ?? 450;
-      final rateSplit = int.tryParse(_rateSplitController.text.trim()) ?? 600;
+      final tenancy = ref.read(tenancyControllerProvider);
+      final fallbackBranch = ref.read(effectiveBranchProvider);
+      final effectiveBranch = _resolveBranch(tenancy, fallbackBranch);
+      final isEur = effectiveBranch.currency.toUpperCase() == 'EUR' ||
+          effectiveBranch.id == 'vienna';
+      final rateGroup =
+          int.tryParse(_rateGroupController.text.trim()) ?? (isEur ? 45 : 400);
+      final rateIndividual =
+          int.tryParse(_rateIndividualController.text.trim()) ?? (isEur ? 55 : 450);
+      final rateSplit =
+          int.tryParse(_rateSplitController.text.trim()) ?? (isEur ? 70 : 600);
 
-      final effectiveBranch = ref.read(effectiveBranchProvider);
       final activeBranchId = effectiveBranch.id;
       final organizationId = effectiveBranch.organizationId;
 
@@ -125,6 +174,7 @@ class _AddCoachSheetState extends ConsumerState<AddCoachSheet> {
               effectiveBranch.currencySymbol,
             ]),
             admin.id,
+            branchId: activeBranchId,
           );
         }
 
@@ -393,9 +443,12 @@ class _AddCoachSheetState extends ConsumerState<AddCoachSheet> {
   }
 
   Widget _buildFormState(AppThemeConfig currentTheme, bool isDark) {
-    final activeBranchId = ref.watch(tenancyControllerProvider).activeBranchId;
-    final isVienna = activeBranchId == 'vienna';
-    final currencySymbol = isVienna ? '€' : '₴';
+    final tenancy = ref.watch(tenancyControllerProvider);
+    final fallbackBranch = ref.watch(effectiveBranchProvider);
+    final selectedBranch = _resolveBranch(tenancy, fallbackBranch);
+    final currencySymbol = selectedBranch.currencySymbol;
+    final currentUser = ref.watch(authControllerProvider);
+    final isOwner = currentUser?.isOwnerOrSuperAdmin == true;
 
     return SingleChildScrollView(
       child: Column(
@@ -490,6 +543,20 @@ class _AddCoachSheetState extends ConsumerState<AddCoachSheet> {
           _buildTextField('admin.add_client_name_hint'.tr(), LucideIcons.user, _nameController, currentTheme),
           const SizedBox(height: 14),
           _buildTextField('admin.add_client_phone_hint'.tr(), LucideIcons.phone, _phoneController, currentTheme, isNumber: true),
+          if (isOwner) ...[
+            const SizedBox(height: 16),
+            ClientBranchSelector(
+              selectedBranchId: selectedBranch.id,
+              onBranchChanged: (branchId) {
+                setState(() {
+                  _selectedBranchId = branchId;
+                  final nextBranch = _resolveBranch(tenancy, fallbackBranch);
+                  _syncDefaultRatesForBranch(nextBranch);
+                });
+              },
+              isDark: isDark,
+            ),
+          ],
           const SizedBox(height: 22),
 
           // Section: Персональні ставки (ЗП)

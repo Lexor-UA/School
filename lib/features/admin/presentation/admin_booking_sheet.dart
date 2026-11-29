@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
 import 'package:swimming_school_app/features/schedule/controllers/schedule_controller.dart';
 import 'package:swimming_school_app/features/schedule/models/group_class.dart';
 import 'package:swimming_school_app/features/subscription/controllers/subscription_controller.dart';
 import 'package:swimming_school_app/features/subscription/models/subscription.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
+import 'package:swimming_school_app/features/tenancy/models/branch_config.dart';
 import 'package:easy_localization/easy_localization.dart';
 
 enum ClassAudienceFilter { all, adults, kids, split }
@@ -34,7 +36,9 @@ class AdminBookingSheet extends ConsumerStatefulWidget {
 class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
   DateTime _selectedDate = DateTime.now();
   String? _selectedClassId;
+  GroupClass? _selectedClassObj;
   String? _selectedChildId;
+  String? _selectedSecondChildId;
   bool _isBooking = false;
   ClassAudienceFilter _audienceFilter = ClassAudienceFilter.all;
   Stream<QuerySnapshot<Map<String, dynamic>>>? _classesStream;
@@ -87,6 +91,15 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
     final effectiveTargetUserId = _isCurrentSelectionAdult
         ? _selectedChildId!
         : widget.clientId;
+    final bool needsSplitPartner = _selectedClassObj != null &&
+        _selectedClassObj!.isSplit &&
+        _selectedClassObj!.enrolledChildIds.isEmpty &&
+        widget.availableIds.length > 1;
+    final String? secondId = needsSplitPartner &&
+            _selectedSecondChildId != null &&
+            _selectedSecondChildId != _selectedChildId
+        ? _selectedSecondChildId
+        : null;
 
     try {
       final result = await ref.read(scheduleControllerProvider.notifier).bookClass(
@@ -94,6 +107,7 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
         _selectedChildId!,
         targetUserId: effectiveTargetUserId,
         targetOwnerName: targetName,
+        secondParticipantId: secondId,
       ).timeout(
         const Duration(seconds: 15),
         onTimeout: () => BookingResult(
@@ -144,6 +158,9 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
     super.initState();
     if (widget.availableIds.isNotEmpty) {
       _selectedChildId = widget.availableIds.first;
+      if (widget.availableIds.length > 1) {
+        _selectedSecondChildId = widget.availableIds[1];
+      }
       _updateAudienceFilterForSelection();
     }
   }
@@ -218,6 +235,11 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = ref.watch(appThemeControllerProvider).isDark;
+    final accentColor = isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7);
+    final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
+    final textSecondary = isDark ? Colors.white70 : const Color(0xFF475569);
+    final textMuted = isDark ? Colors.white54 : const Color(0xFF64748B);
     final allSubs = ref.watch(subscriptionControllerProvider);
     final selectedIdx = _selectedChildId != null
         ? widget.availableIds.indexOf(_selectedChildId!)
@@ -239,12 +261,30 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
                 s.isSplitSubscription ||
                 (s.ownerName ?? '').trim().toLowerCase() == selectedOwnerName)
             .toList();
+    final otherParticipantIndices = <int>[
+      for (int i = 0; i < widget.availableIds.length; i++)
+        if (widget.availableIds[i] != _selectedChildId) i,
+    ];
+    final showSplitPartnerSelector = _selectedClassObj != null &&
+        _selectedClassObj!.isSplit &&
+        _selectedClassObj!.enrolledChildIds.isEmpty &&
+        otherParticipantIndices.isNotEmpty;
 
     return Container(
       height: MediaQuery.of(context).size.height * 0.90,
-      decoration: const BoxDecoration(
-        color: Color(0xFF0F172A),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: isDark
+              ? const [Color(0xFF0F1E32), Color(0xFF070E1A)]
+              : const [Colors.white, Color(0xFFF0F9FF)],
+        ),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+        border: Border.all(
+          color: isDark ? Colors.white.withValues(alpha: 0.16) : const Color(0xFFBAE6FD),
+          width: 1.2,
+        ),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       child: Column(
@@ -257,7 +297,7 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
               height: 4,
               margin: const EdgeInsets.only(bottom: 16),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.25),
+                color: isDark ? Colors.white.withValues(alpha: 0.25) : const Color(0xFFCBD5E1),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),
@@ -267,12 +307,14 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'admin.book_class'.tr(),
-                style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+              Expanded(
+                child: Text(
+                  'admin.book_class'.tr(),
+                  style: TextStyle(color: textPrimary, fontSize: 20, fontWeight: FontWeight.bold),
+                ),
               ),
               IconButton(
-                icon: const Icon(LucideIcons.x, color: Colors.white54, size: 20),
+                icon: Icon(LucideIcons.x, color: textMuted, size: 20),
                 onPressed: () => Navigator.pop(context),
               ),
             ],
@@ -280,7 +322,7 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
           const SizedBox(height: 12),
 
           // Date Selector
-          Text('admin.select_date'.tr(), style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w600)),
+          Text('admin.select_date'.tr(), style: TextStyle(color: textSecondary, fontSize: 13, fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
@@ -293,15 +335,20 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
                   onTap: () => setState(() {
                     _selectedDate = date;
                     _selectedClassId = null;
+                    _selectedClassObj = null;
                   }),
                   child: Container(
                     margin: const EdgeInsets.only(right: 10),
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     decoration: BoxDecoration(
-                      color: isSelected ? Colors.cyanAccent.withValues(alpha: 0.2) : Colors.white.withValues(alpha: 0.05),
+                      color: isSelected
+                          ? accentColor.withValues(alpha: isDark ? 0.20 : 0.14)
+                          : (isDark ? Colors.white.withValues(alpha: 0.05) : Colors.white),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: isSelected ? Colors.cyanAccent : Colors.white.withValues(alpha: 0.1),
+                        color: isSelected
+                            ? accentColor
+                            : (isDark ? Colors.white.withValues(alpha: 0.10) : const Color(0xFFCBD5E1)),
                         width: isSelected ? 1.5 : 1,
                       ),
                     ),
@@ -310,7 +357,7 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
                         Text(
                           DateFormat('E', context.locale.languageCode).format(date).toUpperCase(),
                           style: TextStyle(
-                            color: isSelected ? Colors.cyanAccent : Colors.white54,
+                            color: isSelected ? accentColor : textMuted,
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
                           ),
@@ -319,7 +366,7 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
                         Text(
                           '${date.day}',
                           style: TextStyle(
-                            color: isSelected ? Colors.cyanAccent : Colors.white,
+                            color: isSelected ? accentColor : textPrimary,
                             fontSize: 17,
                             fontWeight: FontWeight.bold,
                           ),
@@ -334,23 +381,28 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
           
           const SizedBox(height: 16),
           // Participant Dropdown
-          Text('admin.select_client_child'.tr(), style: const TextStyle(color: Colors.white70, fontSize: 13, fontWeight: FontWeight.w600)),
+          Text('admin.select_client_child'.tr(), style: TextStyle(color: textSecondary, fontSize: 13, fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.07),
+              color: isDark ? Colors.white.withValues(alpha: 0.07) : const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+              border: Border.all(
+                color: isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFBAE6FD),
+              ),
             ),
             child: DropdownButtonHideUnderline(
               child: DropdownButton<String>(
-                dropdownColor: const Color(0xFF1E293B),
+                dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
                 value: _selectedChildId,
                 isExpanded: true,
-                icon: const Icon(LucideIcons.chevronDown, color: Colors.cyanAccent, size: 18),
+                icon: Icon(LucideIcons.chevronDown, color: accentColor, size: 18),
                 items: List.generate(widget.availableIds.length, (index) {
                   final isAdult = _effectiveParentIds.contains(widget.availableIds[index]);
+                  final roleColor = isAdult
+                      ? (isDark ? const Color(0xFFA5B4FC) : const Color(0xFF4F46E5))
+                      : (isDark ? const Color(0xFF34D399) : const Color(0xFF059669));
                   return DropdownMenuItem(
                     value: widget.availableIds[index],
                     child: Row(
@@ -358,19 +410,22 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
                         Icon(
                           isAdult ? LucideIcons.user : LucideIcons.baby,
                           size: 16,
-                          color: isAdult ? const Color(0xFFA5B4FC) : const Color(0xFF34D399),
+                          color: roleColor,
                         ),
                         const SizedBox(width: 8),
-                        Text(
-                          widget.availableNames[index],
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w500),
+                        Flexible(
+                          child: Text(
+                            widget.availableNames[index],
+                            style: TextStyle(color: textPrimary, fontWeight: FontWeight.w600),
+                          ),
                         ),
                         const SizedBox(width: 6),
                         Text(
                           isAdult ? '(${'admin.role_adult_label'.tr()})' : '(${'admin.role_child_label'.tr()})',
                           style: TextStyle(
-                            color: isAdult ? const Color(0xFFA5B4FC) : const Color(0xFF34D399),
+                            color: roleColor,
                             fontSize: 11,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ],
@@ -381,7 +436,13 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
                   if (val != null) {
                     setState(() {
                       _selectedChildId = val;
+                      if (_selectedSecondChildId == val) {
+                        _selectedSecondChildId = widget.availableIds
+                            .where((id) => id != val)
+                            .firstOrNull;
+                      }
                       _selectedClassId = null;
+                      _selectedClassObj = null;
                       _updateAudienceFilterForSelection();
                     });
                   }
@@ -389,6 +450,63 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
               ),
             ),
           ),
+
+          if (showSplitPartnerSelector) ...[
+            const SizedBox(height: 10),
+            Text(
+              'admin.second_swimmer_split_label'.tr(),
+              style: TextStyle(color: textSecondary, fontSize: 12.5, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+              decoration: BoxDecoration(
+                color: isDark ? Colors.white.withValues(alpha: 0.07) : const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: accentColor.withValues(alpha: 0.45),
+                ),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                  value: otherParticipantIndices.any(
+                    (i) => widget.availableIds[i] == _selectedSecondChildId,
+                  )
+                      ? _selectedSecondChildId
+                      : widget.availableIds[otherParticipantIndices.first],
+                  isExpanded: true,
+                  icon: Icon(LucideIcons.users, color: accentColor, size: 17),
+                  items: otherParticipantIndices.map((index) {
+                    final id = widget.availableIds[index];
+                    final isAdult = _effectiveParentIds.contains(id);
+                    return DropdownMenuItem<String>(
+                      value: id,
+                      child: Row(
+                        children: [
+                          Icon(
+                            isAdult ? LucideIcons.user : LucideIcons.baby,
+                            size: 15,
+                            color: accentColor,
+                          ),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              widget.availableNames[index],
+                              style: TextStyle(color: textPrimary, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                  onChanged: (val) {
+                    setState(() => _selectedSecondChildId = val);
+                  },
+                ),
+              ),
+            ),
+          ],
 
           const SizedBox(height: 8),
 
@@ -403,7 +521,7 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
               ),
               child: Row(
                 children: [
-                  const Icon(LucideIcons.creditCard, size: 14, color: Color(0xFF34D399)),
+                  Icon(LucideIcons.creditCard, size: 14, color: isDark ? const Color(0xFF34D399) : const Color(0xFF059669)),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
@@ -411,7 +529,11 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
                         clientSubs.first.serviceName ?? 'admin.sub_status_active'.tr(),
                         clientSubs.first.remainingClasses.toString(),
                       ]),
-                      style: const TextStyle(color: Color(0xFF34D399), fontSize: 12, fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                        color: isDark ? const Color(0xFF34D399) : const Color(0xFF047857),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
@@ -421,18 +543,22 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
               decoration: BoxDecoration(
-                color: Colors.amber.withValues(alpha: 0.12),
+                color: Colors.amber.withValues(alpha: isDark ? 0.12 : 0.16),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.amber.withValues(alpha: 0.3)),
+                border: Border.all(color: Colors.amber.withValues(alpha: 0.4)),
               ),
               child: Row(
                 children: [
-                  const Icon(LucideIcons.triangleAlert, size: 14, color: Colors.amber),
+                  Icon(LucideIcons.triangleAlert, size: 14, color: isDark ? Colors.amber : const Color(0xFFB45309)),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       'admin.booking_sub_status_none'.tr(),
-                      style: const TextStyle(color: Colors.amber, fontSize: 11.5, fontWeight: FontWeight.w500),
+                      style: TextStyle(
+                        color: isDark ? Colors.amber : const Color(0xFFB45309),
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
@@ -444,13 +570,13 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
           // Audience Filter Chips
           Row(
             children: [
-              _buildFilterChip('common.all'.tr(), ClassAudienceFilter.all),
+              _buildFilterChip('common.all'.tr(), ClassAudienceFilter.all, isDark: isDark),
               const SizedBox(width: 6),
-              _buildFilterChip('👤 ${'admin.filter_adults'.tr()}', ClassAudienceFilter.adults),
+              _buildFilterChip('👤 ${'admin.filter_adults'.tr()}', ClassAudienceFilter.adults, isDark: isDark),
               const SizedBox(width: 6),
-              _buildFilterChip('🧒 ${'admin.filter_kids'.tr()}', ClassAudienceFilter.kids),
+              _buildFilterChip('🧒 ${'admin.filter_kids'.tr()}', ClassAudienceFilter.kids, isDark: isDark),
               const SizedBox(width: 6),
-              _buildFilterChip('👥 ${'admin.filter_split'.tr()}', ClassAudienceFilter.split),
+              _buildFilterChip('👥 ${'admin.filter_split'.tr()}', ClassAudienceFilter.split, isDark: isDark),
             ],
           ),
 
@@ -468,7 +594,7 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
                   stream: _getClassesStream(isAllLocations, activeBranchId),
                   builder: (context, snapshot) {
                     if (!snapshot.hasData) {
-                      return const Center(child: CircularProgressIndicator(color: Colors.cyanAccent));
+                      return Center(child: CircularProgressIndicator(color: accentColor));
                     }
 
                     final allClasses = <GroupClass>[];
@@ -511,9 +637,9 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(LucideIcons.calendarX, size: 36, color: Colors.white.withValues(alpha: 0.3)),
+                        Icon(LucideIcons.calendarX, size: 36, color: textMuted.withValues(alpha: 0.5)),
                         const SizedBox(height: 8),
-                        Text('admin.no_classes_day'.tr(), style: const TextStyle(color: Colors.white54, fontSize: 13)),
+                        Text('admin.no_classes_day'.tr(), style: TextStyle(color: textMuted, fontSize: 13)),
                       ],
                     ),
                   );
@@ -528,6 +654,9 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
                     final isIncompatible = _isClassIncompatible(c);
                     
                     final displayTitle = c.title.trim().isNotEmpty ? c.title : c.category;
+                    final localizedLane = c.lane.isNotEmpty
+                        ? BranchConfig.translatePoolOrLane(c.lane, context.locale.languageCode)
+                        : 'admin.main_pool'.tr();
 
                     return GestureDetector(
                       onTap: isFull
@@ -541,25 +670,36 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
                                     SnackBar(content: Text(msg), backgroundColor: Colors.amber.shade900),
                                   );
                                 }
-                              : () => setState(() => _selectedClassId = c.id),
+                              : () => setState(() {
+                                    _selectedClassId = c.id;
+                                    _selectedClassObj = c;
+                                    if (c.isSplit &&
+                                        c.enrolledChildIds.isEmpty &&
+                                        otherParticipantIndices.isNotEmpty &&
+                                        (_selectedSecondChildId == null ||
+                                            _selectedSecondChildId == _selectedChildId)) {
+                                      _selectedSecondChildId =
+                                          widget.availableIds[otherParticipantIndices.first];
+                                    }
+                                  }),
                       child: Container(
                         margin: const EdgeInsets.only(bottom: 10),
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
                           color: isIncompatible
-                              ? Colors.white.withValues(alpha: 0.02)
+                              ? (isDark ? Colors.white.withValues(alpha: 0.02) : const Color(0xFFF8FAFC))
                               : (isSelected
-                                  ? Colors.cyanAccent.withValues(alpha: 0.12)
-                                  : Colors.white.withValues(alpha: 0.05)),
+                                  ? accentColor.withValues(alpha: isDark ? 0.14 : 0.10)
+                                  : (isDark ? Colors.white.withValues(alpha: 0.05) : Colors.white)),
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
                             color: isSelected
-                                ? Colors.cyanAccent
+                                ? accentColor
                                 : (isIncompatible
-                                    ? Colors.amber.withValues(alpha: 0.25)
+                                    ? Colors.amber.withValues(alpha: 0.35)
                                     : (isFull
-                                        ? Colors.redAccent.withValues(alpha: 0.25)
-                                        : Colors.white.withValues(alpha: 0.08))),
+                                        ? Colors.redAccent.withValues(alpha: 0.30)
+                                        : (isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0)))),
                             width: isSelected ? 1.5 : 1,
                           ),
                         ),
@@ -569,30 +709,37 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Row(
-                                  children: [
-                                    Text(
-                                      '${c.branchStartTime.hour.toString().padLeft(2, '0')}:${c.branchStartTime.minute.toString().padLeft(2, '0')}',
-                                      style: TextStyle(
-                                        color: isSelected ? Colors.cyanAccent : Colors.white,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 16,
+                                Expanded(
+                                  child: Wrap(
+                                    spacing: 8,
+                                    runSpacing: 4,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    children: [
+                                      Text(
+                                        '${c.branchStartTime.hour.toString().padLeft(2, '0')}:${c.branchStartTime.minute.toString().padLeft(2, '0')}',
+                                        style: TextStyle(
+                                          color: isSelected ? accentColor : textPrimary,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 16,
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    _buildAudienceBadge(c),
-                                  ],
+                                      _buildAudienceBadge(c),
+                                    ],
+                                  ),
                                 ),
+                                const SizedBox(width: 8),
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                   decoration: BoxDecoration(
-                                    color: (isFull ? Colors.redAccent : Colors.greenAccent).withValues(alpha: 0.15),
+                                    color: (isFull ? Colors.redAccent : const Color(0xFF10B981)).withValues(alpha: 0.15),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Text(
                                     '${c.enrolledChildIds.length} / ${c.maxCapacity}',
                                     style: TextStyle(
-                                      color: isFull ? Colors.redAccent : Colors.greenAccent,
+                                      color: isFull
+                                          ? Colors.redAccent
+                                          : (isDark ? const Color(0xFF34D399) : const Color(0xFF059669)),
                                       fontWeight: FontWeight.bold,
                                       fontSize: 12,
                                     ),
@@ -604,29 +751,43 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
                             Text(
                               displayTitle,
                               style: TextStyle(
-                                color: isIncompatible ? Colors.white54 : Colors.white,
+                                color: isIncompatible ? textMuted : textPrimary,
                                 fontWeight: FontWeight.w600,
                                 fontSize: 14,
                               ),
                             ),
                             const SizedBox(height: 4),
-                            Row(
+                            Wrap(
+                              spacing: 12,
+                              runSpacing: 4,
                               children: [
-                                Icon(LucideIcons.mapPin, size: 12, color: Colors.white.withValues(alpha: 0.5)),
-                                const SizedBox(width: 4),
-                                Text(
-                                  c.lane.isNotEmpty ? c.lane : 'admin.main_pool'.tr(),
-                                  style: const TextStyle(color: Colors.white54, fontSize: 12),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(LucideIcons.mapPin, size: 12, color: textMuted),
+                                    const SizedBox(width: 4),
+                                    Flexible(
+                                      child: Text(
+                                        localizedLane,
+                                        style: TextStyle(color: textMuted, fontSize: 12),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                if (c.coachName.isNotEmpty) ...[
-                                  const SizedBox(width: 12),
-                                  Icon(LucideIcons.userCheck, size: 12, color: Colors.white.withValues(alpha: 0.5)),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    c.coachName,
-                                    style: const TextStyle(color: Colors.white54, fontSize: 12),
+                                if (c.coachName.isNotEmpty)
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(LucideIcons.userCheck, size: 12, color: textMuted),
+                                      const SizedBox(width: 4),
+                                      Flexible(
+                                        child: Text(
+                                          c.coachName,
+                                          style: TextStyle(color: textMuted, fontSize: 12),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ],
                               ],
                             ),
                             if (isIncompatible) ...[
@@ -634,17 +795,23 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                 decoration: BoxDecoration(
-                                  color: Colors.amber.withValues(alpha: 0.12),
+                                  color: Colors.amber.withValues(alpha: 0.14),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const Icon(LucideIcons.triangleAlert, size: 12, color: Colors.amber),
+                                    Icon(LucideIcons.triangleAlert, size: 12, color: isDark ? Colors.amber : const Color(0xFFB45309)),
                                     const SizedBox(width: 4),
-                                    Text(
-                                      _isCurrentSelectionAdult ? 'admin.booking_only_kids_badge'.tr() : 'admin.booking_only_adults_badge'.tr(),
-                                      style: const TextStyle(color: Colors.amber, fontSize: 11, fontWeight: FontWeight.w500),
+                                    Flexible(
+                                      child: Text(
+                                        _isCurrentSelectionAdult ? 'admin.booking_only_kids_badge'.tr() : 'admin.booking_only_adults_badge'.tr(),
+                                        style: TextStyle(
+                                          color: isDark ? Colors.amber : const Color(0xFFB45309),
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -671,21 +838,28 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
             child: ElevatedButton(
               onPressed: _selectedClassId != null && _selectedChildId != null && !_isBooking ? _book : null,
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.cyanAccent,
-                disabledBackgroundColor: Colors.white.withValues(alpha: 0.1),
+                backgroundColor: accentColor,
+                disabledBackgroundColor: isDark
+                    ? Colors.white.withValues(alpha: 0.10)
+                    : const Color(0xFFE2E8F0),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                 elevation: 0,
               ),
               child: _isBooking
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 24,
                       height: 24,
-                      child: CircularProgressIndicator(color: Colors.black87, strokeWidth: 2.5),
+                      child: CircularProgressIndicator(
+                        color: isDark ? const Color(0xFF041E3A) : Colors.white,
+                        strokeWidth: 2.5,
+                      ),
                     )
                   : Text(
                       'admin.book_btn'.tr(),
                       style: TextStyle(
-                        color: _selectedClassId != null ? Colors.black87 : Colors.white38,
+                        color: _selectedClassId != null
+                            ? (isDark ? const Color(0xFF041E3A) : Colors.white)
+                            : textMuted,
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
                       ),
@@ -697,31 +871,43 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
     );
   }
 
-  Widget _buildFilterChip(String label, ClassAudienceFilter filter) {
+  Widget _buildFilterChip(String label, ClassAudienceFilter filter, {required bool isDark}) {
     final isSelected = _audienceFilter == filter;
+    final accentColor = isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7);
     return Expanded(
       child: GestureDetector(
         onTap: () => setState(() {
           _audienceFilter = filter;
           _selectedClassId = null;
+          _selectedClassObj = null;
         }),
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 6),
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: isSelected ? Colors.cyanAccent.withValues(alpha: 0.2) : Colors.white.withValues(alpha: 0.05),
+            color: isSelected
+                ? accentColor.withValues(alpha: isDark ? 0.20 : 0.14)
+                : (isDark ? Colors.white.withValues(alpha: 0.05) : Colors.white),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: isSelected ? Colors.cyanAccent : Colors.transparent,
+              color: isSelected
+                  ? accentColor
+                  : (isDark ? Colors.transparent : const Color(0xFFE2E8F0)),
               width: 1,
             ),
           ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: isSelected ? Colors.cyanAccent : Colors.white70,
-              fontSize: 11.5,
-              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: TextStyle(
+                color: isSelected
+                    ? accentColor
+                    : (isDark ? Colors.white70 : const Color(0xFF475569)),
+                fontSize: 11.5,
+                fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+              ),
             ),
           ),
         ),

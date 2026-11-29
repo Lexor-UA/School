@@ -7,6 +7,11 @@ class WhiteLabelConfig {
   final String organizationId;
   final String appName;
   final String legalEntityName;
+  final String? legalEntityNameEn;
+  final String? taxId;
+  final String? dunsNumber;
+  final String? legalAddress;
+  final String? legalAddressEn;
   final String logoUrl;
   final String? splashLogoUrl;
   final int primaryColorValue;
@@ -24,6 +29,11 @@ class WhiteLabelConfig {
     required this.organizationId,
     required this.appName,
     required this.legalEntityName,
+    this.legalEntityNameEn,
+    this.taxId,
+    this.dunsNumber,
+    this.legalAddress,
+    this.legalAddressEn,
     required this.logoUrl,
     this.splashLogoUrl,
     this.primaryColorValue = 0xFF00E5FF, // Aquamarine
@@ -49,28 +59,61 @@ class WhiteLabelConfig {
   Color get secondaryColor => Color(secondaryColorValue);
   Color get accentColor => Color(accentColorValue);
 
-  /// Default White Label configuration for CitySwim Swimming Academy
+  /// Localized legal entity name based on UI language code (`uk`/`ru` vs `en`/`de`).
+  String localizedLegalEntityName(String languageCode) {
+    final code = languageCode.trim().toLowerCase();
+    if ((code == 'en' || code == 'de') &&
+        (legalEntityNameEn?.trim().isNotEmpty ?? false)) {
+      return legalEntityNameEn!.trim();
+    }
+    if (legalEntityNameEn?.trim().isNotEmpty ?? false) {
+      return '$legalEntityName (${legalEntityNameEn!.trim()})';
+    }
+    return legalEntityName;
+  }
+
+  /// Localized registered legal address based on UI language code.
+  String localizedLegalAddress(String languageCode) {
+    final code = languageCode.trim().toLowerCase();
+    if ((code == 'en' || code == 'de') &&
+        (legalAddressEn?.trim().isNotEmpty ?? false)) {
+      return legalAddressEn!.trim();
+    }
+    return legalAddress ?? '';
+  }
+
+  /// Default White Label configuration for CitySwim Swimming Academy (ТОВ «СІТІСВІМ» / CITYSWIM LLC)
   static const WhiteLabelConfig citySwimDefault = WhiteLabelConfig(
     organizationId: 'cityswim',
     appName: 'CitySwim',
-    legalEntityName: 'CitySwim International Group',
+    legalEntityName: 'ТОВ «СІТІСВІМ»',
+    legalEntityNameEn: 'CITYSWIM LLC',
+    taxId: '43273746',
+    dunsNumber: '537796440',
+    legalAddress: 'Україна, 03067, м. Київ, вул. Виборзька, 84',
+    legalAddressEn: '84 Vyborzka St, 03067 Kyiv, Ukraine',
     logoUrl: 'assets/images/logo_light.png',
     splashLogoUrl: 'assets/images/logo_light.png',
     primaryColorValue: 0xFF00E5FF,
     secondaryColorValue: 0xFF001F3F,
     accentColorValue: 0xFF10B981,
-    customDomain: 'cityswim.app',
-    websiteUrl: 'https://cityswim.app',
-    supportEmail: 'support@cityswim.app',
-    supportPhone: '+43 1 234 5678',
-    privacyPolicyUrl: 'https://cityswim.app/privacy',
-    termsOfServiceUrl: 'https://cityswim.app/terms',
+    customDomain: 'cityswim.ua',
+    websiteUrl: 'https://cityswim.ua',
+    supportEmail: 'info@cityswim.ua',
+    supportPhone: '+380672032273',
+    privacyPolicyUrl: 'https://cityswim.ua/privacy',
+    termsOfServiceUrl: 'https://cityswim.ua/terms',
   );
 
   WhiteLabelConfig copyWith({
     String? organizationId,
     String? appName,
     String? legalEntityName,
+    String? legalEntityNameEn,
+    String? taxId,
+    String? dunsNumber,
+    String? legalAddress,
+    String? legalAddressEn,
     String? logoUrl,
     String? splashLogoUrl,
     int? primaryColorValue,
@@ -88,6 +131,11 @@ class WhiteLabelConfig {
       organizationId: organizationId ?? this.organizationId,
       appName: appName ?? this.appName,
       legalEntityName: legalEntityName ?? this.legalEntityName,
+      legalEntityNameEn: legalEntityNameEn ?? this.legalEntityNameEn,
+      taxId: taxId ?? this.taxId,
+      dunsNumber: dunsNumber ?? this.dunsNumber,
+      legalAddress: legalAddress ?? this.legalAddress,
+      legalAddressEn: legalAddressEn ?? this.legalAddressEn,
       logoUrl: logoUrl ?? this.logoUrl,
       splashLogoUrl: splashLogoUrl ?? this.splashLogoUrl,
       primaryColorValue: primaryColorValue ?? this.primaryColorValue,
@@ -107,6 +155,11 @@ class WhiteLabelConfig {
     'organizationId': organizationId,
     'appName': appName,
     'legalEntityName': legalEntityName,
+    'legalEntityNameEn': legalEntityNameEn,
+    'taxId': taxId,
+    'dunsNumber': dunsNumber,
+    'legalAddress': legalAddress,
+    'legalAddressEn': legalAddressEn,
     'logoUrl': logoUrl,
     'splashLogoUrl': splashLogoUrl,
     'primaryColorValue': primaryColorValue,
@@ -122,21 +175,57 @@ class WhiteLabelConfig {
   };
 
   factory WhiteLabelConfig.fromJson(Map<String, dynamic> json) {
+    final orgId = json['organizationId'] as String? ?? 'cityswim';
+    final isCitySwim = orgId == 'cityswim';
+    final rawLegalName = (json['legalEntityName'] as String?)?.trim();
+    final effectiveLegalName = (rawLegalName == null ||
+            rawLegalName.isEmpty ||
+            rawLegalName == 'CitySwim International Group')
+        ? (isCitySwim ? citySwimDefault.legalEntityName : 'CitySwim')
+        : rawLegalName;
+    final rawEmail = (json['supportEmail'] as String?)?.trim();
+    final effectiveEmail =
+        (rawEmail == null || rawEmail.isEmpty || rawEmail == 'support@cityswim.app')
+            ? (isCitySwim ? citySwimDefault.supportEmail : rawEmail)
+            : rawEmail;
+    final rawPhone = (json['supportPhone'] as String?)?.trim();
+    final effectivePhone =
+        (rawPhone == null || rawPhone.isEmpty || rawPhone == '+43 1 234 5678')
+            ? (isCitySwim ? citySwimDefault.supportPhone : rawPhone)
+            : rawPhone;
+
     return WhiteLabelConfig(
-      organizationId: json['organizationId'] as String? ?? 'cityswim',
+      organizationId: orgId,
       appName: json['appName'] as String? ?? 'CitySwim',
-      legalEntityName: json['legalEntityName'] as String? ?? 'CitySwim International Group',
+      legalEntityName: effectiveLegalName,
+      legalEntityNameEn: json['legalEntityNameEn'] as String? ??
+          (isCitySwim ? citySwimDefault.legalEntityNameEn : null),
+      taxId: json['taxId'] as String? ??
+          (isCitySwim ? citySwimDefault.taxId : null),
+      dunsNumber: json['dunsNumber'] as String? ??
+          (isCitySwim ? citySwimDefault.dunsNumber : null),
+      legalAddress: json['legalAddress'] as String? ??
+          (isCitySwim ? citySwimDefault.legalAddress : null),
+      legalAddressEn: json['legalAddressEn'] as String? ??
+          (isCitySwim ? citySwimDefault.legalAddressEn : null),
       logoUrl: json['logoUrl'] as String? ?? 'assets/images/logo_light.png',
       splashLogoUrl: json['splashLogoUrl'] as String?,
-      primaryColorValue: (json['primaryColorValue'] as num?)?.toInt() ?? 0xFF00E5FF,
-      secondaryColorValue: (json['secondaryColorValue'] as num?)?.toInt() ?? 0xFF001F3F,
-      accentColorValue: (json['accentColorValue'] as num?)?.toInt() ?? 0xFF10B981,
-      customDomain: json['customDomain'] as String?,
-      websiteUrl: json['websiteUrl'] as String?,
-      supportEmail: json['supportEmail'] as String?,
-      supportPhone: json['supportPhone'] as String?,
-      privacyPolicyUrl: json['privacyPolicyUrl'] as String?,
-      termsOfServiceUrl: json['termsOfServiceUrl'] as String?,
+      primaryColorValue:
+          (json['primaryColorValue'] as num?)?.toInt() ?? 0xFF00E5FF,
+      secondaryColorValue:
+          (json['secondaryColorValue'] as num?)?.toInt() ?? 0xFF001F3F,
+      accentColorValue:
+          (json['accentColorValue'] as num?)?.toInt() ?? 0xFF10B981,
+      customDomain: json['customDomain'] as String? ??
+          (isCitySwim ? citySwimDefault.customDomain : null),
+      websiteUrl: json['websiteUrl'] as String? ??
+          (isCitySwim ? citySwimDefault.websiteUrl : null),
+      supportEmail: effectiveEmail,
+      supportPhone: effectivePhone,
+      privacyPolicyUrl: json['privacyPolicyUrl'] as String? ??
+          (isCitySwim ? citySwimDefault.privacyPolicyUrl : null),
+      termsOfServiceUrl: json['termsOfServiceUrl'] as String? ??
+          (isCitySwim ? citySwimDefault.termsOfServiceUrl : null),
       featuresEnabled: (json['featuresEnabled'] as Map<String, dynamic>?)?.map(
             (k, v) => MapEntry(k, v as bool),
           ) ??

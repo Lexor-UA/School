@@ -88,10 +88,12 @@ class ClassAudienceSelector extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 3),
                 decoration: BoxDecoration(
                   gradient: isSelected
-                      ? const LinearGradient(
+                      ? LinearGradient(
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
-                          colors: [Color(0xFF0E3D64), Color(0xFF082038)],
+                          colors: isDark
+                              ? const [Color(0xFF0E3D64), Color(0xFF082038)]
+                              : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                         )
                       : null,
                   borderRadius: BorderRadius.circular(12),
@@ -114,7 +116,7 @@ class ClassAudienceSelector extends StatelessWidget {
                       opt.icon,
                       size: 14,
                       color: isSelected
-                          ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF38BDF8))
+                          ? (isDark ? const Color(0xFF00E5FF) : Colors.white)
                           : (opt.disabled
                               ? (isDark ? Colors.white24 : Colors.black26)
                               : (isDark ? const Color(0xFFB0D4EC) : const Color(0xFF64748B))),

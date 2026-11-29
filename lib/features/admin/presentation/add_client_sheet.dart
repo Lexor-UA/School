@@ -159,6 +159,7 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
               },
             ),
             admin.id,
+            branchId: branchId,
           );
         }
         if (!mounted) return;
@@ -233,7 +234,8 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
       child: ClipRRect(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(34)),
         child: _isSuccess
-            ? Padding(
+            ? SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
                 padding: EdgeInsets.fromLTRB(
                   22,
                   12,

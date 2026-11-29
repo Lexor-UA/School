@@ -1173,7 +1173,9 @@ void showParentSubscriptionCatalogSheet({
                                       context: context,
                                       package: payablePackage,
                                       clientId: targetUserId,
-                                      clientName: currentUser?.name ?? effectiveOwner,
+                                      clientName: isPartner
+                                          ? effectiveOwner
+                                          : (currentUser?.name ?? effectiveOwner),
                                       childId: isOwnerAdult ? null : child?.id,
                                       childName: isOwnerAdult ? null : effectiveOwner,
                                       onPaymentSuccess: () {

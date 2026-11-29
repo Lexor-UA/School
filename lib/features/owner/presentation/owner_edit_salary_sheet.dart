@@ -301,8 +301,8 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                     : 'Admin Vienna',
                 'branchId': widget.staffId == 'admin' ? 'kyiv' : 'vienna',
                 'phone': widget.staffId == 'admin'
-                    ? '+380 (99) 000-00-01'
-                    : '+43 1 234 5678',
+                    ? '+380672032273'
+                    : '+4367763148001',
                 'avatarUrl': widget.staffId == 'admin'
                     ? 'https://ui-avatars.com/api/?name=Admin&background=8b5cf6&color=ffffff'
                     : 'https://ui-avatars.com/api/?name=Admin+Vienna&background=8b5cf6&color=ffffff',

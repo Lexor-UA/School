@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:swimming_school_app/features/parent/controllers/family_controller.dart';
 import 'package:swimming_school_app/features/schedule/controllers/schedule_controller.dart';
+import 'package:swimming_school_app/features/schedule/models/group_class.dart';
 
 final adminClientOperationsProvider = Provider((ref) => AdminClientOperationsController(ref));
 
@@ -177,19 +178,39 @@ class AdminClientOperationsController {
         }
       }
 
-      // 5. Remove enrollments, attendance, and booked subscriptions from scheduled classes
+      // 5. Remove enrollments ONLY from future unattended scheduled classes
+      //    (preserving past/attended classes so coach payroll & attendance history remain intact)
+      final nowUtc = DateTime.now().toUtc();
       for (var i = 0; i < allRelatedIds.length; i += 30) {
         final chunk = allRelatedIds.sublist(i, i + 30 > allRelatedIds.length ? allRelatedIds.length : i + 30);
-        
+
         final classesSnap = await db.collection('classes').where('enrolledChildIds', arrayContainsAny: chunk).get();
         for (var doc in classesSnap.docs) {
           final data = doc.data();
-          List<dynamic> enrolled = List.from(data['enrolledChildIds'] ?? []);
-          enrolled.removeWhere((id) => allRelatedIds.contains(id));
-          List<dynamic> attended = List.from(data['attendedChildIds'] ?? []);
-          attended.removeWhere((id) => allRelatedIds.contains(id));
+          final rawStart = data['startTime'];
+          final branchOrTz = (data['timezone'] as String?)?.trim().isNotEmpty == true
+              ? data['timezone'] as String
+              : (data['branchId'] as String? ?? 'kyiv');
+          final classStartUtc = rawStart != null
+              ? GroupClassDateCodec.parseUtc(rawStart, branchOrTimezone: branchOrTz)
+              : null;
+          final isFutureClass = classStartUtc == null || classStartUtc.isAfter(nowUtc);
+          if (!isFutureClass) {
+            continue;
+          }
+
+          final List<String> attended = List<String>.from(data['attendedChildIds'] ?? const []);
+          final Set<String> unAttendedTargetIds = allRelatedIds
+              .where((id) => !attended.contains(id))
+              .toSet();
+          if (unAttendedTargetIds.isEmpty) {
+            continue;
+          }
+
+          final List<dynamic> enrolled = List.from(data['enrolledChildIds'] ?? []);
+          enrolled.removeWhere((id) => unAttendedTargetIds.contains(id.toString()));
           final bookedMap = Map<String, dynamic>.from(data['bookedSubscriptions'] as Map? ?? {});
-          for (final relId in allRelatedIds) {
+          for (final relId in unAttendedTargetIds) {
             bookedMap.remove(relId);
           }
 
@@ -199,22 +220,9 @@ class AdminClientOperationsController {
           } else {
             addOperation((batch) => batch.set(doc.reference, {
               'enrolledChildIds': enrolled,
-              'attendedChildIds': attended,
               'bookedSubscriptions': bookedMap,
             }, SetOptions(merge: true)));
           }
-        }
-
-        final attendedSnap = await db.collection('classes').where('attendedChildIds', arrayContainsAny: chunk).get();
-        for (var doc in attendedSnap.docs) {
-          // If doc was already updated in the previous loop, this is redundant but harmless 
-          // because it will just queue an identical update to the batch.
-          final data = doc.data();
-          List<dynamic> attended = List.from(data['attendedChildIds'] ?? []);
-          attended.removeWhere((id) => allRelatedIds.contains(id));
-          addOperation((batch) => batch.update(doc.reference, {
-            'attendedChildIds': attended,
-          }));
         }
       }
 

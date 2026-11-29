@@ -65,13 +65,13 @@ class BranchInvitationDetails {
     if (branchId == 'kyiv') {
       switch (locale.toLowerCase()) {
         case 'en':
-          return 'Kyiv Aquatics Center';
+          return 'SC Drahomanova';
         case 'de':
-          return 'Schwimmzentrum Kiew';
+          return 'SK Drahomanowa';
         case 'ru':
-          return 'Киевский Центр Плавания';
+          return 'СК «Драгоманова»';
         default:
-          return 'Київський Центр Плавання';
+          return 'СК «Драгоманова»';
       }
     }
     return locationName;
@@ -81,23 +81,23 @@ class BranchInvitationDetails {
     if (branchId == 'vienna') {
       switch (locale.toLowerCase()) {
         case 'uk':
-          return 'In der Au 1, 3400 Klosterneuburg, Австрія';
+          return 'In der Au 2–4, 3400 Klosterneuburg, Австрія';
         case 'en':
-          return 'In der Au 1, 3400 Klosterneuburg, Austria';
+          return 'In der Au 2–4, 3400 Klosterneuburg, Austria';
         case 'ru':
-          return 'In der Au 1, 3400 Klosterneuburg, Австрия';
+          return 'In der Au 2–4, 3400 Klosterneuburg, Австрия';
         default:
-          return address;
+          return 'In der Au 2–4, 3400 Klosterneuburg, Österreich';
       }
     }
     if (branchId == 'kyiv') {
       switch (locale.toLowerCase()) {
         case 'en':
-          return '1 Sportyvna St, Kyiv, Ukraine';
+          return '3/9 Oleksandra Konyskoho St, SC Drahomanova, Kyiv';
         case 'de':
-          return 'Sportywna-Str. 1, Kiew, Ukraine';
+          return 'Oleksandra-Konyskoho-Str. 3/9, SK Drahomanowa, Kiew';
         case 'ru':
-          return 'ул. Спортивная, 1, Киев, Украина';
+          return 'г. Киев, ул. Александра Конисского, 3/9, СК «Драгоманова»';
         default:
           return address;
       }
@@ -106,7 +106,8 @@ class BranchInvitationDetails {
   }
 
   String getLocalizedPrimaryPoolName(String locale) {
-    if (primaryPoolName == 'Головний басейн 25м' || primaryPoolName == 'Спортивний басейн 25м') {
+    if (primaryPoolName == 'Головний басейн 25м' ||
+        primaryPoolName == 'Спортивний басейн 25м') {
       switch (locale.toLowerCase()) {
         case 'en':
           return 'Sports Pool 25m';
@@ -123,7 +124,9 @@ class BranchInvitationDetails {
 }
 
 class BranchInvitationService {
-  static const String webBaseUrl = 'https://cityswim.app';
+  static const String ukraineWebBaseUrl = 'https://cityswim.ua';
+  static const String austriaWebBaseUrl = 'https://cityswim.at';
+  static const String webBaseUrl = ukraineWebBaseUrl;
   static const String deepLinkScheme = 'cityswim';
 
   static final Map<String, Branch> _registeredBranches = {
@@ -149,10 +152,22 @@ class BranchInvitationService {
     }
   }
 
+  /// Regional website URL for a branch (`https://cityswim.at` for Austria, `https://cityswim.ua` for Ukraine)
+  static String webDomainForBranch(String branchId) {
+    final normalized = normalizeBranchId(branchId);
+    if (normalized == 'vienna') return austriaWebBaseUrl;
+    final custom = _registeredBranches[normalized];
+    if (custom != null && custom.country.toUpperCase() == 'AT') {
+      return austriaWebBaseUrl;
+    }
+    return ukraineWebBaseUrl;
+  }
+
   /// Generates the public registration web URL for a branch (e.g. reception desk QR)
   static String buildRegistrationUrl(String branchId) {
     final normalized = normalizeBranchId(branchId);
-    return '$webBaseUrl/register/$normalized';
+    final base = webDomainForBranch(normalized);
+    return '$base/register/$normalized';
   }
 
   /// Generates the in-app deep link URI
@@ -207,6 +222,15 @@ class BranchInvitationService {
           return normalizeBranchId(last);
         }
       }
+
+      // Domain-based fallback: cityswim.at -> vienna, cityswim.ua -> kyiv
+      final host = uri.host.toLowerCase();
+      if (host == 'cityswim.at' || host == 'www.cityswim.at') {
+        return 'vienna';
+      }
+      if (host == 'cityswim.ua' || host == 'www.cityswim.ua') {
+        return 'kyiv';
+      }
     } catch (_) {
       // Not a valid URI, treat as raw string
     }
@@ -225,17 +249,21 @@ class BranchInvitationService {
         branchName: 'CitySwim Vienna',
         flag: '🇦🇹',
         locationName: 'HappyLand Klosterneuburg',
-        address: 'In der Au 1, 3400 Klosterneuburg, Österreich',
+        address: 'In der Au 2–4, 3400 Klosterneuburg, Austria',
         currencyCode: 'EUR',
         currencySymbol: '€',
         primaryPoolName: 'Sports Pool & Wellenbecken',
         registrationUrl: buildRegistrationUrl('vienna'),
         deepLink: buildDeepLink('vienna'),
         welcomeMessages: const {
-          'uk': 'Ласкаво просимо до CitySwim Відень! Відскануйте для швидкої реєстрації дитини.',
-          'de': 'Willkommen bei CitySwim Wien! Scannen Sie zur schnellen Kursregistrierung Ihres Kindes.',
-          'en': 'Welcome to CitySwim Vienna! Scan for instant registration of your child.',
-          'ru': 'Добро пожаловать в CitySwim Вена! Отсканируйте для быстрой регистрации ребенка.',
+          'uk':
+              'Ласкаво просимо до CitySwim Відень! Відскануйте для швидкої реєстрації дитини.',
+          'de':
+              'Willkommen bei CitySwim Wien! Scannen Sie zur schnellen Kursregistrierung Ihres Kindes.',
+          'en':
+              'Welcome to CitySwim Vienna! Scan for instant registration of your child.',
+          'ru':
+              'Добро пожаловать в CitySwim Вена! Отсканируйте для быстрой регистрации ребенка.',
         },
       );
     }
@@ -255,10 +283,14 @@ class BranchInvitationService {
         registrationUrl: buildRegistrationUrl(custom.id),
         deepLink: buildDeepLink(custom.id),
         welcomeMessages: {
-          'uk': 'Ласкаво просимо до CitySwim ${custom.name}! Відскануйте для швидкої реєстрації дитини.',
-          'de': 'Willkommen bei CitySwim ${custom.name}! Scannen Sie zur Registrierung Ihres Kindes.',
-          'en': 'Welcome to CitySwim ${custom.name}! Scan for instant registration of your child.',
-          'ru': 'Добро пожаловать в CitySwim ${custom.name}! Отсканируйте для быстрой регистрации ребенка.',
+          'uk':
+              'Ласкаво просимо до CitySwim ${custom.name}! Відскануйте для швидкої реєстрації дитини.',
+          'de':
+              'Willkommen bei CitySwim ${custom.name}! Scannen Sie zur Registrierung Ihres Kindes.',
+          'en':
+              'Welcome to CitySwim ${custom.name}! Scan for instant registration of your child.',
+          'ru':
+              'Добро пожаловать в CitySwim ${custom.name}! Отсканируйте для быстрой регистрации ребенка.',
         },
       );
     }
@@ -268,18 +300,22 @@ class BranchInvitationService {
       organizationId: 'cityswim',
       branchName: 'CitySwim Київ',
       flag: '🇺🇦',
-      locationName: 'Київський Центр Плавання',
-      address: 'вул. Спортивна, 1, Київ, Україна',
+      locationName: 'СК «Драгоманова»',
+      address: 'м. Київ, вул. Олександра Кониського, 3/9, СК «Драгоманова»',
       currencyCode: 'UAH',
       currencySymbol: '₴',
       primaryPoolName: 'Спортивний басейн 25м',
       registrationUrl: buildRegistrationUrl('kyiv'),
       deepLink: buildDeepLink('kyiv'),
       welcomeMessages: const {
-        'uk': 'Ласкаво просимо до CitySwim Київ! Відскануйте для швидкої реєстрації дитини.',
-        'de': 'Willkommen bei CitySwim Kiew! Scannen Sie zur Registrierung Ihres Kindes.',
-        'en': 'Welcome to CitySwim Kyiv! Scan for instant registration of your child.',
-        'ru': 'Добро пожаловать в CitySwim Киев! Отсканируйте для быстрой регистрации ребенка.',
+        'uk':
+            'Ласкаво просимо до CitySwim Київ! Відскануйте для швидкої реєстрації дитини.',
+        'de':
+            'Willkommen bei CitySwim Kiew! Scannen Sie zur Registrierung Ihres Kindes.',
+        'en':
+            'Welcome to CitySwim Kyiv! Scan for instant registration of your child.',
+        'ru':
+            'Добро пожаловать в CitySwim Киев! Отсканируйте для быстрой регистрации ребенка.',
       },
     );
   }

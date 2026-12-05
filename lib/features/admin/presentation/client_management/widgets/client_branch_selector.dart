@@ -56,6 +56,81 @@ class ClientBranchSelector extends ConsumerWidget {
       );
     }
 
+    if (!isOwner && branches.length == 1) {
+      final onlyBranch = branches.first;
+      final isVienna = onlyBranch.id.toLowerCase() == 'vienna';
+      final cityText = onlyBranch.localizedCity(lang);
+      final currencyText = isVienna ? 'EUR €' : 'UAH ₴';
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.05)
+              : const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: isDark
+                ? const Color(0xFF38BDF8).withValues(alpha: 0.25)
+                : const Color(0xFFBAE6FD),
+            width: 1.2,
+          ),
+        ),
+        child: Row(
+          children: [
+            Text(onlyBranch.flagEmoji, style: const TextStyle(fontSize: 22)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'admin.client_assigned_branch'.tr(),
+                    style: TextStyle(
+                      color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'CitySwim $cityText ($currencyText)',
+                    style: TextStyle(
+                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.08)
+                    : const Color(0xFFE0F2FE),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.16)
+                      : const Color(0xFFBAE6FD),
+                ),
+              ),
+              child: Text(
+                'admin.auto_badge'.tr(),
+                style: TextStyle(
+                  color: isDark ? Colors.white70 : const Color(0xFF0284C7),
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.5,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
     final List<Widget> rows = [];
     for (int i = 0; i < branches.length; i += 2) {
       if (i > 0) rows.add(const SizedBox(height: 10));

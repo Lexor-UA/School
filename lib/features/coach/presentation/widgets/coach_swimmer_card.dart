@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
+import 'package:swimming_school_app/core/utils/display_formatters.dart';
 import 'package:swimming_school_app/features/coach/presentation/coach_class_attendees_sheet.dart';
 import 'package:swimming_school_app/features/coach/presentation/coach_dashboard.dart';
 import 'package:swimming_school_app/features/parent/models/child.dart';
@@ -506,7 +507,10 @@ class CoachAdultSwimmerCard extends StatelessWidget {
                                     const SizedBox(width: 4),
                                     Text(
                                       (age != null && age! > 0)
-                                          ? 'coach.adult_age_badge'.tr(args: ['$age'])
+                                          ? DisplayFormatters.formatAgeLocalized(
+                                              age!,
+                                              context.locale.languageCode,
+                                            )
                                           : 'coach.adult_swimmer'.tr(),
                                       style: TextStyle(
                                         color: isLight ? const Color(0xFF0369A1) : const Color(0xFF38BDF8),
@@ -566,7 +570,9 @@ class CoachAdultSwimmerCard extends StatelessWidget {
                   Wrap(
                     spacing: 6,
                     runSpacing: 4,
-                    children: assignedClasses!.take(3).map((cls) {
+                    children: {
+                      for (final cls in assignedClasses!) cls.title: cls,
+                    }.values.take(3).map((cls) {
                       return Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
@@ -602,7 +608,6 @@ class CoachAdultSwimmerCard extends StatelessWidget {
                     }).toList(),
                   ),
                 ],
-                const SizedBox(height: 14),
                 const SizedBox(height: 14),
                 GestureDetector(
                   onTap: () => showSwimmerDetailsSheet(context, adultChild, isMyStudent: isMyStudent),
@@ -801,7 +806,10 @@ class CoachSwimmerDirectoryCard extends StatelessWidget {
                                 ),
                                 child: Text(
                                   (child.currentAge ?? child.age ?? 0) > 0
-                                      ? '${child.currentAge ?? child.age} ${'common.years_short'.tr()}'
+                                      ? DisplayFormatters.formatAgeLocalized(
+                                          (child.currentAge ?? child.age)!,
+                                          context.locale.languageCode,
+                                        )
                                       : 'coach.student_fallback'.tr(),
                                   style: TextStyle(
                                     color: isLight ? const Color(0xFF0369A1) : const Color(0xFF38BDF8),
@@ -860,7 +868,9 @@ class CoachSwimmerDirectoryCard extends StatelessWidget {
                   Wrap(
                     spacing: 6,
                     runSpacing: 4,
-                    children: assignedClasses!.take(3).map((cls) {
+                    children: {
+                      for (final cls in assignedClasses!) cls.title: cls,
+                    }.values.take(3).map((cls) {
                       return Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
@@ -896,7 +906,6 @@ class CoachSwimmerDirectoryCard extends StatelessWidget {
                     }).toList(),
                   ),
                 ],
-                const SizedBox(height: 14),
                 const SizedBox(height: 14),
                 GestureDetector(
                   onTap: () => showSwimmerDetailsSheet(context, child, isMyStudent: isMyStudent),

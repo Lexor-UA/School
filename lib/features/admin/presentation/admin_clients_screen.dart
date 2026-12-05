@@ -16,6 +16,7 @@ import 'package:swimming_school_app/features/auth/controllers/auth_controller.da
 import 'package:swimming_school_app/features/auth/models/app_user.dart';
 import 'package:swimming_school_app/features/auth/services/auth_gateway_client.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
+import 'package:swimming_school_app/core/utils/display_formatters.dart';
 import 'package:swimming_school_app/shared/widgets/theme_header_button.dart';
 import 'add_client_sheet.dart';
 import 'edit_client_sheet.dart';
@@ -392,7 +393,7 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                                         ? _buildNoSearchResults(currentTheme)
                                         : RepaintBoundary(
                                             child: ListView.separated(
-                                              padding: const EdgeInsets.fromLTRB(20, 0, 20, 110),
+                                              padding: const EdgeInsets.fromLTRB(20, 0, 20, 136),
                                               physics: const BouncingScrollPhysics(
                                                 parent: AlwaysScrollableScrollPhysics(),
                                               ),
@@ -411,7 +412,9 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                                                         : ((data['email'] as String?)?.trim().isNotEmpty == true
                                                             ? (data['email'] as String).trim()
                                                             : unknownLabel));
-                                                final phone = data['phone'] ?? noPhoneLabel;
+                                                final rawPhone = (data['phone'] as String?) ?? '';
+                                                final formattedPhone = DisplayFormatters.formatPhoneDisplay(rawPhone);
+                                                final phone = formattedPhone.isNotEmpty ? formattedPhone : noPhoneLabel;
                                                 final loginId = data['loginId'] ?? notAssignedLabel;
                                                 final password = PasswordSecurityHelper.maskedPlaceholder;
                                                 final userSubs = indexed.subsByUserId[clientId] ?? const <Subscription>[];
@@ -1152,33 +1155,38 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                       ),
                       const SizedBox(width: 8),
                       Expanded(
-                        child: RichText(
-                          text: TextSpan(
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: currentTheme.isDark ? const Color(0xFFB0D4EC) : const Color(0xFF475569),
-                              fontWeight: FontWeight.w600,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: RichText(
+                            maxLines: 1,
+                            text: TextSpan(
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: currentTheme.isDark ? const Color(0xFFB0D4EC) : const Color(0xFF475569),
+                                fontWeight: FontWeight.w600,
+                              ),
+                              children: [
+                                TextSpan(text: 'admin.clients_login_label'.tr()),
+                                TextSpan(
+                                  text: loginId,
+                                  style: TextStyle(
+                                    color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                    fontWeight: FontWeight.w800,
+                                    fontFamily: 'monospace',
+                                  ),
+                                ),
+                                TextSpan(text: '   |   ${'admin.clients_password_label'.tr()}'),
+                                TextSpan(
+                                  text: PasswordSecurityHelper.maskForDisplay(password),
+                                  style: TextStyle(
+                                    color: currentTheme.isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706),
+                                    fontWeight: FontWeight.w800,
+                                    fontFamily: 'monospace',
+                                  ),
+                                ),
+                              ],
                             ),
-                            children: [
-                              TextSpan(text: 'admin.clients_login_label'.tr()),
-                              TextSpan(
-                                text: loginId,
-                                style: TextStyle(
-                                  color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                                  fontWeight: FontWeight.w800,
-                                  fontFamily: 'monospace',
-                                ),
-                              ),
-                              TextSpan(text: '   |   ${'admin.clients_password_label'.tr()}'),
-                              TextSpan(
-                                text: PasswordSecurityHelper.maskForDisplay(password),
-                                style: TextStyle(
-                                  color: currentTheme.isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706),
-                                  fontWeight: FontWeight.w800,
-                                  fontFamily: 'monospace',
-                                ),
-                              ),
-                            ],
                           ),
                         ),
                       ),

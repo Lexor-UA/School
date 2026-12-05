@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
+import 'package:swimming_school_app/core/utils/display_formatters.dart';
 import 'package:swimming_school_app/features/payment/services/branch_payment_service.dart';
 import 'package:swimming_school_app/features/subscription/models/subscription.dart';
 import 'package:swimming_school_app/shared/utils/app_snack_bar.dart';
@@ -58,7 +59,7 @@ bool isPaymentSubActive(Subscription sub) {
 
 bool isPaymentSubExpiringSoon(Subscription sub) {
   if (!isPaymentSubActive(sub)) return false;
-  if (sub.remainingClasses <= 2) return true;
+  if (sub.totalClasses > 2 && sub.remainingClasses <= 2) return true;
   if (sub.expiryDate != null) {
     final days = sub.expiryDate!.difference(DateTime.now()).inDays;
     if (days <= 5) return true;
@@ -332,6 +333,9 @@ class PaymentActiveSubsSection extends ConsumerWidget {
     final bool isSubSending = sendingReminderClientIds.contains(sub.userId);
     final bool isSubSent = sentReminderClientIds.contains(sub.userId);
     final noPhoneLabel = 'admin.payment_no_phone'.tr();
+    final formattedPhone = (phone.isNotEmpty && phone != noPhoneLabel)
+        ? DisplayFormatters.formatPhoneDisplay(phone)
+        : '';
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(22),
@@ -531,61 +535,63 @@ class PaymentActiveSubsSection extends ConsumerWidget {
                               ),
                           ],
                         ),
-                        const SizedBox(height: 3),
-                        InkWell(
-                          onTap: (phone.isNotEmpty && phone != noPhoneLabel)
-                              ? () {
-                                  HapticFeedback.selectionClick();
-                                  Clipboard.setData(ClipboardData(text: phone));
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        'admin.payment_phone_copied'.tr(namedArgs: {'phone': phone}),
+                        if (!isSameName || formattedPhone.isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          InkWell(
+                            onTap: formattedPhone.isNotEmpty
+                                ? () {
+                                    HapticFeedback.selectionClick();
+                                    Clipboard.setData(ClipboardData(text: formattedPhone));
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'admin.payment_phone_copied'.tr(namedArgs: {'phone': formattedPhone}),
+                                        ),
+                                        duration: const Duration(seconds: 1),
+                                        behavior: SnackBarBehavior.floating,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(10),
+                                        ),
                                       ),
-                                      duration: const Duration(seconds: 1),
-                                      behavior: SnackBarBehavior.floating,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(10),
+                                    );
+                                  }
+                                : null,
+                            borderRadius: BorderRadius.circular(6),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 1.5, horizontal: 2),
+                              child: Wrap(
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 4.5,
+                                runSpacing: 2,
+                                children: [
+                                  Icon(
+                                    isSameName ? LucideIcons.phone : LucideIcons.user,
+                                    size: 12,
+                                    color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                  ),
+                                  if (!isSameName)
+                                    Text(
+                                      '${'admin.search_parents_prefix'.tr(namedArgs: {'name': clientName})}${formattedPhone.isNotEmpty ? " •" : ""}',
+                                      style: TextStyle(
+                                        color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF64748B),
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w500,
                                       ),
                                     ),
-                                  );
-                                }
-                              : null,
-                          borderRadius: BorderRadius.circular(6),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 1.5, horizontal: 2),
-                            child: Wrap(
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              spacing: 4.5,
-                              runSpacing: 2,
-                              children: [
-                                Icon(
-                                  isSameName ? LucideIcons.phone : LucideIcons.user,
-                                  size: 12,
-                                  color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                                ),
-                                if (!isSameName)
-                                  Text(
-                                    '${'admin.search_parents_prefix'.tr(namedArgs: {'name': clientName})}${phone.isNotEmpty && phone != noPhoneLabel ? " •" : ""}',
-                                    style: TextStyle(
-                                      color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF64748B),
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w500,
+                                  if (formattedPhone.isNotEmpty)
+                                    Text(
+                                      formattedPhone,
+                                      style: TextStyle(
+                                        color: isDark ? const Color(0xFFB0D4EC) : const Color(0xFF64748B),
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
-                                  ),
-                                if (phone.isNotEmpty && phone != noPhoneLabel)
-                                  Text(
-                                    phone,
-                                    style: TextStyle(
-                                      color: isDark ? const Color(0xFFB0D4EC) : const Color(0xFF64748B),
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),

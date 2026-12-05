@@ -8,9 +8,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
+import 'package:swimming_school_app/core/utils/display_formatters.dart';
 import 'package:swimming_school_app/features/auth/utils/auth_error_localizer.dart';
 import 'package:swimming_school_app/features/payment/models/branch_payment_config.dart';
 import 'package:swimming_school_app/features/payment/models/payment_receipt.dart';
+import 'package:swimming_school_app/features/payment/presentation/widgets/sepa_girocode_card.dart';
 import 'package:swimming_school_app/features/payment/services/branch_payment_service.dart';
 import 'package:swimming_school_app/features/subscription/models/subscription_package.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
@@ -154,20 +156,44 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
           ),
         ],
       ),
-      child: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
-        child: _completedReceipt != null
-            ? _buildReceiptView(context, _completedReceipt!, currentTheme, isDark)
-            : _buildCheckoutView(context, currentTheme, isDark, activeBranch, paymentConfig),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_completedReceipt == null) ...[
+            _buildCheckoutStickyHeader(context, currentTheme, isDark, paymentConfig),
+            const SizedBox(height: 12),
+          ],
+          Flexible(
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: _completedReceipt != null
+                  ? _buildReceiptView(context, _completedReceipt!, currentTheme, isDark)
+                  : _buildCheckoutView(context, currentTheme, isDark, activeBranch, paymentConfig),
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildCheckoutView(
+  String _resolveBranchTitle(BuildContext context, dynamic branchObj) {
+    if (widget.package.branchId == 'vienna' || widget.package.branchId == 'kyiv') {
+      return DisplayFormatters.localizedCitySwimBranchTitle(
+        widget.package.branchId,
+        context.locale.languageCode,
+      );
+    }
+    if (branchObj != null) {
+      final name = branchObj.name.toString();
+      return name.toLowerCase().startsWith('cityswim') ? name : 'CitySwim $name';
+    }
+    return 'CitySwim ${widget.package.branchId}';
+  }
+
+  Widget _buildCheckoutStickyHeader(
     BuildContext context,
     dynamic currentTheme,
     bool isDark,
-    dynamic activeBranch,
     BranchPaymentConfig paymentConfig,
   ) {
     final tenancyState = ref.read(tenancyControllerProvider);
@@ -181,21 +207,11 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
     final useOnlineLiqPay = canUseOnlineLiqPay && !_preferManualIbanInKyiv;
     final isBankTransferBranch = !useOnlineLiqPay;
     final branchFlag = branchObj?.flagEmoji ?? (isVienna ? '🇦🇹' : '🇺🇦');
-    final branchTitle = isVienna
-        ? 'CitySwim Vienna'
-        : (widget.package.branchId == 'kyiv'
-            ? 'CitySwim Kyiv'
-            : (branchObj != null
-                ? (branchObj.name.toLowerCase().startsWith('cityswim')
-                    ? branchObj.name
-                    : 'CitySwim ${branchObj.name}')
-                : 'CitySwim ${widget.package.branchId}'));
+    final branchTitle = _resolveBranchTitle(context, branchObj);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Handle bar
         Center(
           child: Container(
             width: 44,
@@ -206,75 +222,136 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
             ),
           ),
         ),
-        const SizedBox(height: 18),
-
-        // Header with Branch & Bank Transfer Badge
+        const SizedBox(height: 16),
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF0F2640) : const Color(0xFFE8F4FD),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: currentTheme.accentPrimary.withValues(alpha: 0.35),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Text(branchFlag, style: const TextStyle(fontSize: 16)),
-                  const SizedBox(width: 6),
-                  Text(
-                    branchTitle,
-                    style: TextStyle(
-                      color: currentTheme.textPrimary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                    ),
+            Flexible(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF0F2640) : const Color(0xFFE8F4FD),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: currentTheme.accentPrimary.withValues(alpha: 0.35),
                   ),
-                ],
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(branchFlag, style: const TextStyle(fontSize: 16)),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          branchTitle,
+                          maxLines: 1,
+                          style: TextStyle(
+                            color: currentTheme.textPrimary,
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: isBankTransferBranch
-                    ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.15)
-                    : const Color(0xFF10B981).withValues(alpha: isDark ? 0.18 : 0.12),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
+            const SizedBox(width: 8),
+            Flexible(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
                   color: isBankTransferBranch
-                      ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.4)
-                      : const Color(0xFF10B981).withValues(alpha: 0.45),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    isBankTransferBranch ? LucideIcons.landmark : LucideIcons.zap,
+                      ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.15)
+                      : const Color(0xFF10B981).withValues(alpha: isDark ? 0.18 : 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
                     color: isBankTransferBranch
-                        ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                        : (isDark ? const Color(0xFF34D399) : const Color(0xFF059669)),
-                    size: 14,
+                        ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.4)
+                        : const Color(0xFF10B981).withValues(alpha: 0.45),
                   ),
-                  const SizedBox(width: 5),
-                  Text(
-                    isBankTransferBranch ? 'payment.bank_transfer_badge'.tr() : 'payment.liqpay_instant_badge'.tr(),
-                    style: TextStyle(
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      isBankTransferBranch ? LucideIcons.landmark : LucideIcons.zap,
                       color: isBankTransferBranch
                           ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
                           : (isDark ? const Color(0xFF34D399) : const Color(0xFF059669)),
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
+                      size: 14,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          isBankTransferBranch ? 'payment.bank_transfer_badge'.tr() : 'payment.liqpay_instant_badge'.tr(),
+                          maxLines: 1,
+                          style: TextStyle(
+                            color: isBankTransferBranch
+                                ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                                : (isDark ? const Color(0xFF34D399) : const Color(0xFF059669)),
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () {
+                HapticFeedback.lightImpact();
+                Navigator.of(context).pop();
+              },
+              child: Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.08)
+                      : Colors.black.withValues(alpha: 0.05),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  LucideIcons.x,
+                  size: 16,
+                  color: isDark ? Colors.white70 : Colors.black54,
+                ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 18),
+      ],
+    );
+  }
+
+  Widget _buildCheckoutView(
+    BuildContext context,
+    dynamic currentTheme,
+    bool isDark,
+    dynamic activeBranch,
+    BranchPaymentConfig paymentConfig,
+  ) {
+    final isVienna = widget.package.branchId == 'vienna';
+    final branchTitle = _resolveBranchTitle(context, activeBranch);
+    final canUseOnlineLiqPay = widget.package.branchId == 'kyiv' &&
+        paymentConfig.provider.toLowerCase() == 'liqpay';
+    final useOnlineLiqPay = canUseOnlineLiqPay && !_preferManualIbanInKyiv;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
 
         // Package Card
         Container(
@@ -571,6 +648,7 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
                   icon: LucideIcons.creditCard,
                   isMonospace: true,
                   isHighlight: true,
+                  isIban: true,
                   context: context,
                   currentTheme: currentTheme,
                   isDark: isDark,
@@ -654,8 +732,25 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
           ),
           const SizedBox(height: 12),
 
-          // Vienna Hinweis Banner (Important payment reference identification note)
+          // Vienna Scannable EPC SEPA GiroCode QR & Hinweis Banner
           if (isVienna) ...[
+            SepaGirocodeCard(
+              beneficiaryName: (paymentConfig.legalEntityDetails['companyName'] ?? '').trim().isNotEmpty
+                  ? paymentConfig.legalEntityDetails['companyName']!
+                  : 'Andrii Forys',
+              iban: (paymentConfig.legalEntityDetails['iban'] ?? '').trim().isNotEmpty
+                  ? paymentConfig.legalEntityDetails['iban']!
+                  : 'AT891400000910262955',
+              bic: (paymentConfig.legalEntityDetails['bic'] ?? '').trim().isNotEmpty
+                  ? paymentConfig.legalEntityDetails['bic']!
+                  : 'BAWAATWW',
+              amountEur: widget.package.price.toDouble(),
+              remittanceInfo: _buildPaymentPurposeValue(isVienna),
+              isDark: isDark,
+              textPrimary: currentTheme.textPrimary,
+              textSecondary: currentTheme.textSecondary,
+            ),
+            const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
               decoration: BoxDecoration(
@@ -873,10 +968,13 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
     required IconData icon,
     bool isMonospace = false,
     bool isHighlight = false,
+    bool isIban = false,
     required BuildContext context,
     required dynamic currentTheme,
     required bool isDark,
   }) {
+    final displayValue = isIban ? DisplayFormatters.formatIbanDisplay(value) : value;
+    final copyValue = isIban ? DisplayFormatters.stripIbanSpaces(value) : value;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
@@ -913,7 +1011,7 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
                 ),
                 const SizedBox(height: 1),
                 SelectableText(
-                  value,
+                  displayValue,
                   style: TextStyle(
                     color: isHighlight
                         ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
@@ -936,10 +1034,10 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
             ),
             onPressed: () {
               HapticFeedback.lightImpact();
-              Clipboard.setData(ClipboardData(text: value));
+              Clipboard.setData(ClipboardData(text: copyValue));
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
-                  content: Text('payment.copied_field_msg'.tr(args: [label, value])),
+                  content: Text('payment.copied_field_msg'.tr(args: [label, copyValue])),
                   behavior: SnackBarBehavior.floating,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   duration: const Duration(seconds: 1),
@@ -965,10 +1063,12 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
           : '${widget.package.classes} Einheiten';
       return '$swimmerName, Schwimmkurs ($courseNameDe • $unitsDe) – HappyLand Klosterneuburg';
     }
-    return 'payment.payment_purpose_value'.tr(args: [
-      widget.package.getLocalizedName(context.locale.languageCode),
-      swimmerName,
-    ]);
+    return DisplayFormatters.sanitizePaymentPurpose(
+      'payment.payment_purpose_value'.tr(args: [
+        widget.package.getLocalizedName(context.locale.languageCode),
+        swimmerName,
+      ]),
+    );
   }
 
   void _copyAllRequisites(BuildContext context, BranchPaymentConfig config, bool isVienna) {
@@ -1158,29 +1258,6 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
                     isDark: isDark,
                   ),
                 ],
-              ),
-              const SizedBox(height: 14),
-
-              _buildRequisiteItem(
-                label: 'payment.amount_to_pay_label'.tr(),
-                value: widget.package.formattedPricePretty,
-                icon: LucideIcons.coins,
-                isHighlight: true,
-                context: context,
-                currentTheme: currentTheme,
-                isDark: isDark,
-              ),
-              const SizedBox(height: 8),
-              _buildRequisiteItem(
-                label: 'payment.payment_purpose_label'.tr(),
-                value: 'payment.payment_purpose_value'.tr(args: [
-                  widget.package.getLocalizedName(context.locale.languageCode),
-                  widget.childName ?? widget.clientName,
-                ]),
-                icon: LucideIcons.messageSquare,
-                context: context,
-                currentTheme: currentTheme,
-                isDark: isDark,
               ),
             ],
           ),

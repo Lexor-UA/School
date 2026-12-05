@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1229,32 +1230,50 @@ class AdminChatHeader extends ConsumerWidget {
                   ],
                 ),
               ),
-              Container(
-                decoration: BoxDecoration(
-                  color: isDark ? Colors.white.withValues(alpha: 0.10) : Colors.white,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: isDark ? Colors.white.withValues(alpha: 0.20) : const Color(0xFFBAE6FD),
-                    width: 1.15,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF0284C7).withValues(alpha: isDark ? 0.20 : 0.06),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: IconButton(
-                  icon: Icon(
-                    LucideIcons.phone,
-                    color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
-                    size: 19,
-                  ),
-                  onPressed: () => _showContactInfo(context, displayName),
-                  constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
-                  padding: EdgeInsets.zero,
-                ),
+              Builder(
+                builder: (context) {
+                  final cleanId = clientId.trim();
+                  if (cleanId.isEmpty ||
+                      cleanId.contains('/') ||
+                      cleanId.startsWith('recovery_') ||
+                      Firebase.apps.isEmpty) {
+                    return const SizedBox.shrink();
+                  }
+                  return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                    future: FirebaseFirestore.instance.collection('users').doc(cleanId).get(),
+                    builder: (context, snap) {
+                      final phone = (snap.data?.data()?['phone'] as String? ?? '').trim();
+                      if (phone.isEmpty) return const SizedBox.shrink();
+                      return Container(
+                        decoration: BoxDecoration(
+                          color: isDark ? Colors.white.withValues(alpha: 0.10) : Colors.white,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: isDark ? Colors.white.withValues(alpha: 0.20) : const Color(0xFFBAE6FD),
+                            width: 1.15,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF0284C7).withValues(alpha: isDark ? 0.20 : 0.06),
+                              blurRadius: 6,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: IconButton(
+                          icon: Icon(
+                            LucideIcons.phone,
+                            color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
+                            size: 19,
+                          ),
+                          onPressed: () => _showContactInfo(context, displayName),
+                          constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+                          padding: EdgeInsets.zero,
+                        ),
+                      );
+                    },
+                  );
+                },
               ),
             ],
           ),

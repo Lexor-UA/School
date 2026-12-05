@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
+import 'package:swimming_school_app/core/utils/display_formatters.dart';
 import 'package:swimming_school_app/features/owner/services/owner_payroll_calculator.dart';
 
 class OwnerPayoutItemCard extends StatelessWidget {
@@ -305,7 +306,7 @@ class OwnerPayoutItemCard extends StatelessWidget {
                                         'i': '${item['conductedI']}',
                                         's': '${item['conductedS']}',
                                       })
-                                    : '${'owner.base_salary_short'.tr()} • ${(item['phone'] as String).isNotEmpty ? item['phone'] : (item['loginId'] ?? '')}',
+                                    : '${'owner.base_salary_short'.tr()} • ${(item['phone'] as String).isNotEmpty ? DisplayFormatters.formatPhoneDisplay(item['phone'] as String) : (item['loginId'] ?? '')}',
                                 style: TextStyle(
                                   color: themeConfig.textSecondary,
                                   fontSize: 11,
@@ -402,44 +403,75 @@ class OwnerPayoutItemCard extends StatelessWidget {
                                   ),
                                 ),
                               )
-                            : Container(
-                                decoration: BoxDecoration(
-                                  gradient: const LinearGradient(
-                                    colors: [Color(0xFFF43F5E), Color(0xFFBE185D)],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  ),
-                                  borderRadius: BorderRadius.circular(14),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: const Color(0xFFF43F5E).withValues(alpha: isDark ? 0.35 : 0.22),
-                                      blurRadius: 10,
-                                      offset: const Offset(0, 3),
-                                    ),
-                                  ],
-                                ),
-                                child: ElevatedButton.icon(
-                                  onPressed: onRecordPayout,
-                                  icon: const Icon(LucideIcons.check, size: 15, color: Colors.white),
-                                  label: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(
-                                      '${'owner.pay_action_btn'.tr()} ${OwnerPayrollCalculator.formatMoney(earnedSum, effectiveCurrency)}',
-                                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white),
-                                      maxLines: 1,
-                                    ),
-                                  ),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.transparent,
-                                    shadowColor: Colors.transparent,
-                                    elevation: 0,
+                            : (earnedSum <= 0
+                                ? Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 10),
-                                    shape: RoundedRectangleBorder(
+                                    decoration: BoxDecoration(
+                                      color: isDark
+                                          ? Colors.white.withValues(alpha: 0.06)
+                                          : const Color(0xFFF1F5F9),
                                       borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                        color: isDark
+                                            ? Colors.white.withValues(alpha: 0.14)
+                                            : const Color(0xFFCBD5E1),
+                                      ),
                                     ),
-                                  ),
-                                ),
-                              ),
+                                    child: Center(
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          'owner.no_accruals_status'.tr(),
+                                          maxLines: 1,
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: isDark
+                                                ? const Color(0xFF94A3B8)
+                                                : const Color(0xFF64748B),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                : Container(
+                                    decoration: BoxDecoration(
+                                      gradient: const LinearGradient(
+                                        colors: [Color(0xFFF43F5E), Color(0xFFBE185D)],
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                      ),
+                                      borderRadius: BorderRadius.circular(14),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: const Color(0xFFF43F5E).withValues(alpha: isDark ? 0.35 : 0.22),
+                                          blurRadius: 10,
+                                          offset: const Offset(0, 3),
+                                        ),
+                                      ],
+                                    ),
+                                    child: ElevatedButton.icon(
+                                      onPressed: onRecordPayout,
+                                      icon: const Icon(LucideIcons.check, size: 15, color: Colors.white),
+                                      label: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          '${'owner.pay_action_btn'.tr()} ${OwnerPayrollCalculator.formatMoney(earnedSum, effectiveCurrency)}',
+                                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white),
+                                          maxLines: 1,
+                                        ),
+                                      ),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: Colors.transparent,
+                                        shadowColor: Colors.transparent,
+                                        elevation: 0,
+                                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(14),
+                                        ),
+                                      ),
+                                    ),
+                                  )),
                       ),
                     ),
                   ],

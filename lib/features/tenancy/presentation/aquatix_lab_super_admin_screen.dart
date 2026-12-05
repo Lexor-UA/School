@@ -12,6 +12,7 @@ import 'package:swimming_school_app/features/tenancy/presentation/widgets/create
 import 'package:swimming_school_app/features/tenancy/presentation/widgets/edit_branch_sheet.dart';
 import 'package:swimming_school_app/features/tenancy/presentation/widgets/delete_branch_dialog.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
+import 'package:swimming_school_app/core/utils/display_formatters.dart';
 import 'package:swimming_school_app/shared/widgets/animated_water_background.dart';
 import 'package:swimming_school_app/shared/widgets/theme_header_button.dart';
 import 'package:flutter/services.dart';
@@ -357,7 +358,7 @@ class _AquatixLabSuperAdminScreenState
                           children: [
                             _MetricCard(
                               title: 'tenancy.organizations_title'.tr(),
-                              value: '1 Active',
+                              value: 'tenancy.active_count'.tr(namedArgs: {'count': '1'}),
                               subtitle: 'CitySwim Global',
                               icon: LucideIcons.building2,
                               accentColor: const Color(0xFF00E5FF),
@@ -367,7 +368,10 @@ class _AquatixLabSuperAdminScreenState
                             _MetricCard(
                               title: 'tenancy.school_branches_title'.tr(),
                               value: 'tenancy.nodes_count'.tr(namedArgs: {'count': '${availableBranches.length}'}),
-                              subtitle: availableBranches.map((b) => '${b.name} ${b.flagEmoji}').join(' · '),
+                              subtitle: availableBranches
+                                  .map((b) =>
+                                      '${(b.id == 'kyiv' || b.id == 'vienna') ? DisplayFormatters.localizedBranchCity(b.id, context.locale.languageCode) : b.name} ${b.flagEmoji}')
+                                  .join(' · '),
                               icon: LucideIcons.network,
                               accentColor: const Color(0xFF10B981),
                               isDark: isDark,
@@ -463,10 +467,15 @@ class _AquatixLabSuperAdminScreenState
                             return _BranchNodeCard(
                               branch: branch,
                               flag: branch.flagEmoji,
-                              name: branch.name.startsWith('CitySwim')
-                                  ? branch.name
-                                  : 'CitySwim ${branch.name}',
-                              city: '${branch.city}, ${branch.country}',
+                              name: (branch.id == 'kyiv' || branch.id == 'vienna')
+                                  ? DisplayFormatters.localizedCitySwimBranchTitle(
+                                      branch.id,
+                                      context.locale.languageCode,
+                                    )
+                                  : (branch.name.startsWith('CitySwim')
+                                      ? branch.name
+                                      : 'CitySwim ${branch.name}'),
+                              city: '${(branch.id == 'kyiv' || branch.id == 'vienna') ? DisplayFormatters.localizedBranchCity(branch.id, context.locale.languageCode) : branch.city}, ${branch.country}',
                               currency: '${branch.currency} (${branch.currencySymbol})',
                               timezone: branch.timezone,
                               gateway: branch.paymentProvider == 'liqpay'

@@ -374,7 +374,7 @@ void main() {
       _expectNoCyrillicOnScreen(tester, contextLabel: 'Main Login Screen (DE)');
 
       // Open Client Login/Register Modal
-      await tester.tap(find.byIcon(LucideIcons.mail));
+      await tester.tap(find.byIcon(LucideIcons.user));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(tester.takeException(), isNull);

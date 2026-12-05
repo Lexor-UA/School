@@ -678,12 +678,68 @@ class _OwnerMainState extends ConsumerState<OwnerMain> {
                       width: 1,
                     ),
                   ),
-                  onPressed: () async {
+                  onPressed: () {
                     HapticFeedback.mediumImpact();
-                    await ref.read(authControllerProvider.notifier).logout();
-                    if (context.mounted) {
-                      context.go('/?skipSplash=true');
-                    }
+                    showDialog(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        backgroundColor: isDark ? const Color(0xFF0F1E32) : Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                          side: BorderSide(
+                            color: isDark
+                                ? const Color(0xFFF43F5E).withValues(alpha: 0.45)
+                                : const Color(0xFFFECDD3),
+                          ),
+                        ),
+                        title: Text(
+                          'parent.logout_confirm_title'.tr(),
+                          style: TextStyle(
+                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        content: Text(
+                          'parent.logout_confirm_message'.tr(),
+                          style: TextStyle(
+                            color: isDark ? Colors.white70 : const Color(0xFF475569),
+                          ),
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            child: Text(
+                              'parent.cancel'.tr(),
+                              style: TextStyle(
+                                color: isDark ? Colors.white60 : const Color(0xFF0284C7),
+                              ),
+                            ),
+                          ),
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.redAccent,
+                              foregroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            onPressed: () async {
+                              final authNotifier = ref.read(authControllerProvider.notifier);
+                              final router = GoRouter.of(context);
+                              Navigator.pop(ctx);
+                              await authNotifier.logout();
+                              if (context.mounted) {
+                                router.go('/?skipSplash=true');
+                              }
+                            },
+                            child: Text(
+                              'parent.logout_short'.tr(),
+                              style: const TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
                   },
                 ),
               ],
@@ -1090,8 +1146,18 @@ class _OwnerMainState extends ConsumerState<OwnerMain> {
                 icon: LucideIcons.userMinus,
                 title: 'owner.churn_title'.tr(),
                 value: isAll
-                    ? summaries.map((s) => '${s.churnPercent}%').join(' / ')
-                    : '${currentSummary.churnPercent}%',
+                    ? summaries
+                          .map(
+                            (s) => (s.totalRevenue == 0 && s.newSubscriptions == 0 && s.churnPercent >= 99.9)
+                                ? '0.0%'
+                                : '${s.churnPercent}%',
+                          )
+                          .join(' / ')
+                    : ((currentSummary.totalRevenue == 0 &&
+                              currentSummary.newSubscriptions == 0 &&
+                              currentSummary.churnPercent >= 99.9)
+                          ? '0.0%'
+                          : '${currentSummary.churnPercent}%'),
                 sublabel: periodSublabel,
                 accentColor: const Color(0xFF10B981),
                 themeConfig: themeConfig,

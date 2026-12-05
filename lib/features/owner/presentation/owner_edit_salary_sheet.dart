@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
+import 'package:swimming_school_app/core/utils/display_formatters.dart';
 import 'package:swimming_school_app/features/admin/controllers/admin_dashboard_controller.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
 import 'package:swimming_school_app/features/auth/services/auth_gateway_client.dart';
@@ -413,16 +414,11 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
             _buildHeader(context, isCoach, isDark, themeConfig),
             Flexible(
               child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(
-                  24,
-                  16,
-                  24,
-                  bottomInset + 32,
-                ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                       // Staff Identity Card
                       _buildStaffIdentityCard(isCoach, isDark, themeConfig),
 
@@ -523,10 +519,28 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                         const SizedBox(height: 16),
                       ],
 
-                      // Save Button
-                      Container(
+                      const SizedBox(height: 8),
+                    ],
+                  ),
+                ),
+              ),
+              Container(
+                padding: EdgeInsets.fromLTRB(24, 10, 24, bottomInset + 18),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? const Color(0xFF030D1B).withValues(alpha: 0.96)
+                      : const Color(0xFFF0F9FF),
+                  border: Border(
+                    top: BorderSide(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : const Color(0xFFBAE6FD),
+                    ),
+                  ),
+                ),
+                child: Container(
                         width: double.infinity,
-                        height: 54,
+                        height: 52,
                         decoration: BoxDecoration(
                           gradient: isCoach
                               ? (isDark
@@ -602,9 +616,6 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                                   ),
                                 ),
                         ),
-                      ),
-                    ],
-                  ),
                 ),
               ),
             ],
@@ -874,7 +885,9 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                       ),
                     ),
                     Text(
-                      widget.phone.isNotEmpty ? widget.phone : widget.loginId,
+                      widget.phone.isNotEmpty
+                          ? DisplayFormatters.formatPhoneDisplay(widget.phone)
+                          : widget.loginId,
                       style: TextStyle(
                         color: isDark
                             ? Colors.white54
@@ -1291,32 +1304,39 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
           const SizedBox(height: 12),
 
           // Quick Actions Row
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          Row(
             children: [
-              _buildCredentialActionChip(
-                icon: LucideIcons.sparkles,
-                label: 'owner.staff.generate_password_btn'.tr(),
-                color: accentColor,
-                isDark: isDark,
-                onTap: _generateRandomPassword,
+              Expanded(
+                child: _buildCredentialActionChip(
+                  icon: LucideIcons.sparkles,
+                  label: 'owner.staff.generate_password_btn'.tr(),
+                  color: accentColor,
+                  isDark: isDark,
+                  onTap: _generateRandomPassword,
+                ),
               ),
-              _buildCredentialActionChip(
-                icon: LucideIcons.rotateCcw,
-                label: 'owner.staff.reset_password_1_btn'.tr(),
-                color: const Color(0xFFF59E0B),
-                isDark: isDark,
-                onTap: _resetPasswordToDefault,
-              ),
-              _buildCredentialActionChip(
-                icon: LucideIcons.copy,
-                label: 'owner.staff.copy_credentials_btn'.tr(),
-                color: const Color(0xFF10B981),
-                isDark: isDark,
-                onTap: _copyCredentials,
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildCredentialActionChip(
+                  icon: LucideIcons.rotateCcw,
+                  label: 'owner.staff.reset_password_1_btn'.tr(),
+                  color: const Color(0xFFF59E0B),
+                  isDark: isDark,
+                  onTap: _resetPasswordToDefault,
+                ),
               ),
             ],
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: _buildCredentialActionChip(
+              icon: LucideIcons.copy,
+              label: 'owner.staff.copy_credentials_btn'.tr(),
+              color: const Color(0xFF10B981),
+              isDark: isDark,
+              onTap: _copyCredentials,
+            ),
           ),
         ],
       ),

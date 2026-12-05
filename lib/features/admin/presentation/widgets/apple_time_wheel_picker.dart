@@ -636,10 +636,19 @@ class _AppleTimeWheelPickerState extends State<AppleTimeWheelPicker> {
           if (!_isEditingEndTime) ...[
             SizedBox(
               height: 32,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                itemCount: _quickStartPresets.length,
+              child: ShaderMask(
+                shaderCallback: (Rect bounds) => const LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: [Colors.white, Colors.white, Colors.transparent],
+                  stops: [0.0, 0.90, 1.0],
+                ).createShader(bounds),
+                blendMode: BlendMode.dstIn,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.only(right: 16),
+                  itemCount: _quickStartPresets.length,
                 separatorBuilder: (context, index) => const SizedBox(width: 6),
                 itemBuilder: (context, index) {
                   final preset = _quickStartPresets[index];
@@ -694,6 +703,7 @@ class _AppleTimeWheelPickerState extends State<AppleTimeWheelPicker> {
                     ),
                   );
                 },
+              ),
               ),
             ),
             const SizedBox(height: 10),

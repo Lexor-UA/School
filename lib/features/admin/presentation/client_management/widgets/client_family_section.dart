@@ -3,6 +3,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:swimming_school_app/core/utils/display_formatters.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
 import 'package:swimming_school_app/features/admin/controllers/admin_dashboard_controller.dart';
 import 'package:swimming_school_app/features/parent/models/family.dart';
@@ -172,7 +173,7 @@ class _ClientFamilySectionState extends ConsumerState<ClientFamilySection> {
                                 if (partnerPhone != null &&
                                     partnerPhone.isNotEmpty)
                                   Text(
-                                    partnerPhone,
+                                    DisplayFormatters.formatPhoneDisplay(partnerPhone),
                                     style: TextStyle(
                                       color: isDark
                                           ? Colors.white60
@@ -657,7 +658,7 @@ class _ClientFamilySectionState extends ConsumerState<ClientFamilySection> {
                                               ),
                                               if (cPhone.isNotEmpty)
                                                 Text(
-                                                  cPhone,
+                                                  DisplayFormatters.formatPhoneDisplay(cPhone),
                                                   style: TextStyle(
                                                     color: isDark
                                                         ? Colors.white54

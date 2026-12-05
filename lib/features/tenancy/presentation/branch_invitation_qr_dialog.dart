@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
+import 'package:swimming_school_app/core/utils/display_formatters.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
 import 'package:swimming_school_app/features/auth/models/app_user.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
@@ -401,6 +402,10 @@ class _BranchInvitationQrDialogState extends ConsumerState<BranchInvitationQrDia
                         );
                       }
 
+                      if (branches.length <= 1) {
+                        return const SizedBox.shrink();
+                      }
+
                       return Container(
                         width: double.infinity,
                         padding: const EdgeInsets.all(3.5),
@@ -496,14 +501,28 @@ class _BranchInvitationQrDialogState extends ConsumerState<BranchInvitationQrDia
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 2),
-                        Text(
-                          details.address,
-                          style: TextStyle(
-                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                            fontSize: 11.5,
-                            height: 1.25,
-                          ),
-                          textAlign: TextAlign.center,
+                        Builder(
+                          builder: (context) {
+                            final cleanedAddress =
+                                DisplayFormatters.stripDuplicateVenueFromAddress(
+                              address: details.address,
+                              venueTitle: details.locationName,
+                            );
+                            if (cleanedAddress.isEmpty) {
+                              return const SizedBox.shrink();
+                            }
+                            return Text(
+                              cleanedAddress,
+                              style: TextStyle(
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B),
+                                fontSize: 11.5,
+                                height: 1.25,
+                              ),
+                              textAlign: TextAlign.center,
+                            );
+                          },
                         ),
 
                         const SizedBox(height: 16),

@@ -28,7 +28,11 @@ class AvatarPicker extends ConsumerStatefulWidget {
   static bool isCustomAvatarUrl(String? url) {
     if (url == null || url.trim().isEmpty) return false;
     final trimmed = url.trim();
-    if (trimmed.contains('ui-avatars.com') || trimmed.contains('example.com')) {
+    if (trimmed.contains('ui-avatars.com') ||
+        trimmed.contains('example.com') ||
+        trimmed.contains('pravatar.cc') ||
+        trimmed.contains('dicebear.com') ||
+        trimmed.contains('picsum.photos')) {
       return false;
     }
     return trimmed.startsWith('http://') ||
@@ -48,7 +52,11 @@ class AvatarPicker extends ConsumerStatefulWidget {
       return null;
     }
     final url = avatarUrl.trim();
-    if (url.contains('ui-avatars.com') || url.contains('example.com')) {
+    if (url.contains('ui-avatars.com') ||
+        url.contains('example.com') ||
+        url.contains('pravatar.cc') ||
+        url.contains('dicebear.com') ||
+        url.contains('picsum.photos')) {
       return null;
     }
     if (url.startsWith('data:image')) {
@@ -546,6 +554,22 @@ class _AvatarPickerState extends ConsumerState<AvatarPicker> {
           );
 
     final isDark = ref.watch(appThemeControllerProvider).isDark;
+    final diameter = widget.radius * 2;
+    final fallbackChild = effectiveName.trim().isNotEmpty &&
+            effectiveName.trim() != 'User'
+        ? Text(
+            effectiveName.trim().characters.first.toUpperCase(),
+            style: TextStyle(
+              color: isDark ? Colors.cyanAccent : const Color(0xFF0284C7),
+              fontWeight: FontWeight.bold,
+              fontSize: widget.radius * 0.75,
+            ),
+          )
+        : Icon(
+            LucideIcons.user,
+            size: widget.radius * 0.9,
+            color: isDark ? Colors.cyanAccent : const Color(0xFF0284C7),
+          );
 
     return GestureDetector(
       onTap: widget.showCameraIcon ? _showOptions : null,
@@ -554,32 +578,51 @@ class _AvatarPickerState extends ConsumerState<AvatarPicker> {
         child: Stack(
           alignment: Alignment.bottomRight,
           children: [
-            CircleAvatar(
-              radius: widget.radius,
-              backgroundImage: imageProvider,
-              backgroundColor: isDark ? const Color(0xFF0F1E32) : const Color(0xFFE0F2FE),
-              onBackgroundImageError: imageProvider != null
-                  ? (exception, stackTrace) {
-                      debugPrint('AvatarPicker: image load bypassed for $effectiveAvatarUrl: $exception');
-                      if (mounted && !_hasImageError) {
-                        setState(() {
-                          _hasImageError = true;
-                        });
-                      }
-                    }
-                  : null,
-              child: imageProvider == null
-                  ? (effectiveName.trim().isNotEmpty && effectiveName.trim() != 'User'
-                      ? Text(
-                          effectiveName.trim().characters.first.toUpperCase(),
-                          style: TextStyle(
-                            color: isDark ? Colors.cyanAccent : const Color(0xFF0284C7),
-                            fontWeight: FontWeight.bold,
-                            fontSize: widget.radius * 0.75,
-                          ),
-                        )
-                      : Icon(LucideIcons.user, size: widget.radius * 0.9, color: isDark ? Colors.cyanAccent : const Color(0xFF0284C7)))
-                  : null,
+            SizedBox(
+              width: diameter,
+              height: diameter,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  CircleAvatar(
+                    radius: widget.radius,
+                    backgroundColor: isDark
+                        ? const Color(0xFF0F1E32)
+                        : const Color(0xFFE0F2FE),
+                    child: fallbackChild,
+                  ),
+                  if (imageProvider != null)
+                    ClipOval(
+                      child: Image(
+                        image: imageProvider,
+                        width: diameter,
+                        height: diameter,
+                        fit: BoxFit.cover,
+                        frameBuilder: (ctx, child, frame, wasSyncLoaded) {
+                          if (wasSyncLoaded || frame != null) {
+                            return child;
+                          }
+                          return const SizedBox.shrink();
+                        },
+                        errorBuilder: (ctx, error, stackTrace) {
+                          debugPrint(
+                            'AvatarPicker: image load bypassed for $effectiveAvatarUrl: $error',
+                          );
+                          if (mounted && !_hasImageError) {
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (mounted && !_hasImageError) {
+                                setState(() {
+                                  _hasImageError = true;
+                                });
+                              }
+                            });
+                          }
+                          return const SizedBox.shrink();
+                        },
+                      ),
+                    ),
+                ],
+              ),
             ),
             if (widget.showCameraIcon)
               Container(

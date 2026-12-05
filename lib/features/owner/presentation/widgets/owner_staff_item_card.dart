@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
+import 'package:swimming_school_app/core/utils/display_formatters.dart';
 import 'package:swimming_school_app/features/auth/utils/auth_error_localizer.dart';
 import 'package:swimming_school_app/features/tenancy/models/branch.dart';
 import 'package:swimming_school_app/shared/utils/password_security_helper.dart';
@@ -316,7 +317,7 @@ class OwnerStaffItemCard extends StatelessWidget {
                               ),
                               Text(
                                 phone.isNotEmpty
-                                    ? phone
+                                    ? DisplayFormatters.formatPhoneDisplay(phone)
                                     : (loginId.isNotEmpty
                                         ? 'owner.staff.login_with_id'.tr(namedArgs: {'login': loginId})
                                         : 'owner.staff.staff_fallback'.tr()),

@@ -292,15 +292,20 @@ class _ChatSheetState extends ConsumerState<ChatSheet> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  'admin.support_center'.tr(),
-                                  style: TextStyle(
-                                    color: isDark
-                                        ? Colors.white
-                                        : const Color(0xFF0F172A),
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 0.2,
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    'admin.support_center'.tr(),
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      color: isDark
+                                          ? Colors.white
+                                          : const Color(0xFF0F172A),
+                                      fontSize: 20,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 0.2,
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(height: 3),
@@ -336,6 +341,7 @@ class _ChatSheetState extends ConsumerState<ChatSheet> {
                               ],
                             ),
                           ),
+                          const SizedBox(width: 8),
                           // Interactive Unread Count Pill / Toggle
                           if (unreadCount > 0 || _onlyUnread)
                             Material(
@@ -558,10 +564,23 @@ class _ChatSheetState extends ConsumerState<ChatSheet> {
                       const SizedBox(height: 12),
 
                       // 4 Category Tabs
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        physics: const BouncingScrollPhysics(),
-                        child: Row(
+                      ShaderMask(
+                        shaderCallback: (rect) => const LinearGradient(
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                          colors: [
+                            Colors.white,
+                            Colors.white,
+                            Colors.transparent,
+                          ],
+                          stops: [0.0, 0.90, 1.0],
+                        ).createShader(rect),
+                        blendMode: BlendMode.dstIn,
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          physics: const BouncingScrollPhysics(),
+                          padding: const EdgeInsets.only(right: 16),
+                          child: Row(
                           children: [
                             _buildCategoryTab(
                               label: 'admin.all'.tr(),
@@ -616,9 +635,10 @@ class _ChatSheetState extends ConsumerState<ChatSheet> {
                                 setState(() => _selectedCategoryIndex = 3);
                               },
                             ),
-                          ],
+                              ],
+                            ),
+                          ),
                         ),
-                      ),
 
                       // VIP Golden Alert Banner for Password Recovery Requests
                       if (recoveryCount > 0 && _selectedCategoryIndex == 0) ...[
@@ -1382,149 +1402,94 @@ class _ChatSheetState extends ConsumerState<ChatSheet> {
                                 ),
                               ),
                             )
-                          : (dialog.clientId.trim().isEmpty
-                                ? Builder(
-                                    builder: (context) {
-                                      final name = dialog.clientName;
-                                      final avatarGradient = isCoach
-                                          ? const [
-                                              Color(0xFF10B981),
-                                              Color(0xFF0284C7),
-                                            ]
-                                          : currentTheme
-                                                .actionCardGradients[name
-                                                    .hashCode
-                                                    .abs() %
-                                                currentTheme
-                                                    .actionCardGradients
-                                                    .length];
-                                      final parts = name.trim().split(
-                                        RegExp(r'\s+'),
-                                      );
-                                      final initials = parts.length > 1
-                                          ? '${parts[0][0]}${parts[1][0]}'
-                                                .toUpperCase()
-                                          : (name.length >= 2
-                                                ? name
-                                                      .substring(0, 2)
-                                                      .toUpperCase()
-                                                : (name.isNotEmpty
-                                                      ? name[0].toUpperCase()
-                                                      : '?'));
-                                      return Container(
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          gradient: LinearGradient(
-                                            colors: avatarGradient,
-                                            begin: Alignment.topLeft,
-                                            end: Alignment.bottomRight,
-                                          ),
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: avatarGradient.first
-                                                  .withValues(alpha: 0.35),
-                                              blurRadius: 8,
-                                            ),
-                                          ],
+                          : Builder(
+                              builder: (context) {
+                                final clientId = dialog.clientId.trim();
+                                final data = clientId.isNotEmpty
+                                    ? usersById[clientId]
+                                    : null;
+                                final avatarUrl =
+                                    (data?['avatarUrl'] as String?) ??
+                                    dialog.clientAvatar;
+                                final name =
+                                    (data?['name'] as String?) ??
+                                    dialog.clientName;
+                                final resolvedAvatar =
+                                    AvatarPicker.resolveImageProvider(
+                                      avatarUrl,
+                                    );
+                                final avatarGradient = isCoach
+                                    ? const [
+                                        Color(0xFF10B981),
+                                        Color(0xFF0284C7),
+                                      ]
+                                    : currentTheme
+                                          .actionCardGradients[name.hashCode
+                                                  .abs() %
+                                              currentTheme
+                                                  .actionCardGradients
+                                                  .length];
+                                final parts = name.trim().split(
+                                  RegExp(r'\s+'),
+                                );
+                                final initials = parts.length > 1
+                                    ? '${parts[0][0]}${parts[1][0]}'
+                                          .toUpperCase()
+                                    : (name.length >= 2
+                                          ? name.substring(0, 2).toUpperCase()
+                                          : (name.isNotEmpty
+                                                ? name[0].toUpperCase()
+                                                : '?'));
+                                return Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    Container(
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        gradient: LinearGradient(
+                                          colors: avatarGradient,
+                                          begin: Alignment.topLeft,
+                                          end: Alignment.bottomRight,
                                         ),
-                                        child: Center(
-                                          child: Text(
-                                            initials,
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontWeight: FontWeight.w900,
-                                              fontSize: 14,
-                                              letterSpacing: 0.4,
-                                            ),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: avatarGradient.first
+                                                .withValues(alpha: 0.35),
+                                            blurRadius: 8,
                                           ),
-                                        ),
-                                      );
-                                    },
-                                  )
-                                : Builder(
-                                    builder: (context) {
-                                      final data =
-                                          usersById[dialog.clientId.trim()];
-                                      final avatarUrl =
-                                          (data?['avatarUrl'] as String?) ??
-                                          dialog.clientAvatar;
-                                      final name =
-                                          (data?['name'] as String?) ??
-                                          dialog.clientName;
-
-                                      final resolvedAvatar =
-                                          AvatarPicker.resolveImageProvider(
-                                            avatarUrl,
-                                          );
-                                      if (resolvedAvatar != null) {
-                                        return CircleAvatar(
-                                          radius: 22,
-                                          backgroundImage: resolvedAvatar,
-                                          backgroundColor: isDark
-                                              ? Colors.white12
-                                              : Colors.grey.shade200,
-                                        );
-                                      }
-
-                                      // Jewel Avatar gradient from app theme palette
-                                      final avatarGradient = isCoach
-                                          ? const [
-                                              Color(0xFF10B981),
-                                              Color(0xFF0284C7),
-                                            ]
-                                          : currentTheme
-                                                .actionCardGradients[name
-                                                    .hashCode
-                                                    .abs() %
-                                                currentTheme
-                                                    .actionCardGradients
-                                                    .length];
-
-                                      // Extract 2-letter bold initials
-                                      final parts = name.trim().split(
-                                        RegExp(r'\s+'),
-                                      );
-                                      final initials = parts.length > 1
-                                          ? '${parts[0][0]}${parts[1][0]}'
-                                                .toUpperCase()
-                                          : (name.length >= 2
-                                                ? name
-                                                      .substring(0, 2)
-                                                      .toUpperCase()
-                                                : (name.isNotEmpty
-                                                      ? name[0].toUpperCase()
-                                                      : '?'));
-
-                                      return Container(
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          gradient: LinearGradient(
-                                            colors: avatarGradient,
-                                            begin: Alignment.topLeft,
-                                            end: Alignment.bottomRight,
-                                          ),
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: avatarGradient.first
-                                                  .withValues(alpha: 0.35),
-                                              blurRadius: 8,
-                                            ),
-                                          ],
-                                        ),
-                                        child: Center(
-                                          child: Text(
-                                            initials,
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontWeight: FontWeight.w900,
-                                              fontSize: 14,
-                                              letterSpacing: 0.4,
-                                            ),
+                                        ],
+                                      ),
+                                      child: Center(
+                                        child: Text(
+                                          initials,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w900,
+                                            fontSize: 14,
+                                            letterSpacing: 0.4,
                                           ),
                                         ),
-                                      );
-                                    },
-                                  )),
+                                      ),
+                                    ),
+                                    if (resolvedAvatar != null)
+                                      ClipOval(
+                                        child: Image(
+                                          image: resolvedAvatar,
+                                          width: 48,
+                                          height: 48,
+                                          fit: BoxFit.cover,
+                                          frameBuilder: (_, child, frame, sync) =>
+                                              (sync || frame != null)
+                                                  ? child
+                                                  : const SizedBox.shrink(),
+                                          errorBuilder: (_, _, _) =>
+                                              const SizedBox.shrink(),
+                                        ),
+                                      ),
+                                  ],
+                                );
+                              },
+                            ),
                     ),
                     // Online beacon dot
                     Positioned(

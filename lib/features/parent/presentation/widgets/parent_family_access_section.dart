@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:swimming_school_app/core/utils/display_formatters.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
 import 'package:swimming_school_app/features/parent/controllers/family_controller.dart';
 import 'package:swimming_school_app/features/parent/models/child.dart';
@@ -368,9 +369,10 @@ class ParentFamilyAccessSection extends ConsumerWidget {
     final isPaired = family?.isPaired ?? false;
     final partnerName = family?.getOtherParentName(user?.id ?? '') ?? '';
     final partnerPhone = family?.getOtherParentPhone(user?.id ?? '') ?? '';
+    final formattedPartnerPhone = DisplayFormatters.formatPhoneDisplay(partnerPhone);
     final partnerDisplayName = partnerName.trim().isNotEmpty
         ? partnerName.trim()
-        : (partnerPhone.isNotEmpty ? partnerPhone : 'parent.second_parent'.tr());
+        : (formattedPartnerPhone.isNotEmpty ? formattedPartnerPhone : 'parent.second_parent'.tr());
     final partnerInitial = partnerDisplayName.characters.isNotEmpty
         ? partnerDisplayName.characters.first.toUpperCase()
         : 'P';
@@ -600,8 +602,8 @@ class ParentFamilyAccessSection extends ConsumerWidget {
                           ),
                           const SizedBox(height: 1.5),
                           Text(
-                            partnerPhone.isNotEmpty
-                                ? '$partnerPhone • ${'parent.shared_access'.tr()}'
+                            formattedPartnerPhone.isNotEmpty
+                                ? '$formattedPartnerPhone • ${'parent.shared_access'.tr()}'
                                 : 'parent.shared_access_active'.tr(),
                             style: TextStyle(
                               color: isDark ? const Color(0xFFB0D4EC) : subColor,
@@ -855,7 +857,7 @@ class ParentFamilyAccessSection extends ConsumerWidget {
                                   const SizedBox(width: 6),
                                   Text(
                                     child.currentAge != null
-                                        ? '${child.name} (${formatAgeUk(child.currentAge!)})'
+                                        ? '${child.name} (${formatAgeUk(child.currentAge!, context.locale.languageCode)})'
                                         : child.name,
                                     style: TextStyle(
                                       color: textColor,

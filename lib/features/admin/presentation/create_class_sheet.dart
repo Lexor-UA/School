@@ -652,7 +652,7 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
       if (success) {
         final admin = ref.read(authControllerProvider);
         if (admin != null) {
-          await logAdminAction('admin.log_created_recurring_group'.tr(namedArgs: {'title': _titleController.text.trim(), 'weeks': '$_durationWeeks', 'count': _formatClassesCount(result.createdCount)}), admin.id);
+          await logAdminAction('admin.log_created_recurring_group'.tr(namedArgs: {'title': _titleController.text.trim(), 'weeks': '$_durationWeeks', 'count': '${result.createdCount}'}), admin.id);
         }
         if (mounted) {
           if (result.hasSkipped) {
@@ -818,11 +818,10 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
               22,
               mediaQuery.viewInsets.bottom + math.max(mediaQuery.padding.bottom, 16) + 12,
             ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                   // Handle Bar
                   Center(
                     child: Container(
@@ -928,7 +927,13 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 16),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
 
                   // Target Audience Selector (Für Erwachsene / Für Kinder / Split)
                   _buildLabel('admin.target_audience'.tr(), isDark: isDark),
@@ -1329,11 +1334,14 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
                       );
                     },
                   ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
           ),
-      ),
     );
   }
 

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:swimming_school_app/core/router/app_router.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
+import 'package:swimming_school_app/core/utils/display_formatters.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
 import 'package:swimming_school_app/features/auth/models/app_user.dart';
 import 'package:swimming_school_app/features/auth/utils/auth_error_localizer.dart';
@@ -169,7 +170,7 @@ class ParentProfileTab extends ConsumerWidget {
           final bool isCompact = constraints.maxHeight < 800;
           const double navBarDockHeight = 56.0;
           const double navBarBottomMargin = 12.0;
-          const double desiredClearanceAboveBar = 16.0;
+          const double desiredClearanceAboveBar = 40.0;
           final double effectiveBottomPadding =
               bottomInset + navBarDockHeight + navBarBottomMargin + desiredClearanceAboveBar;
           final double topPadding = isCompact ? 4.0 : 6.0;
@@ -270,7 +271,7 @@ class ParentProfileTab extends ConsumerWidget {
   }) {
     final fbUser = FirebaseAuth.instance.currentUser;
     final contactInfo = (user?.phone != null && user!.phone!.isNotEmpty)
-        ? user.phone!
+        ? DisplayFormatters.formatPhoneDisplay(user.phone!)
         : (fbUser?.email != null && fbUser!.email!.isNotEmpty)
             ? fbUser.email!
             : (user?.loginId != null && user!.loginId!.isNotEmpty)

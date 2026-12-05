@@ -637,6 +637,30 @@ class AuthGatewayClient {
     );
   }
 
+  /// Issues a strictly-scoped guest custom token (`role: 'recovery_guest'`,
+  /// `recoveryOnly: true`) so clients who cannot sign in (and when global
+  /// anonymous auth is disabled) can chat securely inside `/chats/recovery_{uid}`.
+  static Future<String?> ensureRecoveryGuestSession({
+    String? existingGuestUid,
+  }) async {
+    final res = await _post({
+      'action': 'issueRecoveryGuestToken',
+      if (existingGuestUid != null && existingGuestUid.trim().isNotEmpty)
+        'existingGuestUid': existingGuestUid.trim(),
+    });
+    final token = (res['customToken'] as String?)?.trim() ?? '';
+    if (token.isEmpty) {
+      throw Exception(AuthErrorLocalizer.trKey('auth.err_server_unavailable'));
+    }
+    final cred = await FirebaseAuth.instance.signInWithCustomToken(token);
+    await cred.user?.getIdToken(true);
+    final guestUid = (res['guestUid'] as String?)?.trim();
+    if (guestUid != null && guestUid.isNotEmpty) {
+      return guestUid;
+    }
+    return cred.user?.uid;
+  }
+
   /// Atomically deletes the authenticated parent's own account, credentials, solo children,
   /// and future class bookings via `authGateway` while preserving historical coach attendance.
   /// Returns `false` if the deployed `authGateway` does not yet support `deleteOwnAccount`.

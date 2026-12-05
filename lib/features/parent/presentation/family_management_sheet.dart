@@ -738,7 +738,7 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
                   ? rawChildColor
                   : AppThemeConfig.lightAzure.adaptColorForTheme(rawChildColor);
               final age = child.currentAge;
-              final ageFormatted = age != null ? ' (${formatAgeUk(age)})' : '';
+              final ageFormatted = age != null ? ' (${formatAgeUk(age, context.locale.languageCode)})' : '';
               final displayName = '${child.name}$ageFormatted';
 
               return Container(

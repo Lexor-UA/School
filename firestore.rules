@@ -32,8 +32,15 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isNonAnonymous() {
+    function isRecoveryGuest() {
       return request.auth != null && (
+        ('recoveryOnly' in request.auth.token && request.auth.token.recoveryOnly == true) ||
+        ('role' in request.auth.token && request.auth.token.role == 'recovery_guest')
+      );
+    }
+
+    function isNonAnonymous() {
+      return request.auth != null && !isRecoveryGuest() && (
         !('firebase' in request.auth.token) ||
         !('sign_in_provider' in request.auth.token.firebase) ||
         request.auth.token.firebase.sign_in_provider != 'anonymous'

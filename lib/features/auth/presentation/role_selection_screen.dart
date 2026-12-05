@@ -316,7 +316,9 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
       }
     });
 
-    return Scaffold(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -569,6 +571,7 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
             ).animate().fadeIn(duration: 300.ms),
         ],
       ),
+      ),
     );
   }
 
@@ -760,7 +763,7 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
         _buildPremiumAuthButton(
           context,
           title: 'auth.login_email'.tr(context: context),
-          icon: LucideIcons.mail,
+          icon: LucideIcons.user,
           iconColor: Colors.white,
           borderColor: Colors.cyanAccent.withValues(alpha: 0.5),
           backgroundColor: Colors.cyanAccent.withValues(alpha: 0.05),
@@ -1196,16 +1199,16 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                                           mainAxisSize: MainAxisSize.min,
                                           crossAxisAlignment: CrossAxisAlignment.stretch,
                                           children: [
-                                            // Login or Email
+                                            // Login, Phone, or Email
                                             TextField(
                                               controller: loginController,
                                               style: const TextStyle(color: Colors.white, fontSize: 14.5),
-                                              keyboardType: TextInputType.emailAddress,
+                                              keyboardType: TextInputType.text,
                                               autocorrect: false,
                                               textInputAction: TextInputAction.next,
                                               decoration: _modalInputDecoration(
                                                 hintText: 'auth.email_login'.tr(),
-                                                prefixIcon: LucideIcons.mail,
+                                                prefixIcon: LucideIcons.user,
                                                 suffixIcon: loginController.text.isNotEmpty
                                                     ? IconButton(
                                                         icon: Icon(LucideIcons.circleX, color: Colors.white.withValues(alpha: 0.5), size: 18),
@@ -1299,72 +1302,6 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                                           mainAxisSize: MainAxisSize.min,
                                           crossAxisAlignment: CrossAxisAlignment.stretch,
                                           children: [
-                                            // Branch Invitation Details Banner
-                                            Builder(
-                                              builder: (context) {
-                                                final availableBranches = ref.watch(tenancyControllerProvider).availableBranches;
-                                                final currentBranch = availableBranches.firstWhere(
-                                                  (b) => b.id == selectedBranchId,
-                                                  orElse: () => availableBranches.first,
-                                                );
-                                                final isVienna = currentBranch.id == 'vienna';
-                                                return Container(
-                                                  margin: const EdgeInsets.only(bottom: 12),
-                                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                                                  decoration: BoxDecoration(
-                                                    gradient: LinearGradient(
-                                                      colors: isVienna
-                                                          ? [
-                                                              const Color(0xFFEF4444).withValues(alpha: 0.16),
-                                                              const Color(0xFF00E5FF).withValues(alpha: 0.10),
-                                                            ]
-                                                          : [
-                                                              const Color(0xFF0072FF).withValues(alpha: 0.16),
-                                                              const Color(0xFF00E5FF).withValues(alpha: 0.10),
-                                                            ],
-                                                    ),
-                                                    borderRadius: BorderRadius.circular(12),
-                                                    border: Border.all(
-                                                      color: const Color(0xFF00E5FF).withValues(alpha: 0.30),
-                                                      width: 1,
-                                                    ),
-                                                  ),
-                                                  child: Row(
-                                                    children: [
-                                                      Text(currentBranch.flagEmoji, style: const TextStyle(fontSize: 18)),
-                                                      const SizedBox(width: 8),
-                                                      Expanded(
-                                                        child: Column(
-                                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                                          children: [
-                                                            Text(
-                                                              currentBranch.name.startsWith('CitySwim')
-                                                                  ? currentBranch.name
-                                                                  : 'CitySwim ${currentBranch.localizedCity(context.locale.languageCode)}',
-                                                              style: const TextStyle(
-                                                                color: Colors.white,
-                                                                fontSize: 12.5,
-                                                                fontWeight: FontWeight.w700,
-                                                              ),
-                                                            ),
-                                                            Text(
-                                                              '${currentBranch.localizedCity(context.locale.languageCode)} · ${'auth.currency_label'.tr()}: ${currentBranch.currency} (${currentBranch.currencySymbol})',
-                                                              style: TextStyle(
-                                                                color: const Color(0xFF00E5FF).withValues(alpha: 0.9),
-                                                                fontSize: 11,
-                                                                fontWeight: FontWeight.w500,
-                                                              ),
-                                                            ),
-                                                          ],
-                                                        ),
-                                                      ),
-                                                      const Icon(LucideIcons.checkCircle2, color: Color(0xFF00E5FF), size: 16),
-                                                    ],
-                                                  ),
-                                                );
-                                              },
-                                            ),
-
                                             // Branch / School Location Selector
                                             Column(
                                               crossAxisAlignment: CrossAxisAlignment.start,

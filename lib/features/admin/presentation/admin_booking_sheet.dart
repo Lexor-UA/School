@@ -324,9 +324,18 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
           // Date Selector
           Text('admin.select_date'.tr(), style: TextStyle(color: textSecondary, fontSize: 13, fontWeight: FontWeight.w600)),
           const SizedBox(height: 8),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
+          ShaderMask(
+            shaderCallback: (Rect bounds) => const LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: [Colors.white, Colors.white, Colors.transparent],
+              stops: [0.0, 0.90, 1.0],
+            ).createShader(bounds),
+            blendMode: BlendMode.dstIn,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.only(right: 16),
+              child: Row(
               children: List.generate(7, (index) {
                 final date = DateTime.now().add(Duration(days: index));
                 final isSelected = date.day == _selectedDate.day && date.month == _selectedDate.month && date.year == _selectedDate.year;
@@ -377,6 +386,7 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
                 );
               }),
             ),
+          ),
           ),
           
           const SizedBox(height: 16),

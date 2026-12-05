@@ -9,6 +9,9 @@ import 'package:swimming_school_app/features/auth/controllers/auth_controller.da
 import 'package:swimming_school_app/features/auth/models/app_user.dart';
 import 'package:swimming_school_app/features/parent/models/child.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
+import 'package:swimming_school_app/core/utils/display_formatters.dart';
+import 'package:swimming_school_app/features/schedule/models/group_class.dart';
+import 'package:swimming_school_app/features/subscription/models/subscription.dart';
 
 /// Safe translation helper with clean Ukrainian fallback
 String coachTr(String key, String fallback, {List<String>? args}) {
@@ -281,7 +284,7 @@ void showSwimmerDetailsSheet(
                                                 ),
                                                 const SizedBox(width: 5),
                                                 Text(
-                                                  '${'coach.adult_swimmer_upper'.tr()}${((child.currentAge ?? child.age ?? 0) > 0) ? ' • ${'parent.years_short'.tr(args: ['${child.currentAge ?? child.age}'])}' : ''}',
+                                                  '${'coach.adult_swimmer_upper'.tr()}${((child.currentAge ?? child.age ?? 0) > 0) ? ' • ${DisplayFormatters.formatAgeLocalized(child.currentAge ?? child.age ?? 0, context.locale.languageCode)}' : ''}',
                                                   style: TextStyle(
                                                     color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0369A1),
                                                     fontSize: 11,
@@ -309,7 +312,10 @@ void showSwimmerDetailsSheet(
                                             ),
                                             child: Text(
                                               ((child.currentAge ?? child.age ?? 0) > 0)
-                                                  ? 'parent.years_short'.tr(args: ['${child.currentAge ?? child.age}'])
+                                                  ? DisplayFormatters.formatAgeLocalized(
+                                                      child.currentAge ?? child.age ?? 0,
+                                                      context.locale.languageCode,
+                                                    )
                                                   : 'coach.student_role'.tr(),
                                               style: TextStyle(
                                                 color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0369A1),
@@ -331,7 +337,7 @@ void showSwimmerDetailsSheet(
                                           ),
                                           const SizedBox(width: 5),
                                           Text(
-                                            phone,
+                                            DisplayFormatters.formatPhoneDisplay(phone),
                                             style: TextStyle(
                                               color: isDark ? Colors.white70 : const Color(0xFF475569),
                                               fontSize: 12,
@@ -346,6 +352,12 @@ void showSwimmerDetailsSheet(
                               ),
                             ],
                           ),
+                        ),
+                        const SizedBox(height: 16),
+                        _CoachSwimmerDetailsBody(
+                          child: child,
+                          isAdult: isAdult,
+                          isDark: isDark,
                         ),
                         const SizedBox(height: 8),
                       ],
@@ -362,24 +374,42 @@ void showSwimmerDetailsSheet(
 }
 
 void _confirmCoachLogout(BuildContext context, WidgetRef ref) {
+  final isDark = ref.read(appThemeControllerProvider).isDark;
   showDialog(
     context: context,
     builder: (ctx) => AlertDialog(
       scrollable: true,
-      backgroundColor: const Color(0xFF111827),
+      backgroundColor: isDark ? const Color(0xFF111827) : Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),
-        side: const BorderSide(color: Color(0xFFDC2626), width: 1.2),
+        side: BorderSide(
+          color: isDark ? const Color(0xFFDC2626) : const Color(0xFFFECACA),
+          width: 1.2,
+        ),
       ),
-      title: Text('coach.end_shift'.tr(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+      title: Text(
+        'coach.end_shift'.tr(),
+        style: TextStyle(
+          color: isDark ? Colors.white : const Color(0xFF0F172A),
+          fontWeight: FontWeight.bold,
+        ),
+      ),
       content: Text(
         'coach.end_shift_confirm'.tr(),
-        style: const TextStyle(color: Colors.white70, fontSize: 14),
+        style: TextStyle(
+          color: isDark ? Colors.white70 : const Color(0xFF475569),
+          fontSize: 14,
+        ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx),
-          child: Text('coach.btn_cancel'.tr(), style: const TextStyle(color: Colors.white60)),
+          child: Text(
+            'coach.btn_cancel'.tr(),
+            style: TextStyle(
+              color: isDark ? Colors.white60 : const Color(0xFF0284C7),
+            ),
+          ),
         ),
         ElevatedButton(
           style: ElevatedButton.styleFrom(
@@ -407,3 +437,277 @@ void _confirmCoachLogout(BuildContext context, WidgetRef ref) {
 }
 
 void confirmCoachLogout(BuildContext context, WidgetRef ref) => _confirmCoachLogout(context, ref);
+
+class _CoachSwimmerDetailsBody extends StatelessWidget {
+  final Child child;
+  final bool isAdult;
+  final bool isDark;
+
+  const _CoachSwimmerDetailsBody({
+    required this.child,
+    required this.isAdult,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
+    final textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final cardBg = isDark ? const Color(0xFF1E2638) : Colors.white;
+    final borderColor = isDark ? const Color(0xFF334155) : const Color(0xFFBAE6FD);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // 1. Active Subscription Section
+        Text(
+          'coach.swimmer_sub_section'.tr(),
+          style: TextStyle(
+            color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.2,
+          ),
+        ),
+        const SizedBox(height: 8),
+        StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: isAdult
+              ? FirebaseFirestore.instance
+                    .collection('subscriptions')
+                    .where('userId', isEqualTo: child.id)
+                    .snapshots()
+              : FirebaseFirestore.instance
+                    .collection('subscriptions')
+                    .where('userId', isEqualTo: child.parentId)
+                    .snapshots(),
+          builder: (context, subSnap) {
+            final docs = subSnap.data?.docs ?? const [];
+            final parsed = docs
+                .map((d) => Subscription.fromJson({'id': d.id, ...d.data()}))
+                .where((s) {
+                  if (!s.isActive || s.remainingClasses <= 0) return false;
+                  if (s.expiryDate != null && DateTime.now().isAfter(s.expiryDate!)) {
+                    return false;
+                  }
+                  if (isAdult) return true;
+                  final owner = (s.ownerName ?? '').trim().toLowerCase();
+                  return owner.isEmpty || owner == child.name.trim().toLowerCase();
+                })
+                .toList();
+
+            if (parsed.isEmpty) {
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: cardBg,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: borderColor),
+                ),
+                child: Row(
+                  children: [
+                    Icon(LucideIcons.creditCard, size: 17, color: textSecondary),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'coach.swimmer_no_active_sub'.tr(),
+                        style: TextStyle(
+                          color: textSecondary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            final sub = parsed.first;
+            final total = sub.totalClasses > 0 ? sub.totalClasses : 1;
+            final progress = (sub.remainingClasses / total).clamp(0.0, 1.0);
+            final expiry = sub.expiryDate != null
+                ? DateFormat('dd.MM.yyyy').format(sub.expiryDate!)
+                : 'admin.unlimited'.tr();
+
+            return Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: cardBg,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: const Color(0xFF10B981).withValues(alpha: isDark ? 0.50 : 0.45),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(LucideIcons.badgeCheck, size: 16, color: Color(0xFF10B981)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          sub.serviceName?.isNotEmpty == true
+                              ? sub.serviceName!
+                              : 'admin.sub_default_name'.tr(),
+                          style: TextStyle(
+                            color: textPrimary,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '${sub.remainingClasses}/$total',
+                        style: const TextStyle(
+                          color: Color(0xFF10B981),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: progress,
+                      minHeight: 6,
+                      backgroundColor: isDark ? Colors.white10 : const Color(0xFFE0F2FE),
+                      valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF10B981)),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '${'common.valid_until'.tr()}: $expiry',
+                    style: TextStyle(color: textSecondary, fontSize: 11.5),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 16),
+
+        // 2. Assigned Groups & Schedule
+        Text(
+          'coach.swimmer_groups_section'.tr(),
+          style: TextStyle(
+            color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.2,
+          ),
+        ),
+        const SizedBox(height: 8),
+        StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: FirebaseFirestore.instance
+              .collection('classes')
+              .where('enrolledChildIds', arrayContains: child.id)
+              .snapshots(),
+          builder: (context, classSnap) {
+            final docs = classSnap.data?.docs ?? const [];
+            final seenTitles = <String>{};
+            final groups = docs
+                .map((d) => GroupClass.fromJson({'id': d.id, ...d.data()}))
+                .where((c) => seenTitles.add('${c.title.trim().toLowerCase()}_${c.branchStartTime.weekday}'))
+                .take(4)
+                .toList();
+
+            if (groups.isEmpty) {
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: cardBg,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: borderColor),
+                ),
+                child: Row(
+                  children: [
+                    Icon(LucideIcons.waves, size: 17, color: textSecondary),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'coach.swimmer_no_groups'.tr(),
+                        style: TextStyle(
+                          color: textSecondary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            return Column(
+              children: groups.map((cls) {
+                final timeRange =
+                    '${DateFormat('EE', context.locale.languageCode).format(cls.branchStartTime)} • ${DateFormat('HH:mm').format(cls.branchStartTime)}';
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                  decoration: BoxDecoration(
+                    color: cardBg,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: borderColor),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(7),
+                        decoration: BoxDecoration(
+                          color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                              .withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(
+                          LucideIcons.waves,
+                          size: 15,
+                          color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              cls.title,
+                              style: TextStyle(
+                                color: textPrimary,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            if (cls.lane.isNotEmpty)
+                              Text(
+                                cls.lane,
+                                style: TextStyle(color: textSecondary, fontSize: 11.5),
+                              ),
+                          ],
+                        ),
+                      ),
+                      Text(
+                        timeRange,
+                        style: TextStyle(
+                          color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}

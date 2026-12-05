@@ -598,10 +598,12 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
       );
     }
 
-    return PopScope(
-      canPop: true,
-      onPopInvokedWithResult: (didPop, _) {},
-      child: Scaffold(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: PopScope(
+        canPop: true,
+        onPopInvokedWithResult: (didPop, _) {},
+        child: Scaffold(
         backgroundColor: const Color(0xFF09182B),
         body: SafeArea(
           child: Column(
@@ -1184,6 +1186,7 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
             ],
           ),
         ),
+      ),
       ),
     );
   }

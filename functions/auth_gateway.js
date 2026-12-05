@@ -3314,6 +3314,69 @@ const authGateway = onRequest(
         return;
       }
 
+      if (action === "issueRecoveryGuestToken") {
+        // Rate-limit token minting per IP (max 20 tokens per 10 min window)
+        const bucketHash = crypto
+          .createHash("sha256")
+          .update(`${ip}:recovery_guest_token`, "utf8")
+          .digest("hex")
+          .slice(0, 40);
+        const rateRef = db.collection("auth_rate_limits").doc(bucketHash);
+        const now = Date.now();
+        await db.runTransaction(async (tx) => {
+          const snap = await tx.get(rateRef);
+          if (!snap.exists) {
+            tx.set(rateRef, {
+              failures: 1,
+              windowStartMs: now,
+              updatedAt: FieldValue.serverTimestamp(),
+            });
+            return;
+          }
+          const data = snap.data() || {};
+          const windowStart = Number(data.windowStartMs || 0);
+          const count = Number(data.failures || 0);
+          if (now - windowStart >= RATE_LIMIT_WINDOW_MS) {
+            tx.set(rateRef, {
+              failures: 1,
+              windowStartMs: now,
+              updatedAt: FieldValue.serverTimestamp(),
+            });
+            return;
+          }
+          if (count >= 20) {
+            const err = new Error(
+              "Забагато спроб відновлення доступу. Зачекайте кілька хвилин і спробуйте знову."
+            );
+            err.statusCode = 429;
+            throw err;
+          }
+          tx.update(rateRef, {
+            failures: count + 1,
+            updatedAt: FieldValue.serverTimestamp(),
+          });
+        });
+
+        const existingGuestUid = String(body.existingGuestUid || "").trim();
+        const isValidExisting = /^rec_[a-f0-9]{16,32}$/.test(existingGuestUid);
+        const guestUid = isValidExisting
+          ? existingGuestUid
+          : `rec_${crypto.randomBytes(12).toString("hex")}`;
+
+        const customToken = await adminAuth.createCustomToken(guestUid, {
+          role: "recovery_guest",
+          recoveryOnly: true,
+        });
+
+        res.status(200).json({
+          ok: true,
+          customToken,
+          guestUid,
+          dialogId: `recovery_${guestUid}`,
+        });
+        return;
+      }
+
       if (action === "allocateClientLoginId") {
         const caller = await verifyBearerCaller(req, db, adminAuth);
         if (!["owner", "superAdmin", "admin"].includes(caller.role)) {

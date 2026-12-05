@@ -195,11 +195,13 @@ class SubscriptionFrontCard extends ConsumerWidget {
                         ],
                       ),
                       child: Text(
-                        currentSub?.pendingApproval == true
-                            ? 'parent.payment_under_review_short'
-                                  .tr()
-                                  .toUpperCase()
-                            : 'PREMIUM PASS',
+                        currentSub == null
+                            ? 'subscription.inactive_badge'.tr().toUpperCase()
+                            : (currentSub?.pendingApproval == true
+                                  ? 'parent.payment_under_review_short'
+                                        .tr()
+                                        .toUpperCase()
+                                  : 'PREMIUM PASS'),
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 10,
@@ -233,33 +235,83 @@ class SubscriptionFrontCard extends ConsumerWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'parent.valid_until'.tr().toUpperCase(),
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.8),
-                            fontSize: 9,
-                            letterSpacing: 2.0,
-                            fontWeight: FontWeight.w800,
-                          ),
+                    if (currentSub == null)
+                      Flexible(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'subscription.no_active_pass_title'.tr(),
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.85),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(20),
+                                gradient: const LinearGradient(
+                                  colors: [
+                                    Color(0xFF00E5FF),
+                                    Color(0xFF0284C7),
+                                  ],
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: const Color(0xFF00E5FF)
+                                        .withValues(alpha: 0.35),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: Text(
+                                '${'subscription.choose_pass_cta'.tr()} →',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          expiryFormatted,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 2.0,
-                            shadows: [
-                              Shadow(color: Colors.black45, blurRadius: 8),
-                            ],
+                      )
+                    else
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'parent.valid_until'.tr().toUpperCase(),
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.8),
+                              fontSize: 9,
+                              letterSpacing: 2.0,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
+                          const SizedBox(height: 2),
+                          Text(
+                            expiryFormatted,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 2.0,
+                              shadows: [
+                                Shadow(color: Colors.black45, blurRadius: 8),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     if (ownerName != null && ownerName.isNotEmpty)
                       Flexible(
                         child: Padding(

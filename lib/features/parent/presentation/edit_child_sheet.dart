@@ -624,59 +624,69 @@ class _AddChildSheetState extends ConsumerState<AddChildSheet> {
                             const SizedBox(height: 6),
                             SizedBox(
                               height: 34,
-                              child: ListView.separated(
-                                scrollDirection: Axis.horizontal,
-                                physics: const BouncingScrollPhysics(),
-                                itemCount: yearList.length,
-                                separatorBuilder: (_, _) => const SizedBox(width: 6),
-                                itemBuilder: (context, yearIdx) {
-                                  final year = yearList[yearIdx];
-                                  final isCurrentYearSelected = bDate?.year == year;
+                              child: ShaderMask(
+                                shaderCallback: (Rect bounds) => const LinearGradient(
+                                  begin: Alignment.centerLeft,
+                                  end: Alignment.centerRight,
+                                  colors: [Colors.white, Colors.white, Colors.transparent],
+                                  stops: [0.0, 0.90, 1.0],
+                                ).createShader(bounds),
+                                blendMode: BlendMode.dstIn,
+                                child: ListView.separated(
+                                  scrollDirection: Axis.horizontal,
+                                  physics: const BouncingScrollPhysics(),
+                                  padding: const EdgeInsets.only(right: 16),
+                                  itemCount: yearList.length,
+                                  separatorBuilder: (_, _) => const SizedBox(width: 6),
+                                  itemBuilder: (context, yearIdx) {
+                                    final year = yearList[yearIdx];
+                                    final isCurrentYearSelected = bDate?.year == year;
 
-                                  return InkWell(
-                                    borderRadius: BorderRadius.circular(10),
-                                    onTap: () {
-                                      HapticFeedback.selectionClick();
-                                      final current = _birthDates[index] ?? DateTime(year, now.month, now.day);
-                                      var target = DateTime(year, current.month, current.day);
-                                      if (calculateAgeFromDate(target) > 15) {
-                                        target = DateTime(year, 12, 31);
-                                      }
-                                      setState(() {
-                                        _birthDates[index] = target;
-                                        _errors[index] = null;
-                                      });
-                                    },
-                                    child: AnimatedContainer(
-                                      duration: const Duration(milliseconds: 180),
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                      decoration: BoxDecoration(
-                                        color: isCurrentYearSelected
-                                            ? selectedColor.withValues(alpha: 0.25)
-                                            : Colors.white.withValues(alpha: isDark ? 0.06 : 0.4),
-                                        borderRadius: BorderRadius.circular(10),
-                                        border: Border.all(
+                                    return InkWell(
+                                      borderRadius: BorderRadius.circular(10),
+                                      onTap: () {
+                                        HapticFeedback.selectionClick();
+                                        final current = bDate ?? DateTime(year, now.month, now.day);
+                                        var target = DateTime(year, current.month, current.day);
+                                        if (calculateAgeFromDate(target) > 15) {
+                                          target = DateTime(year, 12, 31);
+                                        }
+                                        setState(() {
+                                          _birthDates[index] = target;
+                                          _errors[index] = null;
+                                        });
+                                      },
+                                      child: AnimatedContainer(
+                                        duration: const Duration(milliseconds: 180),
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                        decoration: BoxDecoration(
                                           color: isCurrentYearSelected
-                                              ? selectedColor
-                                              : Colors.white.withValues(alpha: isDark ? 0.12 : 0.25),
-                                          width: isCurrentYearSelected ? 1.3 : 1.0,
-                                        ),
-                                      ),
-                                      child: Center(
-                                        child: Text(
-                                          '$year',
-                                          style: TextStyle(
+                                              ? selectedColor.withValues(alpha: 0.25)
+                                              : Colors.white.withValues(alpha: isDark ? 0.06 : 0.4),
+                                          borderRadius: BorderRadius.circular(10),
+                                          border: Border.all(
                                             color: isCurrentYearSelected
-                                                ? (isDark ? Colors.white : selectedColor)
-                                                : (isDark ? Colors.white70 : Colors.black54),
-                                            fontSize: 12,
-                                            fontWeight: isCurrentYearSelected ? FontWeight.bold : FontWeight.w500,
+                                                ? selectedColor
+                                                : Colors.white.withValues(alpha: isDark ? 0.12 : 0.25),
+                                            width: isCurrentYearSelected ? 1.3 : 1.0,
+                                          ),
+                                        ),
+                                        child: Center(
+                                          child: Text(
+                                            '$year',
+                                            style: TextStyle(
+                                              color: isCurrentYearSelected
+                                                  ? (isDark ? Colors.white : selectedColor)
+                                                  : (isDark ? Colors.white70 : Colors.black54),
+                                              fontSize: 12,
+                                              fontWeight: isCurrentYearSelected ? FontWeight.bold : FontWeight.w500,
+                                            ),
                                           ),
                                         ),
                                       ),
-                                    ),
-                                  );
-                                },
+                                    );
+                                  },
+                                ),
                               ),
                             ),
 
@@ -849,7 +859,19 @@ class _EditChildSheetState extends ConsumerState<EditChildSheet> {
   void initState() {
     super.initState();
     _nameController = TextEditingController(text: widget.child.name);
-    _selectedColorHex = widget.child.colorHex;
+    final rawHex = widget.child.colorHex.trim();
+    final matchedHex = _childColorOptions.firstWhere(
+      (opt) => opt.toLowerCase() == rawHex.toLowerCase(),
+      orElse: () {
+        final parsed = int.tryParse(rawHex);
+        if (parsed != null) {
+          final byValue = _childColorOptions.where((opt) => int.tryParse(opt) == parsed);
+          if (byValue.isNotEmpty) return byValue.first;
+        }
+        return _childColorOptions.first;
+      },
+    );
+    _selectedColorHex = matchedHex;
 
     if (widget.child.birthDate != null) {
       _birthDate = widget.child.birthDate;
@@ -1145,32 +1167,15 @@ class _EditChildSheetState extends ConsumerState<EditChildSheet> {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        icon: const Icon(LucideIcons.trash2, color: Colors.redAccent, size: 20),
-                        tooltip: 'parent.delete'.tr(),
-                        padding: const EdgeInsets.all(6),
-                        constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-                        onPressed: _isLoading
-                            ? null
-                            : () {
-                                HapticFeedback.lightImpact();
-                                _confirmDelete();
-                              },
-                      ),
-                      IconButton(
-                        icon: Icon(LucideIcons.x, color: isDark ? Colors.white54 : Colors.black45, size: 20),
-                        tooltip: 'parent.close'.tr(),
-                        padding: const EdgeInsets.all(6),
-                        constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-                        onPressed: () {
-                          HapticFeedback.lightImpact();
-                          Navigator.pop(context);
-                        },
-                      ),
-                    ],
+                  IconButton(
+                    icon: Icon(LucideIcons.x, color: isDark ? Colors.white54 : Colors.black45, size: 20),
+                    tooltip: 'parent.close'.tr(),
+                    padding: const EdgeInsets.all(6),
+                    constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                    onPressed: () {
+                      HapticFeedback.lightImpact();
+                      Navigator.pop(context);
+                    },
                   ),
                 ],
               ),
@@ -1434,59 +1439,69 @@ class _EditChildSheetState extends ConsumerState<EditChildSheet> {
                             const SizedBox(height: 6),
                             SizedBox(
                               height: 34,
-                              child: ListView.separated(
-                                scrollDirection: Axis.horizontal,
-                                physics: const BouncingScrollPhysics(),
-                                itemCount: yearList.length,
-                                separatorBuilder: (_, _) => const SizedBox(width: 6),
-                                itemBuilder: (context, yearIdx) {
-                                  final year = yearList[yearIdx];
-                                  final isCurrentYearSelected = _birthDate?.year == year;
+                              child: ShaderMask(
+                                shaderCallback: (Rect bounds) => const LinearGradient(
+                                  begin: Alignment.centerLeft,
+                                  end: Alignment.centerRight,
+                                  colors: [Colors.white, Colors.white, Colors.transparent],
+                                  stops: [0.0, 0.90, 1.0],
+                                ).createShader(bounds),
+                                blendMode: BlendMode.dstIn,
+                                child: ListView.separated(
+                                  scrollDirection: Axis.horizontal,
+                                  physics: const BouncingScrollPhysics(),
+                                  padding: const EdgeInsets.only(right: 16),
+                                  itemCount: yearList.length,
+                                  separatorBuilder: (_, _) => const SizedBox(width: 6),
+                                  itemBuilder: (context, yearIdx) {
+                                    final year = yearList[yearIdx];
+                                    final isCurrentYearSelected = _birthDate?.year == year;
 
-                                  return InkWell(
-                                    borderRadius: BorderRadius.circular(10),
-                                    onTap: () {
-                                      HapticFeedback.selectionClick();
-                                      final current = _birthDate ?? DateTime(year, now.month, now.day);
-                                      var target = DateTime(year, current.month, current.day);
-                                      if (calculateAgeFromDate(target) > 15) {
-                                        target = DateTime(year, 12, 31);
-                                      }
-                                      setState(() {
-                                        _birthDate = target;
-                                        _error = null;
-                                      });
-                                    },
-                                    child: AnimatedContainer(
-                                      duration: const Duration(milliseconds: 180),
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                      decoration: BoxDecoration(
-                                        color: isCurrentYearSelected
-                                            ? childColor.withValues(alpha: 0.25)
-                                            : Colors.white.withValues(alpha: isDark ? 0.06 : 0.4),
-                                        borderRadius: BorderRadius.circular(10),
-                                        border: Border.all(
+                                    return InkWell(
+                                      borderRadius: BorderRadius.circular(10),
+                                      onTap: () {
+                                        HapticFeedback.selectionClick();
+                                        final current = _birthDate ?? DateTime(year, now.month, now.day);
+                                        var target = DateTime(year, current.month, current.day);
+                                        if (calculateAgeFromDate(target) > 15) {
+                                          target = DateTime(year, 12, 31);
+                                        }
+                                        setState(() {
+                                          _birthDate = target;
+                                          _error = null;
+                                        });
+                                      },
+                                      child: AnimatedContainer(
+                                        duration: const Duration(milliseconds: 180),
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                        decoration: BoxDecoration(
                                           color: isCurrentYearSelected
-                                              ? childColor
-                                              : Colors.white.withValues(alpha: isDark ? 0.12 : 0.25),
-                                          width: isCurrentYearSelected ? 1.3 : 1.0,
-                                        ),
-                                      ),
-                                      child: Center(
-                                        child: Text(
-                                          '$year',
-                                          style: TextStyle(
+                                              ? childColor.withValues(alpha: 0.25)
+                                              : Colors.white.withValues(alpha: isDark ? 0.06 : 0.4),
+                                          borderRadius: BorderRadius.circular(10),
+                                          border: Border.all(
                                             color: isCurrentYearSelected
-                                                ? (isDark ? Colors.white : childColor)
-                                                : (isDark ? Colors.white70 : Colors.black54),
-                                            fontSize: 12,
-                                            fontWeight: isCurrentYearSelected ? FontWeight.bold : FontWeight.w500,
+                                                ? childColor
+                                                : Colors.white.withValues(alpha: isDark ? 0.12 : 0.25),
+                                            width: isCurrentYearSelected ? 1.3 : 1.0,
+                                          ),
+                                        ),
+                                        child: Center(
+                                          child: Text(
+                                            '$year',
+                                            style: TextStyle(
+                                              color: isCurrentYearSelected
+                                                  ? (isDark ? Colors.white : childColor)
+                                                  : (isDark ? Colors.white70 : Colors.black54),
+                                              fontSize: 12,
+                                              fontWeight: isCurrentYearSelected ? FontWeight.bold : FontWeight.w500,
+                                            ),
                                           ),
                                         ),
                                       ),
-                                    ),
-                                  );
-                                },
+                                    );
+                                  },
+                                ),
                               ),
                             ),
 

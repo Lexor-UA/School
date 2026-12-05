@@ -89,6 +89,8 @@ Future<void> ensureAdminInFirestore() async {
             'https://ui-avatars.com/api/?name=Admin+Vienna&background=8b5cf6&color=ffffff',
         'createdAt': FieldValue.serverTimestamp(),
       });
+    } else if (viennaSnap.data()?['phone'] == '+43 1 234 5678') {
+      await viennaRef.update({'phone': '+4367763148001'});
     }
   } catch (e) {
     debugPrint('Error in ensureAdminInFirestore: $e');

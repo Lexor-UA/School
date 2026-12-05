@@ -83,8 +83,10 @@ class AuthController extends _$AuthController {
           .trim()
           .toLowerCase()
           .endsWith('@cityswim.app');
+      final isRecoveryGuestUid = (currentFbUser?.uid ?? '').startsWith('rec_');
       if (currentFbUser != null &&
           !currentFbUser.isAnonymous &&
+          !isRecoveryGuestUid &&
           !isRetiredSyntheticSession) {
         final prefs = ref.read(sharedPrefsProvider);
         final unfinishedOnboarding = prefs.getBool('needsOnboarding') == true;
@@ -110,8 +112,8 @@ class AuthController extends _$AuthController {
       if (_isLoggingOut || _isLoggingIn) return;
 
       // Never auto-authenticate or elevate privileges from SharedPreferences / localStorage.
-      // Anonymous sessions are used strictly for isolated password-recovery chat threads.
-      if (user == null || user.isAnonymous) {
+      // Anonymous & recovery_guest sessions are used strictly for isolated password-recovery chat threads.
+      if (user == null || user.isAnonymous || user.uid.startsWith('rec_')) {
         state = null;
         await _syncRoleToPrefs(null);
         return;
@@ -122,6 +124,13 @@ class AuthController extends _$AuthController {
         final tokenResult = await user.getIdTokenResult();
         claims = tokenResult.claims ?? const {};
       } catch (_) {}
+
+      if (claims['recoveryOnly'] == true ||
+          (claims['role'] as String?)?.trim() == 'recovery_guest') {
+        state = null;
+        await _syncRoleToPrefs(null);
+        return;
+      }
 
       final claimAppUserId = (claims['appUserId'] as String?)?.trim();
       final userEmailLower = (user.email ?? '').trim().toLowerCase();

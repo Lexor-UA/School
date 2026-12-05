@@ -42,13 +42,18 @@ class ClassPoolLaneSelector extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: Text(
-                'admin.pool_and_location'.tr(),
-                style: TextStyle(
-                  color: isDark ? Colors.white.withValues(alpha: 0.90) : const Color(0xFF0F172A),
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.2,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'admin.pool_and_location'.tr(),
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: isDark ? Colors.white.withValues(alpha: 0.90) : const Color(0xFF0F172A),
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.2,
+                  ),
                 ),
               ),
             ),
@@ -223,10 +228,19 @@ class ClassPoolLaneSelector extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: currentLanes.map((lane) {
+          ShaderMask(
+            shaderCallback: (Rect bounds) => const LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: [Colors.white, Colors.white, Colors.transparent],
+              stops: [0.0, 0.90, 1.0],
+            ).createShader(bounds),
+            blendMode: BlendMode.dstIn,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.only(right: 16),
+              child: Row(
+                children: currentLanes.map((lane) {
                 final isSelected = selectedLane == lane;
                 final isLaneBusy = isLaneConflict?.call(lane) ?? false;
                 final localizedLane = BranchConfig.translatePoolOrLane(
@@ -323,6 +337,7 @@ class ClassPoolLaneSelector extends StatelessWidget {
                 );
               }).toList(),
             ),
+          ),
           ),
         ] else ...[
           const SizedBox(height: 6),

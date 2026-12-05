@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
+import 'package:swimming_school_app/core/utils/display_formatters.dart';
 import 'package:swimming_school_app/features/admin/controllers/admin_dashboard_controller.dart';
 import 'package:swimming_school_app/features/admin/presentation/chat_sheet.dart';
 import 'package:swimming_school_app/features/admin/presentation/payment_sheet.dart';
@@ -704,7 +705,10 @@ class AdminSupportCenterCard extends ConsumerWidget {
                       const SizedBox(height: 4),
                       Text(
                         hasUnread
-                            ? 'admin.new_messages_count'.tr(args: [unreadCount.toString()])
+                            ? DisplayFormatters.formatPluralNewMessages(
+                                unreadCount,
+                                context.locale.languageCode,
+                              )
                             : 'admin.quick_answers'.tr(),
                         style: TextStyle(
                           color: isDark ? const Color(0xFFB0D4EC) : const Color(0xFF475569),

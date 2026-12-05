@@ -16,6 +16,7 @@ import 'package:swimming_school_app/features/admin/presentation/widgets/branch_s
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
 import 'package:swimming_school_app/features/chat/providers/chat_providers.dart';
 import 'package:swimming_school_app/features/tenancy/presentation/widgets/branch_invitation_qr_button.dart';
+import 'package:swimming_school_app/features/tenancy/utils/branch_timezone_helper.dart';
 import 'package:swimming_school_app/shared/widgets/animated_water_background.dart';
 import 'package:swimming_school_app/shared/widgets/avatar_picker.dart';
 import 'package:swimming_school_app/shared/widgets/theme_header_button.dart';
@@ -201,6 +202,33 @@ class _AdminMainState extends ConsumerState<AdminMain> {
                         builder: (context, ref, _) {
                           final nearest = ref.watch(adminDashboardProvider.select((s) => s.nearestClass));
                           if (nearest == null) return const SizedBox.shrink();
+                          final effectiveTz = nearest.timezone.isNotEmpty
+                              ? nearest.timezone
+                              : nearest.branchId;
+                          final branchNow = BranchTimezoneHelper.toBranchLocalTime(
+                            DateTime.now().toUtc(),
+                            effectiveTz,
+                          );
+                          final nearestLocal = BranchTimezoneHelper.toBranchLocalTime(
+                            nearest.startTime,
+                            effectiveTz,
+                          );
+                          final todayDate = DateTime(branchNow.year, branchNow.month, branchNow.day);
+                          final nearestDate = DateTime(
+                            nearestLocal.year,
+                            nearestLocal.month,
+                            nearestLocal.day,
+                          );
+                          final diffDays = nearestDate.difference(todayDate).inDays;
+                          final String badgeLabel;
+                          if (diffDays == 0) {
+                            badgeLabel = 'admin.today'.tr();
+                          } else if (diffDays == 1) {
+                            badgeLabel = 'common.tomorrow'.tr();
+                          } else {
+                            badgeLabel = DateFormat('d MMM', context.locale.languageCode)
+                                .format(nearestLocal);
+                          }
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -209,7 +237,7 @@ class _AdminMainState extends ConsumerState<AdminMain> {
                                 LucideIcons.clock,
                                 currentTheme.accentPrimary,
                                 gradientColors: currentTheme.accentGradient,
-                                badgeText: 'admin.today'.tr(),
+                                badgeText: badgeLabel,
                                 badgeColor: currentTheme.accentPrimary,
                               ),
                               const SizedBox(height: 10),
@@ -284,8 +312,10 @@ class _AdminMainState extends ConsumerState<AdminMain> {
         ),
         const SizedBox(width: 10),
         Flexible(
+          flex: 0,
           child: Text(
             _capitalize(title),
+            maxLines: 1,
             style: TextStyle(
               color: currentTheme.textPrimary,
               fontSize: 16,
@@ -297,15 +327,15 @@ class _AdminMainState extends ConsumerState<AdminMain> {
         if (badgeText != null) ...[
           const SizedBox(width: 8),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
               color: currentTheme.isDark
-                  ? (badgeColor ?? color).withValues(alpha: 0.18)
-                  : Colors.white.withValues(alpha: 0.85),
-              borderRadius: BorderRadius.circular(6),
+                  ? (badgeColor ?? color).withValues(alpha: 0.24)
+                  : Colors.white.withValues(alpha: 0.90),
+              borderRadius: BorderRadius.circular(7),
               border: Border.all(
-                color: (badgeColor ?? color).withValues(alpha: currentTheme.isDark ? 0.40 : 0.50),
-                width: 0.8,
+                color: (badgeColor ?? color).withValues(alpha: currentTheme.isDark ? 0.55 : 0.50),
+                width: 0.9,
               ),
               boxShadow: currentTheme.isDark
                   ? null
@@ -320,9 +350,13 @@ class _AdminMainState extends ConsumerState<AdminMain> {
             child: Text(
               badgeText,
               style: TextStyle(
-                color: badgeColor ?? (currentTheme.isDark ? Colors.white.withValues(alpha: 0.90) : color),
+                color: currentTheme.isDark
+                    ? (badgeColor == const Color(0xFFF43F5E)
+                        ? const Color(0xFFFF8DA1)
+                        : Colors.white)
+                    : (badgeColor ?? color),
                 fontSize: 10.5,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w800,
                 letterSpacing: 0.3,
               ),
             ),
@@ -523,11 +557,68 @@ class _AdminMainState extends ConsumerState<AdminMain> {
                       size: 18,
                     ),
                     tooltip: 'parent.logout_short'.tr(),
-                    onPressed: () async {
-                      await ref.read(authControllerProvider.notifier).logout();
-                      if (context.mounted) {
-                        context.go('/?skipSplash=true');
-                      }
+                    onPressed: () {
+                      HapticFeedback.lightImpact();
+                      showDialog(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          backgroundColor: currentTheme.isDark ? const Color(0xFF0F1E32) : Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                            side: BorderSide(
+                              color: currentTheme.isDark
+                                  ? const Color(0xFFEF4444).withValues(alpha: 0.45)
+                                  : const Color(0xFFFECACA),
+                            ),
+                          ),
+                          title: Text(
+                            'parent.logout_confirm_title'.tr(),
+                            style: TextStyle(
+                              color: currentTheme.isDark ? Colors.white : const Color(0xFF0F172A),
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          content: Text(
+                            'parent.logout_confirm_message'.tr(),
+                            style: TextStyle(
+                              color: currentTheme.isDark ? Colors.white70 : const Color(0xFF475569),
+                            ),
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx),
+                              child: Text(
+                                'parent.cancel'.tr(),
+                                style: TextStyle(
+                                  color: currentTheme.isDark ? Colors.white60 : const Color(0xFF0284C7),
+                                ),
+                              ),
+                            ),
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.redAccent,
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              onPressed: () async {
+                                final authNotifier = ref.read(authControllerProvider.notifier);
+                                final router = GoRouter.of(context);
+                                Navigator.pop(ctx);
+                                await authNotifier.logout();
+                                if (context.mounted) {
+                                  router.go('/?skipSplash=true');
+                                }
+                              },
+                              child: Text(
+                                'parent.logout_short'.tr(),
+                                style: const TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
                     },
                   ),
                 ),

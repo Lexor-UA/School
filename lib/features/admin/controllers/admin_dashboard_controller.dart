@@ -789,7 +789,9 @@ AdminDashboardState adminDashboard(Ref ref) {
     }
 
     final Set<String> bUnpaid = {};
+    final Set<String> bUsersWithAnySub = {};
     for (final sub in bSubs) {
+      bUsersWithAnySub.add(sub.userId);
       final ownerKey = '${sub.userId}_${(sub.ownerName ?? '').trim().toLowerCase()}';
       if (activeOwnerKeys.contains(ownerKey)) continue;
       final bool isInactive = !sub.isActive ||
@@ -797,6 +799,14 @@ AdminDashboardState adminDashboard(Ref ref) {
           (sub.expiryDate != null && now.isAfter(sub.expiryDate!));
       if (isInactive) {
         bUnpaid.add(ownerKey);
+      }
+    }
+    for (final parent in parentsList) {
+      final pBranch = parent.branchId.trim().isEmpty
+          ? 'kyiv'
+          : parent.branchId.trim().toLowerCase();
+      if (pBranch == branch.id.toLowerCase() && !bUsersWithAnySub.contains(parent.id)) {
+        bUnpaid.add('${parent.id}_${parent.name.trim().toLowerCase()}');
       }
     }
 

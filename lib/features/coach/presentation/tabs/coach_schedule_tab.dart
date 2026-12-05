@@ -165,6 +165,7 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                           ],
                         ),
                       ),
+                      const SizedBox(width: 10),
                       // Theme Switcher Button
                       const ThemeHeaderButton(size: 42),
                       const SizedBox(width: 8),
@@ -852,7 +853,7 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                     ? [const Color(0xFF00E5FF).withValues(alpha: 0.35), const Color(0xFF0284C7).withValues(alpha: 0.20)]
                     : const [Color(0xFF06B6D4), Color(0xFF0284C7)],
                 label: 'coach.telemetry_water_temp'.tr(),
-                value: '27.8°C',
+                value: '+28°C',
                 themeConfig: themeConfig,
               ),
               Container(

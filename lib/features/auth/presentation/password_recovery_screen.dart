@@ -5,9 +5,12 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
 import 'package:swimming_school_app/shared/widgets/animated_water_background.dart';
 import 'package:swimming_school_app/shared/widgets/water_particles.dart';
+import 'package:swimming_school_app/features/auth/services/auth_gateway_client.dart';
 import 'package:swimming_school_app/features/chat/providers/chat_providers.dart';
 import 'package:swimming_school_app/features/chat/models/chat_message.dart';
 import 'package:swimming_school_app/shared/widgets/chat_date_divider.dart';
@@ -34,6 +37,7 @@ class _PasswordRecoveryScreenState
   String _dialogId = '';
   bool _isInit = false;
   bool _isSending = false;
+  String? _authInitError;
 
   @override
   void initState() {
@@ -42,36 +46,69 @@ class _PasswordRecoveryScreenState
     _initDialogId();
   }
 
-  Future<void> _ensureRecoveryAuth() async {
+  Future<bool> _ensureRecoveryAuth(SharedPreferences prefs) async {
     try {
-      if (FirebaseAuth.instance.currentUser == null) {
-        await FirebaseAuth.instance.signInAnonymously();
+      if (Firebase.apps.isEmpty) {
+        _authInitError = 'Firebase unavailable';
+        return false;
       }
-    } catch (_) {}
+      if (FirebaseAuth.instance.currentUser != null) {
+        return true;
+      }
+      final storedGuestUid = prefs.getString('password_recovery_guest_uid');
+      try {
+        final guestUid = await AuthGatewayClient.ensureRecoveryGuestSession(
+          existingGuestUid: storedGuestUid,
+        );
+        if (guestUid != null && guestUid.trim().isNotEmpty) {
+          await prefs.setString('password_recovery_guest_uid', guestUid.trim());
+        }
+        if (FirebaseAuth.instance.currentUser != null) {
+          return true;
+        }
+      } catch (gatewayErr) {
+        debugPrint('Recovery guest token fallback: $gatewayErr');
+      }
+      await FirebaseAuth.instance.signInAnonymously();
+      return FirebaseAuth.instance.currentUser != null;
+    } catch (e) {
+      _authInitError = '$e';
+      return false;
+    }
   }
 
   Future<void> _initDialogId() async {
-    await _ensureRecoveryAuth();
-    final prefs = await SharedPreferences.getInstance();
-    final authUid = FirebaseAuth.instance.currentUser?.uid;
-    final String resolvedDialogId;
-    if (authUid != null && authUid.trim().isNotEmpty) {
-      resolvedDialogId = 'recovery_${authUid.trim()}';
-      await prefs.setString('password_recovery_dialog_id', resolvedDialogId);
+    if (mounted && _isInit) {
+      setState(() {
+        _isInit = false;
+        _authInitError = null;
+      });
     } else {
-      String? storedId = prefs.getString('password_recovery_dialog_id');
-      if (storedId == null || storedId.isEmpty) {
-        final randSuffix =
-            DateTime.now().millisecondsSinceEpoch.toRadixString(36);
-        storedId = 'recovery_$randSuffix';
-        await prefs.setString('password_recovery_dialog_id', storedId);
-      }
-      resolvedDialogId = storedId;
+      _authInitError = null;
     }
+
+    final prefs = await SharedPreferences.getInstance();
+    final authed = await _ensureRecoveryAuth(prefs);
+    final authUid = Firebase.apps.isNotEmpty
+        ? FirebaseAuth.instance.currentUser?.uid
+        : null;
+    if (!authed || authUid == null || authUid.trim().isEmpty) {
+      if (mounted) {
+        setState(() {
+          _authInitError ??= 'chat_unavailable';
+          _isInit = true;
+        });
+      }
+      return;
+    }
+
+    final resolvedDialogId = 'recovery_${authUid.trim()}';
+    await prefs.setString('password_recovery_dialog_id', resolvedDialogId);
 
     if (mounted) {
       setState(() {
         _dialogId = resolvedDialogId;
+        _authInitError = null;
         _isInit = true;
       });
 
@@ -127,7 +164,11 @@ class _PasswordRecoveryScreenState
     setState(() => _isSending = true);
 
     try {
-      await _ensureRecoveryAuth();
+      final prefs = await SharedPreferences.getInstance();
+      final ready = await _ensureRecoveryAuth(prefs);
+      if (!ready) {
+        throw Exception(_authInitError ?? 'Session unavailable');
+      }
       final repo = ref.read(chatRepositoryProvider);
       await repo.sendMessage(
         dialogId: _dialogId,
@@ -180,8 +221,10 @@ class _PasswordRecoveryScreenState
   Widget build(BuildContext context) {
     // Subscribe directly to EasyLocalization and Localizations scope so route rebuilds immediately on locale changes
     final _ = (context.locale, Localizations.maybeLocaleOf(context));
+    final isDark = ref.watch(appThemeControllerProvider).isDark;
+    final accentColor = isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7);
     return Scaffold(
-      backgroundColor: const Color(0xFF030D1B),
+      backgroundColor: isDark ? const Color(0xFF030D1B) : const Color(0xFFF0F9FF),
       body: Stack(
         children: [
           const AnimatedWaterBackground(),
@@ -189,18 +232,20 @@ class _PasswordRecoveryScreenState
           SafeArea(
             child: Column(
               children: [
-                _buildHeader(),
-                _buildInfoCard(),
+                _buildHeader(isDark, accentColor),
+                _buildInfoCard(isDark, accentColor),
                 Expanded(
                   child: !_isInit
-                      ? const Center(
+                      ? Center(
                           child: CircularProgressIndicator(
-                            color: Color(0xFF00E5FF),
+                            color: accentColor,
                           ),
                         )
-                      : _buildMessagesStream(),
+                      : (_authInitError != null || _dialogId.isEmpty)
+                          ? _buildChatErrorState(isDark, accentColor)
+                          : _buildMessagesStream(isDark, accentColor),
                 ),
-                _buildInputArea(),
+                _buildInputArea(isDark, accentColor),
               ],
             ),
           ),
@@ -209,20 +254,24 @@ class _PasswordRecoveryScreenState
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader(bool isDark, Color accentColor) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFF0A1828).withValues(alpha: 0.85),
+        color: isDark
+            ? const Color(0xFF0A1828).withValues(alpha: 0.85)
+            : Colors.white.withValues(alpha: 0.90),
         border: Border(
           bottom: BorderSide(
-            color: const Color(0xFF00E5FF).withValues(alpha: 0.25),
+            color: isDark
+                ? const Color(0xFF00E5FF).withValues(alpha: 0.25)
+                : const Color(0xFFBAE6FD),
             width: 1,
           ),
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.4),
+            color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.06),
             blurRadius: 16,
             offset: const Offset(0, 4),
           ),
@@ -232,9 +281,15 @@ class _PasswordRecoveryScreenState
         children: [
           // Back button
           IconButton(
-            icon: const Icon(LucideIcons.arrowLeft, color: Colors.white, size: 20),
+            icon: Icon(
+              LucideIcons.arrowLeft,
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+              size: 20,
+            ),
             style: IconButton.styleFrom(
-              backgroundColor: Colors.white.withValues(alpha: 0.08),
+              backgroundColor: isDark
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : const Color(0xFFF1F5F9),
               padding: const EdgeInsets.all(8),
               minimumSize: const Size(40, 40),
             ),
@@ -263,12 +318,12 @@ class _PasswordRecoveryScreenState
                       ],
                     ),
                     border: Border.all(
-                      color: const Color(0xFF00E5FF).withValues(alpha: 0.6),
+                      color: accentColor.withValues(alpha: 0.6),
                       width: 1.2,
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF00E5FF).withValues(alpha: 0.35),
+                        color: accentColor.withValues(alpha: 0.25),
                         blurRadius: 10,
                         offset: const Offset(0, 2),
                       ),
@@ -277,7 +332,7 @@ class _PasswordRecoveryScreenState
                   child: const Center(
                     child: Icon(
                       LucideIcons.keyRound,
-                      color: Color(0xFF04101D),
+                      color: Colors.white,
                       size: 19,
                     ),
                   ),
@@ -299,8 +354,8 @@ class _PasswordRecoveryScreenState
                             de: 'Passwort-Wiederherstellung',
                             ru: 'Восстановление пароля',
                           ),
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: isDark ? Colors.white : const Color(0xFF0F172A),
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 0.2,
@@ -335,7 +390,9 @@ class _PasswordRecoveryScreenState
                                 ru: 'Чат с администратором',
                               ),
                               style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.70),
+                                color: isDark
+                                    ? Colors.white.withValues(alpha: 0.70)
+                                    : const Color(0xFF475569),
                                 fontSize: 12,
                                 fontWeight: FontWeight.w500,
                               ),
@@ -354,25 +411,37 @@ class _PasswordRecoveryScreenState
     );
   }
 
-  Widget _buildInfoCard() {
+  Widget _buildInfoCard(bool isDark, Color accentColor) {
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF0A223D).withValues(alpha: 0.7),
+        color: isDark
+            ? const Color(0xFF0A223D).withValues(alpha: 0.7)
+            : Colors.white.withValues(alpha: 0.92),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: const Color(0xFF00E5FF).withValues(alpha: 0.25),
+          color: isDark
+              ? const Color(0xFF00E5FF).withValues(alpha: 0.25)
+              : const Color(0xFFBAE6FD),
         ),
+        boxShadow: [
+          if (!isDark)
+            BoxShadow(
+              color: const Color(0xFF0284C7).withValues(alpha: 0.06),
+              blurRadius: 12,
+              offset: const Offset(0, 3),
+            ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 LucideIcons.info,
-                color: Color(0xFF00E5FF),
+                color: accentColor,
                 size: 16,
               ),
               const SizedBox(width: 8),
@@ -386,7 +455,9 @@ class _PasswordRecoveryScreenState
                     ru: 'Укажите ваш телефон, Email или ФИО. Администратор проверит профиль и пришлет логин или восстановит пароль прямо сюда.',
                   ),
                   style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.85),
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.85)
+                        : const Color(0xFF334155),
                     fontSize: 12,
                     height: 1.35,
                   ),
@@ -396,37 +467,39 @@ class _PasswordRecoveryScreenState
           ),
           const SizedBox(height: 10),
 
-          // Quick Action inquiry chips
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            child: Row(
-              children: [
-                _buildQuickChip(
-                  label: 'auth.recovery_chip_forgot_pw'.tr(),
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    _messageController.text = 'auth.recovery_chip_forgot_pw_text'.tr();
-                  },
-                ),
-                const SizedBox(width: 8),
-                _buildQuickChip(
-                  label: 'auth.recovery_chip_forgot_login'.tr(),
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    _messageController.text = 'auth.recovery_chip_forgot_login_text'.tr();
-                  },
-                ),
-                const SizedBox(width: 8),
-                _buildQuickChip(
-                  label: 'auth.recovery_chip_contacts'.tr(),
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    _messageController.text = 'auth.recovery_chip_contacts_text'.tr();
-                  },
-                ),
-              ],
-            ),
+          // Quick Action inquiry chips (wrapping cleanly without clipping)
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _buildQuickChip(
+                label: 'auth.recovery_chip_forgot_pw'.tr(),
+                isDark: isDark,
+                accentColor: accentColor,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  _messageController.text = 'auth.recovery_chip_forgot_pw_text'.tr();
+                },
+              ),
+              _buildQuickChip(
+                label: 'auth.recovery_chip_forgot_login'.tr(),
+                isDark: isDark,
+                accentColor: accentColor,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  _messageController.text = 'auth.recovery_chip_forgot_login_text'.tr();
+                },
+              ),
+              _buildQuickChip(
+                label: 'auth.recovery_chip_contacts'.tr(),
+                isDark: isDark,
+                accentColor: accentColor,
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  _messageController.text = 'auth.recovery_chip_contacts_text'.tr();
+                },
+              ),
+            ],
           ),
         ],
       ),
@@ -435,6 +508,8 @@ class _PasswordRecoveryScreenState
 
   Widget _buildQuickChip({
     required String label,
+    required bool isDark,
+    required Color accentColor,
     required VoidCallback onTap,
   }) {
     return InkWell(
@@ -443,17 +518,17 @@ class _PasswordRecoveryScreenState
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
         decoration: BoxDecoration(
-          color: const Color(0xFF00E5FF).withValues(alpha: 0.08),
+          color: accentColor.withValues(alpha: isDark ? 0.08 : 0.10),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: const Color(0xFF00E5FF).withValues(alpha: 0.35),
+            color: accentColor.withValues(alpha: 0.35),
             width: 1.1,
           ),
         ),
         child: Text(
           label,
-          style: const TextStyle(
-            color: Color(0xFF00E5FF),
+          style: TextStyle(
+            color: accentColor,
             fontSize: 11.5,
             fontWeight: FontWeight.w600,
           ),
@@ -462,7 +537,7 @@ class _PasswordRecoveryScreenState
     );
   }
 
-  Widget _buildMessagesStream() {
+  Widget _buildMessagesStream(bool isDark, Color accentColor) {
     final messagesAsync = ref.watch(chatMessagesStreamProvider(_dialogId));
 
     return messagesAsync.when(
@@ -478,22 +553,22 @@ class _PasswordRecoveryScreenState
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: const Color(0xFF00E5FF).withValues(alpha: 0.08),
+                      color: accentColor.withValues(alpha: isDark ? 0.08 : 0.12),
                       border: Border.all(
-                        color: const Color(0xFF00E5FF).withValues(alpha: 0.2),
+                        color: accentColor.withValues(alpha: 0.25),
                       ),
                     ),
-                    child: const Icon(
+                    child: Icon(
                       LucideIcons.messageSquareQuote,
-                      color: Color(0xFF00E5FF),
+                      color: accentColor,
                       size: 36,
                     ),
                   ),
                   const SizedBox(height: 16),
                   Text(
                     'auth.recovery_no_messages'.tr(),
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: isDark ? Colors.white : const Color(0xFF0F172A),
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
                     ),
@@ -503,7 +578,9 @@ class _PasswordRecoveryScreenState
                     'auth.recovery_no_messages_desc'.tr(),
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.5),
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.5)
+                          : const Color(0xFF475569),
                       fontSize: 13,
                     ),
                   ),
@@ -535,13 +612,13 @@ class _PasswordRecoveryScreenState
             final timeString =
                 '${msg.timestamp.hour.toString().padLeft(2, '0')}:${msg.timestamp.minute.toString().padLeft(2, '0')}';
             final showDateDivider = index == 0 || !ChatDateDivider.isSameDay(messages[index - 1].timestamp, msg.timestamp);
-            final bubble = _buildMessageBubble(msg, isMe, timeString, index);
+            final bubble = _buildMessageBubble(msg, isMe, timeString, index, isDark, accentColor);
 
             if (showDateDivider) {
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  ChatDateDivider(date: msg.timestamp, isDark: true),
+                  ChatDateDivider(date: msg.timestamp, isDark: isDark),
                   bubble,
                 ],
               );
@@ -550,13 +627,116 @@ class _PasswordRecoveryScreenState
           },
         );
       },
-      loading: () => const Center(
-        child: CircularProgressIndicator(color: Color(0xFF00E5FF)),
+      loading: () => Center(
+        child: CircularProgressIndicator(color: accentColor),
       ),
-      error: (err, stack) => Center(
-        child: Text(
-          'auth.chat_load_error'.tr(args: ['$err']),
-          style: const TextStyle(color: Colors.redAccent),
+      error: (err, stack) => _buildChatErrorState(isDark, accentColor),
+    );
+  }
+
+  Widget _buildChatErrorState(bool isDark, Color accentColor) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: isDark
+                ? const Color(0xFF0A223D).withValues(alpha: 0.78)
+                : Colors.white.withValues(alpha: 0.94),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: isDark
+                  ? const Color(0xFF00E5FF).withValues(alpha: 0.28)
+                  : const Color(0xFFBAE6FD),
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: const Color(0xFFFFB300).withValues(alpha: 0.12),
+                  border: Border.all(
+                    color: const Color(0xFFFFB300).withValues(alpha: 0.35),
+                  ),
+                ),
+                child: const Icon(
+                  LucideIcons.wifiOff,
+                  color: Color(0xFFFFB300),
+                  size: 28,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                _t(
+                  'auth.recovery_chat_connect_title',
+                  uk: 'Не вдалося підключитися до чату',
+                  en: 'Could not connect to support chat',
+                  de: 'Verbindung zum Support-Chat fehlgeschlagen',
+                  ru: 'Не удалось подключиться к чату',
+                ),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                _t(
+                  'auth.recovery_chat_connect_desc',
+                  uk: 'Перевірте інтернет-зʼєднання та спробуйте ще раз. Якщо проблема повториться — напишіть на info@cityswim.ua.',
+                  en: 'Please check your internet connection and try again, or contact info@cityswim.ua.',
+                  de: 'Bitte prüfen Sie Ihre Internetverbindung und versuchen Sie es erneut oder schreiben Sie an info@cityswim.ua.',
+                  ru: 'Проверьте подключение к интернету и попробуйте снова или напишите на info@cityswim.ua.',
+                ),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.68)
+                      : const Color(0xFF475569),
+                  fontSize: 13,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: accentColor,
+                  foregroundColor: isDark ? const Color(0xFF04101D) : Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 11,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  if (_dialogId.isNotEmpty) {
+                    ref.invalidate(chatMessagesStreamProvider(_dialogId));
+                  }
+                  _initDialogId();
+                },
+                icon: const Icon(LucideIcons.refreshCw, size: 16),
+                label: Text(
+                  _t(
+                    'common.retry',
+                    uk: 'Спробувати знову',
+                    en: 'Try again',
+                    de: 'Erneut versuchen',
+                    ru: 'Повторить',
+                  ),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -567,6 +747,8 @@ class _PasswordRecoveryScreenState
     bool isMe,
     String time,
     int index,
+    bool isDark,
+    Color accentColor,
   ) {
     return Align(
       alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
@@ -582,10 +764,15 @@ class _PasswordRecoveryScreenState
                     const Color(0xFF00C6FF),
                     const Color(0xFF0072FF),
                   ]
-                : [
-                    const Color(0xFF102742).withValues(alpha: 0.95),
-                    const Color(0xFF091728).withValues(alpha: 0.95),
-                  ],
+                : (isDark
+                    ? [
+                        const Color(0xFF102742).withValues(alpha: 0.95),
+                        const Color(0xFF091728).withValues(alpha: 0.95),
+                      ]
+                    : const [
+                        Colors.white,
+                        Color(0xFFF8FAFC),
+                      ]),
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
@@ -599,7 +786,7 @@ class _PasswordRecoveryScreenState
             BoxShadow(
               color: isMe
                   ? const Color(0xFF00C6FF).withValues(alpha: 0.25)
-                  : Colors.black.withValues(alpha: 0.35),
+                  : Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
               blurRadius: 10,
               offset: const Offset(0, 4),
             ),
@@ -607,7 +794,9 @@ class _PasswordRecoveryScreenState
           border: Border.all(
             color: isMe
                 ? const Color(0xFF00E5FF).withValues(alpha: 0.6)
-                : const Color(0xFF00E5FF).withValues(alpha: 0.25),
+                : (isDark
+                    ? const Color(0xFF00E5FF).withValues(alpha: 0.25)
+                    : const Color(0xFFBAE6FD)),
             width: 1.1,
           ),
         ),
@@ -621,16 +810,16 @@ class _PasswordRecoveryScreenState
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
+                    Icon(
                       LucideIcons.shield,
-                      color: Color(0xFF00E5FF),
+                      color: accentColor,
                       size: 13,
                     ),
                     const SizedBox(width: 4),
                     Text(
                       'auth.admin_role_label'.tr(),
                       style: TextStyle(
-                        color: const Color(0xFF00E5FF).withValues(alpha: 0.9),
+                        color: accentColor.withValues(alpha: 0.9),
                         fontSize: 11,
                         fontWeight: FontWeight.bold,
                       ),
@@ -641,7 +830,7 @@ class _PasswordRecoveryScreenState
               SelectableText(
                 msg.text,
                 style: TextStyle(
-                  color: isMe ? Colors.white : Colors.white,
+                  color: isMe || isDark ? Colors.white : const Color(0xFF0F172A),
                   fontSize: 14.5,
                   fontWeight: FontWeight.w500,
                   height: 1.35,
@@ -680,13 +869,17 @@ class _PasswordRecoveryScreenState
                             Icon(
                               LucideIcons.copy,
                               size: 12,
-                              color: Colors.white.withValues(alpha: 0.6),
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.6)
+                                  : const Color(0xFF64748B),
                             ),
                             const SizedBox(width: 3),
                             Text(
                               'common.copy'.tr(),
                               style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.6),
+                                color: isDark
+                                    ? Colors.white.withValues(alpha: 0.6)
+                                    : const Color(0xFF64748B),
                                 fontSize: 10,
                               ),
                             ),
@@ -699,7 +892,9 @@ class _PasswordRecoveryScreenState
                     style: TextStyle(
                       color: isMe
                           ? Colors.white.withValues(alpha: 0.75)
-                          : Colors.white.withValues(alpha: 0.45),
+                          : (isDark
+                              ? Colors.white.withValues(alpha: 0.45)
+                              : const Color(0xFF64748B)),
                       fontSize: 10,
                     ),
                   ),
@@ -712,14 +907,18 @@ class _PasswordRecoveryScreenState
     );
   }
 
-  Widget _buildInputArea() {
+  Widget _buildInputArea(bool isDark, Color accentColor) {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
       decoration: BoxDecoration(
-        color: const Color(0xFF071424).withValues(alpha: 0.95),
+        color: isDark
+            ? const Color(0xFF071424).withValues(alpha: 0.95)
+            : Colors.white.withValues(alpha: 0.94),
         border: Border(
           top: BorderSide(
-            color: const Color(0xFF00E5FF).withValues(alpha: 0.2),
+            color: isDark
+                ? const Color(0xFF00E5FF).withValues(alpha: 0.2)
+                : const Color(0xFFBAE6FD),
             width: 1,
           ),
         ),
@@ -731,17 +930,24 @@ class _PasswordRecoveryScreenState
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               decoration: BoxDecoration(
-                color: const Color(0xFF0B1E33).withValues(alpha: 0.8),
+                color: isDark
+                    ? const Color(0xFF0B1E33).withValues(alpha: 0.8)
+                    : const Color(0xFFF1F5F9),
                 borderRadius: BorderRadius.circular(22),
                 border: Border.all(
-                  color: const Color(0xFF00E5FF).withValues(alpha: 0.3),
+                  color: isDark
+                      ? const Color(0xFF00E5FF).withValues(alpha: 0.3)
+                      : const Color(0xFFCBD5E1),
                 ),
               ),
               child: TextField(
                 controller: _messageController,
                 maxLines: 4,
                 minLines: 1,
-                style: const TextStyle(color: Colors.white, fontSize: 14.5),
+                style: TextStyle(
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  fontSize: 14.5,
+                ),
                 decoration: InputDecoration(
                   hintText: _t(
                     'auth.type_message_hint',
@@ -751,7 +957,9 @@ class _PasswordRecoveryScreenState
                     ru: 'Сообщение администратору...',
                   ),
                   hintStyle: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.35),
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.35)
+                        : const Color(0xFF94A3B8),
                     fontSize: 14,
                   ),
                   border: InputBorder.none,
@@ -772,7 +980,7 @@ class _PasswordRecoveryScreenState
               ),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF00E5FF).withValues(alpha: 0.4),
+                  color: accentColor.withValues(alpha: 0.35),
                   blurRadius: 12,
                   offset: const Offset(0, 4),
                 ),

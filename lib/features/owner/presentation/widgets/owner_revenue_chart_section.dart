@@ -124,7 +124,7 @@ class OwnerRevenueChartSection extends StatelessWidget {
 
     return RepaintBoundary(
       child: Container(
-        height: 260,
+        height: 274,
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
           gradient: LinearGradient(
@@ -161,31 +161,15 @@ class OwnerRevenueChartSection extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'owner.profit_dynamics'.tr(),
-                        style: TextStyle(
-                          color: themeConfig.textPrimary,
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 0.2,
-                        ),
-                        maxLines: 1,
-                      ),
-                      Text(
-                        'owner.revenue_trend'.tr(),
-                        style: TextStyle(
-                          color: isDark
-                              ? const Color(0xFF94A3B8)
-                              : const Color(0xFF64748B),
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w500,
-                        ),
-                        maxLines: 1,
-                      ),
-                    ],
+                  child: Text(
+                    'owner.profit_dynamics'.tr(),
+                    style: TextStyle(
+                      color: themeConfig.textPrimary,
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.2,
+                    ),
+                    maxLines: 1,
                   ),
                 ),
                 Row(
@@ -248,6 +232,17 @@ class OwnerRevenueChartSection extends StatelessWidget {
                       }).toList(),
                 ),
               ],
+            ),
+            const SizedBox(height: 3),
+            Text(
+              'owner.revenue_trend'.tr(),
+              style: TextStyle(
+                color: isDark
+                    ? const Color(0xFF94A3B8)
+                    : const Color(0xFF64748B),
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
+              ),
             ),
             const Spacer(),
             LayoutBuilder(

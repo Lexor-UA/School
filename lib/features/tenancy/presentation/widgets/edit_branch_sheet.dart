@@ -363,7 +363,7 @@ class _EditBranchSheetState extends ConsumerState<EditBranchSheet> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: _buildDropdown(
-                        label: 'tenancy.default_language_label'.tr(),
+                        label: 'tenancy.edit_default_language_short'.tr(),
                         value: _defaultLanguage,
                         items: _languages,
                         onChanged: (val) =>

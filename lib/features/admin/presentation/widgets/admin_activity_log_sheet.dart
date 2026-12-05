@@ -4,6 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
+import 'package:swimming_school_app/core/utils/display_formatters.dart';
 import 'package:swimming_school_app/features/admin/models/activity_log.dart';
 import 'package:swimming_school_app/features/schedule/models/class_activity.dart';
 
@@ -365,6 +366,7 @@ class AdminActivityLogSheetState extends ConsumerState<AdminActivityLogSheet> {
                       ],
                     ),
                   ),
+                  const SizedBox(width: 8),
                   // Close button
                   Container(
                     decoration: BoxDecoration(
@@ -594,8 +596,10 @@ class AdminActivityLogSheetState extends ConsumerState<AdminActivityLogSheet> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      ClassActivity.sanitizeNotificationText(
-                                        a.action,
+                                      DisplayFormatters.sanitizeActivityLogTitle(
+                                        ClassActivity.sanitizeNotificationText(
+                                          a.action,
+                                        ),
                                       ),
                                       style: TextStyle(
                                         color: currentTheme.textPrimary,

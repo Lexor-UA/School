@@ -9,6 +9,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:swimming_school_app/shared/widgets/animated_water_background.dart';
 import 'package:swimming_school_app/shared/widgets/water_particles.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
+import 'package:swimming_school_app/core/utils/display_formatters.dart';
 import 'package:swimming_school_app/shared/widgets/theme_header_button.dart';
 import 'package:swimming_school_app/features/admin/controllers/admin_dashboard_controller.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
@@ -832,7 +833,7 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
-                                      phone,
+                                      DisplayFormatters.formatPhoneDisplay(phone),
                                       style: TextStyle(
                                         color: currentTheme.isDark ? const Color(0xFFB0D4EC) : currentTheme.textSecondary,
                                         fontSize: 12,
@@ -1199,7 +1200,7 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                               ),
                               const SizedBox(width: 4),
                               Text(
-                                isCopied ? 'common.copied'.tr() : 'admin.clients_copy'.tr(),
+                                isCopied ? 'common.copied'.tr() : 'admin.copy_login_only'.tr(),
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 11,

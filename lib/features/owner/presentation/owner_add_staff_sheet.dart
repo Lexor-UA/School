@@ -659,18 +659,29 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
-                                  child: Text(
-                                    'owner.staff.credentials_title'.tr(),
-                                    style: TextStyle(
-                                      color: isDark
-                                          ? Colors.white
-                                          : const Color(0xFF0F172A),
-                                      fontSize: 14.5,
-                                      fontWeight: FontWeight.w900,
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      'owner.staff.credentials_title'.tr(),
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                        color: isDark
+                                            ? Colors.white
+                                            : const Color(0xFF0F172A),
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w900,
+                                      ),
                                     ),
                                   ),
                                 ),
+                                const SizedBox(width: 6),
                                 TextButton.icon(
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                    minimumSize: Size.zero,
+                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  ),
                                   onPressed: _generateRandomPassword,
                                   icon: Icon(
                                     LucideIcons.sparkles,
@@ -743,50 +754,53 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
                       ),
                       const SizedBox(height: 10),
                       if (isCoach)
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _buildInputField(
-                                controller: _rateGroupController,
-                                label: 'owner.staff.rate_group_short'.tr(
-                                  namedArgs: {'currency': currencySymbol},
+                        IntrinsicHeight(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                child: _buildInputField(
+                                  controller: _rateGroupController,
+                                  label: 'owner.staff.rate_group_short'.tr(
+                                    namedArgs: {'currency': currencySymbol},
+                                  ),
+                                  hint: '400',
+                                  icon: LucideIcons.users,
+                                  color: accentColor,
+                                  isDark: isDark,
+                                  keyboardType: TextInputType.number,
                                 ),
-                                hint: '400',
-                                icon: LucideIcons.users,
-                                color: accentColor,
-                                isDark: isDark,
-                                keyboardType: TextInputType.number,
                               ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: _buildInputField(
-                                controller: _rateIndividualController,
-                                label: 'owner.staff.rate_indiv_short'.tr(
-                                  namedArgs: {'currency': currencySymbol},
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: _buildInputField(
+                                  controller: _rateIndividualController,
+                                  label: 'owner.staff.rate_indiv_short'.tr(
+                                    namedArgs: {'currency': currencySymbol},
+                                  ),
+                                  hint: '450',
+                                  icon: LucideIcons.user,
+                                  color: accentColor,
+                                  isDark: isDark,
+                                  keyboardType: TextInputType.number,
                                 ),
-                                hint: '450',
-                                icon: LucideIcons.user,
-                                color: accentColor,
-                                isDark: isDark,
-                                keyboardType: TextInputType.number,
                               ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: _buildInputField(
-                                controller: _rateSplitController,
-                                label: 'owner.staff.rate_split_short'.tr(
-                                  namedArgs: {'currency': currencySymbol},
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: _buildInputField(
+                                  controller: _rateSplitController,
+                                  label: 'owner.staff.rate_split_short'.tr(
+                                    namedArgs: {'currency': currencySymbol},
+                                  ),
+                                  hint: '600',
+                                  icon: LucideIcons.userCheck,
+                                  color: accentColor,
+                                  isDark: isDark,
+                                  keyboardType: TextInputType.number,
                                 ),
-                                hint: '600',
-                                icon: LucideIcons.userCheck,
-                                color: accentColor,
-                                isDark: isDark,
-                                keyboardType: TextInputType.number,
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         )
                       else
                         _buildInputField(
@@ -961,12 +975,17 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  label,
-                  style: TextStyle(
-                    color: isDark ? Colors.white54 : const Color(0xFF64748B),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -1414,10 +1433,10 @@ class _OwnerSelfCredentialsSheetState
                           _passwordController.text = '1';
                         });
                       },
-                      icon: const Icon(
+                      icon: Icon(
                         LucideIcons.rotateCcw,
                         size: 14,
-                        color: Colors.white60,
+                        color: isDark ? Colors.white60 : const Color(0xFF475569),
                       ),
                       label: Text(
                         'owner.staff.reset_password_1_btn'.tr(),
@@ -1457,7 +1476,7 @@ class _OwnerSelfCredentialsSheetState
                     onPressed: _isLoading ? null : _save,
                     icon: const Icon(LucideIcons.save, size: 18),
                     label: Text(
-                      'owner.salary_sheet.save_settings'.tr(),
+                      'owner.staff.save_credentials_btn'.tr(),
                       style: const TextStyle(
                         fontSize: 15.5,
                         fontWeight: FontWeight.w900,

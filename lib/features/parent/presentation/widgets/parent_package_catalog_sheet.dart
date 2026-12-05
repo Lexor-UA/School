@@ -18,6 +18,7 @@ import 'package:swimming_school_app/features/subscription/controllers/subscripti
 import 'package:swimming_school_app/features/subscription/models/subscription_discount.dart';
 import 'package:swimming_school_app/features/subscription/models/subscription_package.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
+import 'package:swimming_school_app/shared/utils/currency_formatter.dart';
 
 class ParentPersonalDiscountPromoBanner extends ConsumerWidget {
   final List<SubscriptionDiscount> discounts;
@@ -617,10 +618,8 @@ void showParentSubscriptionCatalogSheet({
                                 const SizedBox(height: 2),
                                 Text(
                                   isOwnerAdult
-                                      ? (isPartner
-                                          ? '${'parent.for_owner'.tr(args: [effectiveOwner])} (${'parent.spouse_role'.tr()})'
-                                          : '${'parent.for_owner'.tr(args: [effectiveOwner])} (${'parent.adult_role'.tr()})')
-                                      : '${'parent.for_owner'.tr(args: [effectiveOwner])}${childAge != null ? " ($childAge ${'parent.years_short'.tr()} • ${childAge <= 5 ? 'parent.only_individual_under6'.tr() : (childAge >= 9 ? 'parent.older_group_9_15'.tr() : 'parent.younger_group_6_8'.tr())})" : " (${'parent.child_badge'.tr()})"}',
+                                      ? '${'parent.for_owner'.tr(args: [effectiveOwner])} • ${isPartner ? 'parent.spouse_role'.tr() : 'parent.adult_role'.tr()}'
+                                      : '${'parent.for_owner'.tr(args: [effectiveOwner])} • ${childAge != null ? "$childAge ${'parent.years_short'.tr()} • ${(childAge <= 5 ? 'parent.only_individual_under6'.tr() : (childAge >= 9 ? 'parent.older_group_9_15'.tr() : 'parent.younger_group_6_8'.tr())).replaceAll(RegExp(r'[()]'), '')}" : 'parent.child_badge'.tr()}',
                                   style: TextStyle(
                                     color: isPartner
                                         ? const Color(0xFFA78BFA)
@@ -630,6 +629,21 @@ void showParentSubscriptionCatalogSheet({
                                   ),
                                 ),
                               ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          IconButton(
+                            onPressed: () {
+                              HapticFeedback.lightImpact();
+                              Navigator.pop(context);
+                            },
+                            tooltip: 'admin.close'.tr(),
+                            padding: const EdgeInsets.all(6),
+                            constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                            icon: Icon(
+                              LucideIcons.x,
+                              color: isDark ? Colors.white60 : Colors.black54,
+                              size: 20,
                             ),
                           ),
                         ],
@@ -988,7 +1002,7 @@ void showParentSubscriptionCatalogSheet({
                                                 mainAxisSize: MainAxisSize.min,
                                                 children: [
                                                   Text(
-                                                    '$itemBasePrice $currencySymbol',
+                                                    CurrencyFormatter.format(itemBasePrice, currencySymbol: currencySymbol),
                                                     style: TextStyle(
                                                       color: isDark ? Colors.white38 : themeConfig.textMuted,
                                                       fontSize: 11,
@@ -1017,7 +1031,7 @@ void showParentSubscriptionCatalogSheet({
                                                     child: Text(
                                                       itemDiscount.discountType == 'percent'
                                                           ? '-${itemDiscount.discountPercent}%'
-                                                          : '-$savedAmount $currencySymbol',
+                                                          : '-${CurrencyFormatter.format(savedAmount, currencySymbol: currencySymbol)}',
                                                       style: const TextStyle(
                                                         color: Colors.black,
                                                         fontSize: 9.5,
@@ -1049,7 +1063,7 @@ void showParentSubscriptionCatalogSheet({
                                                   ),
                                                 ),
                                                 child: Text(
-                                                  '$discountedPrice $currencySymbol',
+                                                  CurrencyFormatter.format(discountedPrice, currencySymbol: currencySymbol),
                                                   style: TextStyle(
                                                     color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0369A1),
                                                     fontSize: 13.5,
@@ -1072,7 +1086,7 @@ void showParentSubscriptionCatalogSheet({
                                             ),
                                           ),
                                           child: Text(
-                                            service['price'],
+                                            CurrencyFormatter.format(itemBasePrice, currencySymbol: currencySymbol),
                                             style: TextStyle(
                                               color: isDark ? Colors.greenAccent : const Color(0xFF047857),
                                               fontSize: 13,

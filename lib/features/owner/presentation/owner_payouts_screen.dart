@@ -1334,6 +1334,14 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
     required AppThemeConfig themeConfig,
   }) {
     final isDark = themeConfig.isDark;
+    final unpaidStaff = staffPayouts
+        .where(
+          (item) =>
+              item['isPaid'] != true &&
+              ((item['earnedSum'] as num?)?.toInt() ?? 0) > 0,
+        )
+        .toList();
+    final effectiveUnpaidCount = unpaidStaff.length;
     final allPaid = staffPayouts.isNotEmpty && unpaidCount == 0;
     final singleRemaining = remainingByCurrency[currencySymbol] ?? 0;
     final singleTotal = totalsByCurrency[currencySymbol] ?? 0;
@@ -1347,8 +1355,6 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
       if (!orderedCurrencies.contains(c)) orderedCurrencies.add(c);
     }
     final uniqueCurrencies = orderedCurrencies.toSet().toList();
-
-    final unpaidStaff = staffPayouts.where((item) => item['isPaid'] != true).toList();
 
     return RepaintBoundary(
       child: Container(
@@ -1515,7 +1521,7 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
                   const SizedBox(height: 4),
                   Text(
                     'owner.unpaid_summary_line'.tr(namedArgs: {
-                      'unpaid': '$unpaidCount',
+                      'unpaid': '$effectiveUnpaidCount',
                       'total': '${staffPayouts.length}',
                       'fund': isAllLocations
                           ? OwnerPayrollCalculator.formatMultiCurrencyMap(
@@ -1572,7 +1578,7 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
                               fit: BoxFit.scaleDown,
                               child: Text(
                                 isAllLocations
-                                    ? 'owner.pay_all_btn'.tr(namedArgs: {'value': '$unpaidCount'})
+                                    ? 'owner.pay_all_btn'.tr(namedArgs: {'value': '$effectiveUnpaidCount'})
                                     : 'owner.pay_all_btn'.tr(namedArgs: {
                                         'value': _formatMoney(singleRemaining, currencySymbol),
                                       }),

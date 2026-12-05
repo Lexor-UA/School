@@ -443,7 +443,7 @@ class _EditClientSheetState extends ConsumerState<EditClientSheet> {
 
                 _buildTextField(
                   controller: _loginIdController,
-                  label: '${'admin.clients_login_label'.tr()} (Client1)',
+                  label: 'admin.clients_login_label'.tr(),
                   icon: LucideIcons.key,
                   isDark: isDark,
                 ).animate().fadeIn(delay: 300.ms).slideX(begin: -0.1),

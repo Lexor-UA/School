@@ -372,5 +372,33 @@ void main() {
         );
       }
     });
+
+    test('Visual QA & Auth fixes: recovery guest rules, login hint, and zero Aquatix brand strings', () {
+      final rules = File('firestore.rules').readAsStringSync();
+      expect(rules, contains('function isRecoveryGuest()'));
+      expect(rules, contains('!isRecoveryGuest()'));
+      expect(rules, contains("chatId == 'recovery_' + request.auth.uid"));
+
+      final forbiddenBrandRegex = RegExp(r'(Aquatix|Акватікс|Акватикс)');
+      for (final lang in ['uk', 'en', 'de', 'ru']) {
+        final raw = File('assets/translations/$lang.json').readAsStringSync();
+        expect(
+          forbiddenBrandRegex.hasMatch(raw),
+          isFalse,
+          reason: 'Legacy Aquatix brand name found in assets/translations/$lang.json',
+        );
+        final decoded = jsonDecode(raw) as Map<String, dynamic>;
+        final authMap = decoded['auth'] as Map<String, dynamic>;
+        final loginHint = authMap['email_login'] as String;
+        expect(
+          loginHint.toLowerCase(),
+          anyOf(contains('телефон'), contains('phone'), contains('telefon')),
+        );
+        expect(
+          loginHint.toLowerCase(),
+          anyOf(contains('login'), contains('логін'), contains('логин')),
+        );
+      }
+    });
   });
 }

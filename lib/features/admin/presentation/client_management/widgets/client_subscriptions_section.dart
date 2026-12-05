@@ -316,11 +316,24 @@ class _ClientSubscriptionsSectionState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // 1. Family Member Switcher Tabs
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  child: Row(
-                    children: familyMembers.map((member) {
+                ShaderMask(
+                  shaderCallback: (rect) => const LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [
+                      Colors.white,
+                      Colors.white,
+                      Colors.transparent,
+                    ],
+                    stops: [0.0, 0.90, 1.0],
+                  ).createShader(rect),
+                  blendMode: BlendMode.dstIn,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    physics: const BouncingScrollPhysics(),
+                    padding: const EdgeInsets.only(right: 16),
+                    child: Row(
+                      children: familyMembers.map((member) {
                       final mName = member['name'] as String;
                       final isParent = member['isParent'] as bool;
                       final isSelected = effectiveOwner == mName;
@@ -454,6 +467,7 @@ class _ClientSubscriptionsSectionState
                         ),
                       );
                     }).toList(),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),

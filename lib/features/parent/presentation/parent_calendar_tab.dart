@@ -3,6 +3,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
+import 'package:swimming_school_app/core/utils/display_formatters.dart';
 import 'package:swimming_school_app/features/parent/controllers/children_controller.dart';
 import 'package:swimming_school_app/features/parent/models/child.dart';
 import 'package:swimming_school_app/features/schedule/controllers/schedule_controller.dart';
@@ -480,10 +481,18 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
     }
 
     return Center(
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: ShaderMask(
+        shaderCallback: (bounds) => const LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [Colors.white, Colors.white, Colors.transparent],
+          stops: [0.0, 0.90, 1.0],
+        ).createShader(bounds),
+        blendMode: BlendMode.dstIn,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.only(left: 16, right: 28),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -519,7 +528,9 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
             ...childrenAsync.when(
               data: (children) => children.map((c) => _buildChildChip(
                 id: c.id,
-                name: c.currentAge != null ? '${c.name} (${c.currentAge})' : c.name,
+                name: c.currentAge != null
+                    ? '${c.name} (${DisplayFormatters.formatAgeLocalized(c.currentAge!, context.locale.languageCode)})'
+                    : c.name,
                 color: Color(int.tryParse(c.colorHex) ?? 0xFF10B981),
                 isSelected: selectedChildId == c.id,
                 currentTheme: currentTheme,
@@ -540,6 +551,7 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
               error: (_, _) => const [],
             ),
           ],
+        ),
         ),
       ),
     );
@@ -764,7 +776,11 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
         .where((c) => c.branchStartTime.isBefore(now))
         .toList();
 
-    final dateFormatted = DateFormat('d MMMM', context.locale.languageCode).format(selectedDate);
+    final langCode = context.locale.languageCode;
+    final dateFormatted = DateFormat(
+      langCode == 'de' ? 'd. MMMM' : 'd MMMM',
+      langCode,
+    ).format(selectedDate);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -414,7 +416,12 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
             // Form content
             Flexible(
               child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(20, 4, 20, mediaQuery.viewInsets.bottom + 20),
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  4,
+                  20,
+                  mediaQuery.viewInsets.bottom + math.max(mediaQuery.padding.bottom, 16) + 20,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -505,6 +512,7 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
                     const SizedBox(height: 12),
 
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Expanded(
                           flex: 2,
@@ -520,7 +528,7 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
                         Expanded(
                           flex: 2,
                           child: _buildField(
-                            label: 'payment.req_tax_label_field'.tr(),
+                            label: 'payment.req_tax_label_short'.tr(),
                             controller: _taxIdLabelController,
                             icon: LucideIcons.tag,
                             currentTheme: currentTheme,
@@ -829,6 +837,7 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
                   decoration: InputDecoration(
                     border: InputBorder.none,
                     isDense: true,
+                    contentPadding: const EdgeInsets.only(right: 4, top: 8, bottom: 8),
                     hintText: hint,
                     hintStyle: TextStyle(
                       color: isDark ? Colors.white24 : Colors.black26,

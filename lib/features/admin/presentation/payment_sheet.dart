@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
+import 'package:swimming_school_app/core/utils/display_formatters.dart';
 import 'package:swimming_school_app/features/admin/controllers/admin_dashboard_controller.dart';
 import 'package:swimming_school_app/features/admin/presentation/widgets/payment_subscriptions_list_section.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
@@ -389,14 +390,14 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
           children: [
             _buildHeader(context, currentTheme, tenancyState),
             _buildTelemetryKPIs(
-              totalCount: allSubs.length,
+              totalCount: activeSubs.length + finalUnpaidList.length,
               activeCount: activeSubs.length,
               expiringCount: expiringSoonSubs.length,
               unpaidCount: finalUnpaidList.length,
               currentTheme: currentTheme,
             ),
             _buildSegmentedTabs(
-              totalCount: allSubs.length,
+              totalCount: activeSubs.length + finalUnpaidList.length,
               activeCount: activeSubs.length,
               expiringCount: expiringSoonSubs.length,
               unpaidCount: finalUnpaidList.length,
@@ -440,7 +441,10 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
   Widget _buildHeader(BuildContext context, AppThemeConfig currentTheme, TenancyState tenancyState) {
     final String branchName = tenancyState.isAllLocationsSelected
         ? 'admin.all_branches_label'.tr()
-        : tenancyState.effectiveBranch.name;
+        : DisplayFormatters.localizedBranchCity(
+            tenancyState.effectiveBranch.id,
+            context.locale.languageCode,
+          );
     final String branchEmoji = tenancyState.isAllLocationsSelected
         ? '🌐'
         : tenancyState.effectiveBranch.flagEmoji;

@@ -455,17 +455,47 @@ class _AddCoachSheetState extends ConsumerState<AddCoachSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Drag handle & Close button row
+          // Drag handle
+          Center(
+            child: Container(
+              width: 44,
+              height: 5,
+              decoration: BoxDecoration(
+                color: isDark ? Colors.white.withValues(alpha: 0.30) : const Color(0xFFBAE6FD),
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Header with close button aligned on the title row
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const SizedBox(width: 36),
               Container(
-                width: 44,
-                height: 5,
+                padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: isDark ? Colors.white.withValues(alpha: 0.30) : const Color(0xFFBAE6FD),
-                  borderRadius: BorderRadius.circular(3),
+                  color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.15) : const Color(0xFFE0F2FE),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.30) : const Color(0xFFBAE6FD),
+                  ),
+                ),
+                child: Icon(
+                  LucideIcons.userPlus,
+                  color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'admin.add_coach_title'.tr(),
+                  style: TextStyle(
+                    color: isDark ? Colors.white : currentTheme.textPrimary,
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.2,
+                  ),
                 ),
               ),
               Material(
@@ -501,38 +531,6 @@ class _AddCoachSheetState extends ConsumerState<AddCoachSheet> {
                       size: 18,
                     ),
                   ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-
-          // Header
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.15) : const Color(0xFFE0F2FE),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.30) : const Color(0xFFBAE6FD),
-                  ),
-                ),
-                child: Icon(
-                  LucideIcons.userPlus,
-                  color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                'admin.add_coach_title'.tr(),
-                style: TextStyle(
-                  color: isDark ? Colors.white : currentTheme.textPrimary,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.2,
                 ),
               ),
             ],

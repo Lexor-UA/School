@@ -60,7 +60,7 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
     _currencySymbol = resolvedBranch.currencySymbol.trim().isNotEmpty
         ? resolvedBranch.currencySymbol.trim()
         : '₴';
-    _currencyLabel = upperCode == 'UAH' ? 'common.uah_short'.tr() : _currencySymbol;
+    _currencyLabel = _currencySymbol;
 
     final int defaultGroupRate = upperCode == 'UAH' ? 400 : (upperCode == 'PLN' ? 90 : 25);
     final int defaultIndividualRate = upperCode == 'UAH' ? 450 : (upperCode == 'PLN' ? 130 : 35);
@@ -141,9 +141,10 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
         kpiAttendedTotal += c.attendedChildIds.length.clamp(0, c.enrolledChildIds.length);
       }
     }
-    final String attendanceKpiText = kpiEnrolledTotal > 0
-        ? '${((kpiAttendedTotal / kpiEnrolledTotal) * 100).round().clamp(0, 100)}%'
-        : '—';
+    final String attendanceKpiText =
+        (totalConducted > 0 && kpiEnrolledTotal > 0) || kpiAttendedTotal > 0
+            ? '${((kpiAttendedTotal / kpiEnrolledTotal) * 100).round().clamp(0, 100)}%'
+            : '—';
 
     final todaySource = _selectedPeriod == 0
         ? coachClasses
@@ -756,7 +757,7 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
                 ),
               ),
               Positioned(
-                bottom: 2,
+                top: 2,
                 right: 2,
                 child: Container(
                   width: 14,

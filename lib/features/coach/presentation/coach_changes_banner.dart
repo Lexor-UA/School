@@ -7,6 +7,7 @@ import 'package:swimming_school_app/features/auth/controllers/auth_controller.da
 import 'package:swimming_school_app/features/schedule/controllers/schedule_controller.dart';
 import 'package:swimming_school_app/features/schedule/models/class_activity.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
+import 'package:swimming_school_app/core/utils/display_formatters.dart';
 
 class CoachChangesBanner extends ConsumerStatefulWidget {
   const CoachChangesBanner({super.key});
@@ -607,7 +608,7 @@ class _CoachChangesBannerState extends ConsumerState<CoachChangesBanner> {
                       Icon(LucideIcons.phone, size: 11, color: themeConfig.textMuted),
                       const SizedBox(width: 4),
                       Text(
-                        act.parentPhone!,
+                        DisplayFormatters.formatPhoneDisplay(act.parentPhone),
                         style: TextStyle(color: themeConfig.textMuted, fontSize: 11),
                       ),
                     ],

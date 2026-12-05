@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -181,9 +182,15 @@ class _SwimmingSchoolAppState extends ConsumerState<SwimmingSchoolApp> {
           );
         }
 
-        return MediaQuery(
-          data: mediaQueryData.copyWith(textScaler: TextScaler.linear(scale)),
-          child: content,
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: (themeConfig.isDark
+                  ? SystemUiOverlayStyle.light
+                  : SystemUiOverlayStyle.dark)
+              .copyWith(statusBarColor: Colors.transparent),
+          child: MediaQuery(
+            data: mediaQueryData.copyWith(textScaler: TextScaler.linear(scale)),
+            child: content,
+          ),
         );
       },
       routerConfig: router,

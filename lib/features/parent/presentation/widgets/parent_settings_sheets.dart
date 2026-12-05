@@ -5,14 +5,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
 import 'package:swimming_school_app/features/auth/models/app_user.dart';
+import 'package:swimming_school_app/features/auth/utils/auth_error_localizer.dart';
 import 'package:swimming_school_app/features/chat/providers/chat_providers.dart';
 import 'package:swimming_school_app/features/parent/controllers/family_controller.dart';
 import 'package:swimming_school_app/features/parent/controllers/parent_notifications_controller.dart';
 import 'package:swimming_school_app/features/parent/presentation/family_management_sheet.dart';
 import 'package:swimming_school_app/features/parent/presentation/widgets/client_dialogs_sheet.dart';
 import 'package:swimming_school_app/features/parent/presentation/widgets/parent_family_access_section.dart';
+import 'package:swimming_school_app/shared/widgets/premium_language_switcher.dart';
 
 class ParentGroupedSettingsCard extends ConsumerWidget {
   final AppUser? user;
@@ -215,7 +218,171 @@ class ParentGroupedSettingsCard extends ConsumerWidget {
               _showBranchInfoSheet(context, ref, isDark, user?.branchId ?? 'kyiv');
             },
           ),
+          _buildDivider(),
+          // Row 4: App Language Switcher
+          _buildLanguageSwitcherRow(context),
         ],
+      ),
+    );
+  }
+
+  Widget _buildLanguageSwitcherRow(BuildContext context) {
+    final activeLang = AppLanguageOption.fromLanguageCode(
+      context.locale.languageCode,
+    );
+    return _buildGroupedItem(
+      icon: LucideIcons.globe,
+      gradientColors: isDark
+          ? const [Color(0xFF6366F1), Color(0xFF4F46E5)]
+          : const [Color(0xFF818CF8), Color(0xFF6366F1)],
+      title: 'parent.app_language_title'.tr(),
+      subtitle: 'parent.app_language_subtitle'.tr(),
+      textColor: textColor,
+      subColor: subColor,
+      isDark: isDark,
+      isCompact: isCompact,
+      trailingWidget: Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: isCompact ? 8 : 9.5,
+          vertical: isCompact ? 3.5 : 4.5,
+        ),
+        decoration: BoxDecoration(
+          color: (isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5))
+              .withValues(alpha: isDark ? 0.18 : 0.10),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: (isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5))
+                .withValues(alpha: 0.35),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            LanguageFlagMedallion(
+              languageCode: activeLang.locale.languageCode,
+              size: isCompact ? 16 : 18,
+              isHighlighted: true,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              activeLang.displayCode,
+              style: TextStyle(
+                fontSize: isCompact ? 11.5 : 12,
+                fontWeight: FontWeight.w800,
+                color: isDark ? Colors.white : const Color(0xFF3730A3),
+              ),
+            ),
+          ],
+        ),
+      ),
+      onTap: () {
+        HapticFeedback.lightImpact();
+        _showLanguagePickerSheet(context);
+      },
+    );
+  }
+
+  void _showLanguagePickerSheet(BuildContext hostContext) {
+    final currentCode = hostContext.locale.languageCode;
+    showModalBottomSheet(
+      context: hostContext,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+          child: Container(
+            padding: EdgeInsets.only(
+              left: 20,
+              right: 20,
+              top: 16,
+              bottom: math.max(MediaQuery.of(ctx).padding.bottom, 16) + 12,
+            ),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? const Color(0xFF0A192F).withValues(alpha: 0.96)
+                  : Colors.white.withValues(alpha: 0.97),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: isDark ? 0.16 : 0.6),
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 44,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: (isDark ? Colors.white : Colors.black)
+                        .withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'parent.app_language_title'.tr(),
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: textColor,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ...AppLanguageOption.supportedOptions.map((opt) {
+                  final selected = opt.locale.languageCode == currentCode;
+                  return ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    tileColor: selected
+                        ? (isDark
+                                ? const Color(0xFF00E5FF)
+                                : const Color(0xFF0284C7))
+                            .withValues(alpha: 0.14)
+                        : null,
+                    leading: LanguageFlagMedallion(
+                      languageCode: opt.locale.languageCode,
+                      size: 26,
+                      isHighlighted: selected,
+                    ),
+                    title: Text(
+                      opt.nativeName,
+                      style: TextStyle(
+                        color: textColor,
+                        fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                      ),
+                    ),
+                    trailing: selected
+                        ? Icon(
+                            LucideIcons.check,
+                            size: 18,
+                            color: isDark
+                                ? const Color(0xFF00E5FF)
+                                : const Color(0xFF0284C7),
+                          )
+                        : null,
+                    onTap: () async {
+                      HapticFeedback.mediumImpact();
+                      Navigator.of(ctx).pop();
+                      try {
+                        final prefs = await SharedPreferences.getInstance();
+                        await prefs.setBool(
+                          AuthErrorLocalizer.manualLanguagePrefKey,
+                          true,
+                        );
+                      } catch (_) {}
+                      if (hostContext.mounted &&
+                          opt.locale.languageCode != currentCode) {
+                        await hostContext.setLocale(opt.locale);
+                      }
+                    },
+                  );
+                }),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -241,9 +408,9 @@ class ParentGroupedSettingsCard extends ConsumerWidget {
     );
   }
 
-  void _showBranchInfoSheet(BuildContext context, WidgetRef ref, bool isDark, String branchId) {
+  void _showBranchInfoSheet(BuildContext hostContext, WidgetRef ref, bool isDark, String branchId) {
     showModalBottomSheet(
-      context: context,
+      context: hostContext,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(
@@ -407,8 +574,8 @@ class ParentGroupedSettingsCard extends ConsumerWidget {
                               children: [
                                 Text(
                                   activeBranchId == 'vienna'
-                                      ? 'CitySwim ${context.locale.languageCode == 'de' ? 'Wien' : (context.locale.languageCode == 'uk' ? 'Відень' : (context.locale.languageCode == 'ru' ? 'Вена' : 'Vienna'))}'
-                                      : 'CitySwim ${context.locale.languageCode == 'de' ? 'Kiew' : (context.locale.languageCode == 'uk' ? 'Київ' : (context.locale.languageCode == 'ru' ? 'Киев' : 'Kyiv'))}',
+                                      ? 'CitySwim ${ctx.locale.languageCode == 'de' ? 'Wien' : (ctx.locale.languageCode == 'uk' ? 'Відень' : (ctx.locale.languageCode == 'ru' ? 'Вена' : 'Vienna'))}'
+                                      : 'CitySwim ${ctx.locale.languageCode == 'de' ? 'Kiew' : (ctx.locale.languageCode == 'uk' ? 'Київ' : (ctx.locale.languageCode == 'ru' ? 'Киев' : 'Kyiv'))}',
                                   style: TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w700,
@@ -513,8 +680,12 @@ class ParentGroupedSettingsCard extends ConsumerWidget {
                     ElevatedButton.icon(
                       onPressed: () {
                         HapticFeedback.lightImpact();
-                        Navigator.pop(ctx);
-                        showClientDialogsSheet(context);
+                        Navigator.of(ctx).pop();
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (hostContext.mounted) {
+                            showClientDialogsSheet(hostContext);
+                          }
+                        });
                       },
                       icon: const Icon(
                         LucideIcons.messageSquare,

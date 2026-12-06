@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -88,7 +87,7 @@ class ParentGroupedSettingsCard extends ConsumerWidget {
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         colors: isDark
-                            ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                            ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                             : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
@@ -102,9 +101,7 @@ class ParentGroupedSettingsCard extends ConsumerWidget {
                             ),
                       boxShadow: [
                         BoxShadow(
-                          color: isDark
-                              ? const Color(0xFF00E5FF).withValues(alpha: 0.45)
-                              : const Color(0xFF0284C7).withValues(alpha: 0.28),
+                          color: const Color(0xFF0284C7).withValues(alpha: isDark ? 0.26 : 0.24),
                           blurRadius: 6,
                           offset: isDark ? Offset.zero : const Offset(0, 2),
                         ),
@@ -130,7 +127,7 @@ class ParentGroupedSettingsCard extends ConsumerWidget {
           _buildGroupedItem(
             icon: LucideIcons.mapPin,
             gradientColors: isDark
-                ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                 : const [Color(0xFF3B82F6), Color(0xFF1D4ED8)],
             title: 'parent.branch_and_location'.tr(),
             subtitle: user?.branchId == 'vienna'
@@ -147,7 +144,7 @@ class ParentGroupedSettingsCard extends ConsumerWidget {
                 gradient: LinearGradient(
                   colors: isDark
                       ? [
-                          const Color(0xFF00E5FF).withValues(alpha: 0.16),
+                          const Color(0xFF38BDF8).withValues(alpha: 0.14),
                           const Color(0xFF0284C7).withValues(alpha: 0.10),
                         ]
                       : const [
@@ -158,16 +155,16 @@ class ParentGroupedSettingsCard extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
                   color: isDark
-                      ? const Color(0xFF00E5FF).withValues(
-                          alpha: currentProfileVariant == ProfileStyleVariant.originalClassic ? 0.45 : 0.65,
+                      ? const Color(0xFF38BDF8).withValues(
+                          alpha: currentProfileVariant == ProfileStyleVariant.originalClassic ? 0.35 : 0.48,
                         )
                       : const Color(0xFF7DD3FC),
                   width: 1.1,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                        .withValues(alpha: isDark ? 0.18 : 0.10),
+                    color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
+                        .withValues(alpha: isDark ? 0.14 : 0.10),
                     blurRadius: 10,
                     offset: const Offset(0, 2),
                   ),
@@ -180,13 +177,13 @@ class ParentGroupedSettingsCard extends ConsumerWidget {
                     padding: const EdgeInsets.all(3),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                          .withValues(alpha: 0.20),
+                      color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
+                          .withValues(alpha: 0.18),
                     ),
                     child: Icon(
                       LucideIcons.lock,
                       size: isCompact ? 9 : 10,
-                      color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                      color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                     ),
                   ),
                   const SizedBox(width: 4.5),
@@ -196,7 +193,7 @@ class ParentGroupedSettingsCard extends ConsumerWidget {
                       fontSize: isCompact ? 11.0 : 11.5,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.2,
-                      color: ProfileStyleConfig.statusBadgeTextColor(isDark, const Color(0xFF00E5FF)),
+                      color: ProfileStyleConfig.statusBadgeTextColor(isDark, const Color(0xFF38BDF8)),
                     ),
                   ),
                   const SizedBox(width: 3),
@@ -205,7 +202,7 @@ class ParentGroupedSettingsCard extends ConsumerWidget {
                     size: isCompact ? 11 : 12,
                     color: (isDark
                             ? (currentProfileVariant == ProfileStyleVariant.originalClassic
-                                ? const Color(0xFF00E5FF)
+                                ? const Color(0xFF38BDF8)
                                 : Colors.white)
                             : const Color(0xFF0284C7))
                         .withValues(alpha: 0.7),
@@ -289,9 +286,7 @@ class ParentGroupedSettingsCard extends ConsumerWidget {
       backgroundColor: Colors.transparent,
       builder: (ctx) => ClipRRect(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-          child: Container(
+        child: Container(
             padding: EdgeInsets.only(
               left: 20,
               right: 20,
@@ -337,7 +332,7 @@ class ParentGroupedSettingsCard extends ConsumerWidget {
                     ),
                     tileColor: selected
                         ? (isDark
-                                ? const Color(0xFF00E5FF)
+                                ? const Color(0xFF38BDF8)
                                 : const Color(0xFF0284C7))
                             .withValues(alpha: 0.14)
                         : null,
@@ -358,7 +353,7 @@ class ParentGroupedSettingsCard extends ConsumerWidget {
                             LucideIcons.check,
                             size: 18,
                             color: isDark
-                                ? const Color(0xFF00E5FF)
+                                ? const Color(0xFF38BDF8)
                                 : const Color(0xFF0284C7),
                           )
                         : null,
@@ -382,7 +377,6 @@ class ParentGroupedSettingsCard extends ConsumerWidget {
               ],
             ),
           ),
-        ),
       ),
     );
   }
@@ -396,7 +390,7 @@ class ParentGroupedSettingsCard extends ConsumerWidget {
             ? BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
-                    const Color(0xFF00E5FF).withValues(alpha: 0.16),
+                    const Color(0xFF38BDF8).withValues(alpha: 0.16),
                     Colors.transparent,
                   ],
                 ),
@@ -420,9 +414,7 @@ class ParentGroupedSettingsCard extends ConsumerWidget {
 
           return ClipRRect(
             borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-              child: Container(
+            child: Container(
                 padding: EdgeInsets.only(
                   left: 20,
                   right: 20,
@@ -496,14 +488,14 @@ class ParentGroupedSettingsCard extends ConsumerWidget {
                         ),
                         border: Border.all(
                           color: isDark
-                              ? const Color(0xFF00E5FF).withValues(alpha: 0.65)
+                              ? const Color(0xFF38BDF8).withValues(alpha: 0.65)
                               : const Color(0xFF0284C7).withValues(alpha: 0.35),
                           width: 1.5,
                         ),
                         boxShadow: [
                           BoxShadow(
                             color: isDark
-                                ? const Color(0xFF00E5FF).withValues(alpha: 0.28)
+                                ? const Color(0xFF38BDF8).withValues(alpha: 0.28)
                                 : const Color(0xFF0284C7).withValues(alpha: 0.12),
                             blurRadius: 16,
                             offset: const Offset(0, 4),
@@ -514,7 +506,7 @@ class ParentGroupedSettingsCard extends ConsumerWidget {
                         child: Icon(
                           LucideIcons.mapPin,
                           size: 26,
-                          color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                          color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                         ),
                       ),
                     ),
@@ -551,13 +543,13 @@ class ParentGroupedSettingsCard extends ConsumerWidget {
                             : const Color(0xFFE0F2FE).withValues(alpha: 0.7),
                         borderRadius: BorderRadius.circular(18),
                         border: Border.all(
-                          color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.8) : const Color(0xFF38BDF8),
+                          color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.8) : const Color(0xFF38BDF8),
                           width: 1.5,
                         ),
                         boxShadow: [
                           BoxShadow(
                             color: isDark
-                                ? const Color(0xFF00E5FF).withValues(alpha: 0.2)
+                                ? const Color(0xFF38BDF8).withValues(alpha: 0.2)
                                 : const Color(0xFF0284C7).withValues(alpha: 0.08),
                             blurRadius: 12,
                             offset: const Offset(0, 3),
@@ -599,12 +591,12 @@ class ParentGroupedSettingsCard extends ConsumerWidget {
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                             decoration: BoxDecoration(
                               color: isDark
-                                  ? const Color(0xFF00E5FF).withValues(alpha: 0.2)
+                                  ? const Color(0xFF38BDF8).withValues(alpha: 0.2)
                                   : const Color(0xFF0284C7).withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
                                 color: isDark
-                                    ? const Color(0xFF00E5FF).withValues(alpha: 0.6)
+                                    ? const Color(0xFF38BDF8).withValues(alpha: 0.6)
                                     : const Color(0xFF0284C7).withValues(alpha: 0.4),
                                 width: 1.0,
                               ),
@@ -615,7 +607,7 @@ class ParentGroupedSettingsCard extends ConsumerWidget {
                                 Icon(
                                   LucideIcons.lock,
                                   size: 12,
-                                  color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                  color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
@@ -623,7 +615,7 @@ class ParentGroupedSettingsCard extends ConsumerWidget {
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
-                                    color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                    color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                   ),
                                 ),
                               ],
@@ -641,7 +633,7 @@ class ParentGroupedSettingsCard extends ConsumerWidget {
                         color: isDark ? const Color(0xFF0D2137).withValues(alpha: 0.65) : const Color(0xFFF0F9FF),
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                          color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.18) : const Color(0xFFBAE6FD),
+                          color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.18) : const Color(0xFFBAE6FD),
                           width: 1.0,
                         ),
                       ),
@@ -652,7 +644,7 @@ class ParentGroupedSettingsCard extends ConsumerWidget {
                             padding: const EdgeInsets.all(5),
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: const Color(0xFF00E5FF).withValues(alpha: 0.12),
+                              color: const Color(0xFF38BDF8).withValues(alpha: 0.12),
                             ),
                             child: Icon(
                               LucideIcons.shieldAlert,
@@ -709,7 +701,6 @@ class ParentGroupedSettingsCard extends ConsumerWidget {
                   ],
                 ),
               ),
-            ),
           );
         },
       ),

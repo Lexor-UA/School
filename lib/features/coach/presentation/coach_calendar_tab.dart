@@ -7,6 +7,7 @@ import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
 import 'package:swimming_school_app/features/auth/models/app_user.dart';
 import 'package:swimming_school_app/features/schedule/controllers/schedule_controller.dart';
 import 'package:swimming_school_app/features/schedule/models/group_class.dart';
+import 'package:swimming_school_app/features/tenancy/models/branch_config.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
 import 'coach_class_attendees_sheet.dart';
 import 'coach_dashboard.dart';
@@ -162,7 +163,7 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
                 gradient: isSelected
                     ? LinearGradient(
                         colors: themeConfig.isDark
-                            ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                            ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                             : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
@@ -171,7 +172,7 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
                         ? LinearGradient(
                             colors: themeConfig.isDark
                                 ? [
-                                    const Color(0xFF00E5FF).withValues(alpha: 0.22),
+                                    const Color(0xFF38BDF8).withValues(alpha: 0.22),
                                     const Color(0xFF0284C7).withValues(alpha: 0.10),
                                   ]
                                 : [
@@ -186,7 +187,7 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
                       ? Colors.white.withValues(alpha: 0.90)
                       : (isToday
                           ? (themeConfig.isDark
-                              ? const Color(0xFF00E5FF).withValues(alpha: 0.65)
+                              ? const Color(0xFF38BDF8).withValues(alpha: 0.55)
                               : const Color(0xFF0284C7).withValues(alpha: 0.50))
                           : Colors.transparent),
                   width: isSelected ? 1.5 : 1.1,
@@ -194,7 +195,7 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
                 boxShadow: isSelected
                     ? [
                         BoxShadow(
-                          color: (themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                          color: (themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                               .withValues(alpha: themeConfig.isDark ? 0.50 : 0.35),
                           blurRadius: 14,
                           spreadRadius: 1,
@@ -212,7 +213,7 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
                       color: isSelected
                           ? Colors.white
                           : (isToday
-                              ? (themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                              ? (themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                               : (isCurrentMonth
                                   ? themeConfig.textPrimary
                                   : (themeConfig.isDark
@@ -251,11 +252,11 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
                             width: 4.5,
                             height: 4.5,
                             decoration: BoxDecoration(
-                              color: themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                              color: themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                               shape: BoxShape.circle,
                               boxShadow: [
                                 BoxShadow(
-                                  color: (themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                                  color: (themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                                       .withValues(alpha: 0.8),
                                   blurRadius: 4,
                                 ),
@@ -285,11 +286,11 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
                         width: 5,
                         height: 5,
                         decoration: BoxDecoration(
-                          color: themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                          color: themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                           shape: BoxShape.circle,
                           boxShadow: [
                             BoxShadow(
-                              color: (themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                              color: (themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                                   .withValues(alpha: 0.85),
                               blurRadius: 4,
                               spreadRadius: 0.5,
@@ -343,13 +344,13 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
           color: themeConfig.isDark
-              ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+              ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
               : const Color(0xFFBAE6FD),
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: (themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+            color: (themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                 .withValues(alpha: themeConfig.isDark ? 0.12 : 0.08),
             blurRadius: 28,
             spreadRadius: 0,
@@ -378,7 +379,7 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           colors: themeConfig.isDark
-                              ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                              ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                               : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
@@ -508,13 +509,13 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: themeConfig.isDark
-                  ? const Color(0xFF00E5FF).withValues(alpha: 0.30)
+                  ? const Color(0xFF38BDF8).withValues(alpha: 0.30)
                   : const Color(0xFFBAE6FD),
               width: 1.1,
             ),
             boxShadow: [
               BoxShadow(
-                color: (themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: themeConfig.isDark ? 0.15 : 0.08),
+                color: (themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: themeConfig.isDark ? 0.15 : 0.08),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
@@ -563,13 +564,13 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
           color: themeConfig.isDark
-              ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+              ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
               : const Color(0xFFBAE6FD),
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: (themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+            color: (themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                 .withValues(alpha: themeConfig.isDark ? 0.12 : 0.08),
             blurRadius: 28,
             spreadRadius: 0,
@@ -599,7 +600,7 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             colors: themeConfig.isDark
-                                ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                                ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                                 : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
@@ -642,18 +643,18 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
                           color: themeConfig.isDark
-                              ? const Color(0xFF00E5FF).withValues(alpha: 0.14)
+                              ? const Color(0xFF38BDF8).withValues(alpha: 0.14)
                               : const Color(0xFFE0F2FE).withValues(alpha: 0.85),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
                             color: themeConfig.isDark
-                                ? const Color(0xFF00E5FF).withValues(alpha: 0.40)
+                                ? const Color(0xFF38BDF8).withValues(alpha: 0.40)
                                 : const Color(0xFF38BDF8).withValues(alpha: 0.50),
                             width: 1.1,
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: (themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: themeConfig.isDark ? 0.15 : 0.08),
+                              color: (themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: themeConfig.isDark ? 0.15 : 0.08),
                               blurRadius: 8,
                             ),
                           ],
@@ -661,7 +662,7 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
                         child: Text(
                           '${dayClasses.length}',
                           style: TextStyle(
-                            color: themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                            color: themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                             fontSize: 12.5,
                             fontWeight: FontWeight.w800,
                             letterSpacing: 0.2,
@@ -683,7 +684,7 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
                         color: themeConfig.isDark
-                            ? const Color(0xFF00E5FF).withValues(alpha: 0.28)
+                            ? const Color(0xFF38BDF8).withValues(alpha: 0.28)
                             : const Color(0xFFE2E8F0),
                         width: 1.1,
                       ),
@@ -747,7 +748,7 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
                           color: themeConfig.isDark
-                              ? const Color(0xFF00E5FF).withValues(alpha: 0.25)
+                              ? const Color(0xFF38BDF8).withValues(alpha: 0.25)
                               : const Color(0xFFBAE6FD),
                           width: 1.1,
                         ),
@@ -765,14 +766,14 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
                             padding: const EdgeInsets.all(6),
                             decoration: BoxDecoration(
                               color: themeConfig.isDark
-                                  ? const Color(0xFF00E5FF).withValues(alpha: 0.15)
+                                  ? const Color(0xFF38BDF8).withValues(alpha: 0.15)
                                   : const Color(0xFFE0F2FE),
                               shape: BoxShape.circle,
                             ),
                             child: Icon(
                               LucideIcons.users,
                               size: 14,
-                              color: themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                              color: themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -811,17 +812,17 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: themeConfig.isDark
-                                ? const Color(0xFF00E5FF).withValues(alpha: 0.08)
+                                ? const Color(0xFF38BDF8).withValues(alpha: 0.08)
                                 : const Color(0xFF0284C7).withValues(alpha: 0.06),
                             border: Border.all(
                               color: themeConfig.isDark
-                                  ? const Color(0xFF00E5FF).withValues(alpha: 0.25)
+                                  ? const Color(0xFF38BDF8).withValues(alpha: 0.25)
                                   : const Color(0xFF0284C7).withValues(alpha: 0.20),
                               width: 1.1,
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: (themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: themeConfig.isDark ? 0.20 : 0.12),
+                                color: (themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: themeConfig.isDark ? 0.20 : 0.12),
                                 blurRadius: 24,
                                 spreadRadius: 2,
                               ),
@@ -836,8 +837,8 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
                                 gradient: RadialGradient(
                                   colors: themeConfig.isDark
                                       ? [
-                                          const Color(0xFF00E5FF).withValues(alpha: 0.32),
-                                          const Color(0xFF00E5FF).withValues(alpha: 0.08),
+                                          const Color(0xFF38BDF8).withValues(alpha: 0.32),
+                                          const Color(0xFF38BDF8).withValues(alpha: 0.08),
                                         ]
                                       : [
                                           const Color(0xFFBAE6FD).withValues(alpha: 0.70),
@@ -846,7 +847,7 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
                                 ),
                                 border: Border.all(
                                   color: themeConfig.isDark
-                                      ? const Color(0xFF00E5FF).withValues(alpha: 0.50)
+                                      ? const Color(0xFF38BDF8).withValues(alpha: 0.50)
                                       : const Color(0xFF38BDF8).withValues(alpha: 0.50),
                                   width: 1.4,
                                 ),
@@ -854,7 +855,7 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
                               child: Center(
                                 child: Icon(
                                   LucideIcons.calendarOff,
-                                  color: themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                  color: themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                   size: 30,
                                 ),
                               ),
@@ -913,7 +914,7 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
                           border: Border.all(
                             color: themeConfig.isDark
                                 ? (isMyClass
-                                    ? const Color(0xFF00E5FF).withValues(alpha: 0.55)
+                                    ? const Color(0xFF38BDF8).withValues(alpha: 0.55)
                                     : const Color(0xFF1E3A5F).withValues(alpha: 0.70))
                                 : (isMyClass
                                     ? const Color(0xFF0284C7).withValues(alpha: 0.50)
@@ -922,7 +923,7 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: (isMyClass && themeConfig.isDark ? const Color(0xFF00E5FF) : Colors.black)
+                              color: (isMyClass && themeConfig.isDark ? const Color(0xFF38BDF8) : Colors.black)
                                   .withValues(alpha: themeConfig.isDark ? (isMyClass ? 0.12 : 0.25) : 0.05),
                               blurRadius: 14,
                               offset: const Offset(0, 3),
@@ -948,12 +949,12 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
                                       padding: const EdgeInsets.symmetric(horizontal: 8.5, vertical: 4),
                                       decoration: BoxDecoration(
                                         color: themeConfig.isDark
-                                            ? const Color(0xFF00E5FF).withValues(alpha: 0.18)
+                                            ? const Color(0xFF38BDF8).withValues(alpha: 0.18)
                                             : const Color(0xFFE0F2FE).withValues(alpha: 0.85),
                                         borderRadius: BorderRadius.circular(8),
                                         border: Border.all(
                                           color: themeConfig.isDark
-                                              ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                                              ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
                                               : const Color(0xFF38BDF8).withValues(alpha: 0.40),
                                           width: 1.0,
                                         ),
@@ -961,7 +962,7 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
                                       child: Text(
                                         '$startTimeStr - $endTimeStr',
                                         style: TextStyle(
-                                          color: themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                          color: themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                           fontSize: 11.5,
                                           fontWeight: FontWeight.bold,
                                         ),
@@ -983,7 +984,10 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
                                           ),
                                         ),
                                         child: Text(
-                                          gClass.lane,
+                                          BranchConfig.translatePoolOrLane(
+                                            gClass.lane,
+                                            context.locale.languageCode,
+                                          ),
                                           style: TextStyle(
                                             color: themeConfig.isDark ? Colors.white70 : const Color(0xFF475569),
                                             fontSize: 11,
@@ -1085,7 +1089,7 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
 
                             // Class title
                             Text(
-                              gClass.title,
+                              gClass.localizedTitle(context.locale.languageCode),
                               style: TextStyle(
                                 color: themeConfig.textPrimary,
                                 fontSize: 15,
@@ -1106,7 +1110,9 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
                                 const SizedBox(width: 4),
                                 Expanded(
                                   child: Text(
-                                    gClass.coachName.isNotEmpty ? gClass.coachName : 'coach.no_coach_assigned'.tr(),
+                                    gClass.coachName.isNotEmpty && gClass.coachName.trim() != 'Тренер'
+                                        ? gClass.coachName
+                                        : 'coach.no_coach_assigned'.tr(),
                                     style: TextStyle(color: themeConfig.isDark ? themeConfig.textSecondary : const Color(0xFF475569), fontSize: 12),
                                   ),
                                 ),
@@ -1140,7 +1146,7 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
                                 decoration: BoxDecoration(
                                   gradient: LinearGradient(
                                     colors: themeConfig.isDark
-                                        ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                                        ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                                         : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                                     begin: Alignment.topLeft,
                                     end: Alignment.bottomRight,
@@ -1207,7 +1213,7 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
           gradient: isSelected
               ? LinearGradient(
                   colors: themeConfig.isDark
-                      ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                      ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                       : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
@@ -1273,7 +1279,7 @@ class _CoachCalendarTabState extends ConsumerState<CoachCalendarTab> {
                   color: isSelected
                       ? (themeConfig.isDark ? Colors.white.withValues(alpha: 0.45) : Colors.white)
                       : (themeConfig.isDark
-                          ? const Color(0xFF00E5FF).withValues(alpha: 0.20)
+                          ? const Color(0xFF38BDF8).withValues(alpha: 0.20)
                           : const Color(0xFFCBD5E1)),
                   width: 0.8,
                 ),

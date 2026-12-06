@@ -51,13 +51,13 @@ class _EditCoachSheetState extends ConsumerState<EditCoachSheet> {
     _nameController = TextEditingController(text: widget.initialName);
     _phoneController = TextEditingController(text: widget.initialPhone);
     _rateGroupController = TextEditingController(
-      text: widget.initialRateGroup > 0 ? widget.initialRateGroup.toString() : '400',
+      text: widget.initialRateGroup >= 0 ? widget.initialRateGroup.toString() : '400',
     );
     _rateIndividualController = TextEditingController(
-      text: widget.initialRateIndividual > 0 ? widget.initialRateIndividual.toString() : '450',
+      text: widget.initialRateIndividual >= 0 ? widget.initialRateIndividual.toString() : '450',
     );
     _rateSplitController = TextEditingController(
-      text: widget.initialRateSplit > 0 ? widget.initialRateSplit.toString() : '600',
+      text: widget.initialRateSplit >= 0 ? widget.initialRateSplit.toString() : '600',
     );
   }
 
@@ -102,8 +102,9 @@ class _EditCoachSheetState extends ConsumerState<EditCoachSheet> {
         SetOptions(merge: true),
       ).timeout(const Duration(seconds: 15));
 
+      // Keep /coaches free of staff PII (phone) and compensation rates
       await db.collection('coaches').doc(widget.coachId).set(
-        updatePayload,
+        {'name': _nameController.text.trim()},
         SetOptions(merge: true),
       ).catchError((_) {});
 
@@ -163,7 +164,7 @@ class _EditCoachSheetState extends ConsumerState<EditCoachSheet> {
         borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
         border: Border.all(
           color: isDark
-              ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+              ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
               : const Color(0xFFBAE6FD),
           width: 1.2,
         ),
@@ -223,7 +224,7 @@ class _EditCoachSheetState extends ConsumerState<EditCoachSheet> {
                         label: 'admin.coach_rate_group_label'.tr(args: [currencySymbol]),
                         icon: LucideIcons.users,
                         controller: _rateGroupController,
-                        color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                        color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                         currentTheme: currentTheme,
                         unitBadge: '$currencySymbol / ${'admin.coach_rate_unit_short'.tr()}',
                       ),
@@ -607,7 +608,7 @@ class _EditCoachSheetState extends ConsumerState<EditCoachSheet> {
             child: Text(
               unitBadge ?? '₴ / ${'admin.coach_rate_unit_short'.tr()}',
               style: TextStyle(
-                color: isDark ? color : (color == const Color(0xFF00E5FF) ? const Color(0xFF0284C7) : color),
+                color: isDark ? color : (color == const Color(0xFF38BDF8) ? const Color(0xFF0284C7) : color),
                 fontSize: 11,
                 fontWeight: FontWeight.w900,
               ),

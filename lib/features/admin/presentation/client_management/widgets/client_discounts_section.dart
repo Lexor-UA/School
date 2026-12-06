@@ -431,7 +431,7 @@ class _ClientDiscountsSectionState
                                       decoration: BoxDecoration(
                                         color: isAllMembers
                                             ? const Color(
-                                                0xFF00E5FF,
+                                                0xFF38BDF8,
                                               ).withValues(alpha: 0.18)
                                             : const Color(
                                                 0xFF10B981,
@@ -439,7 +439,7 @@ class _ClientDiscountsSectionState
                                         borderRadius: BorderRadius.circular(6),
                                         border: Border.all(
                                           color: isAllMembers
-                                              ? const Color(0xFF00E5FF)
+                                              ? const Color(0xFF38BDF8)
                                               : const Color(0xFF10B981),
                                           width: 0.7,
                                         ),
@@ -451,7 +451,7 @@ class _ClientDiscountsSectionState
                                         style: TextStyle(
                                           color: isAllMembers
                                               ? (isDark
-                                                    ? const Color(0xFF00E5FF)
+                                                    ? const Color(0xFF38BDF8)
                                                     : const Color(0xFF0284C7))
                                               : const Color(0xFF10B981),
                                           fontSize: 10,
@@ -528,7 +528,7 @@ class _ClientDiscountsSectionState
                                               '${discount.discountedPrice} $currSym',
                                           style: TextStyle(
                                             color: isDark
-                                                ? const Color(0xFF00E5FF)
+                                                ? const Color(0xFF38BDF8)
                                                 : const Color(0xFF059669),
                                             fontWeight: FontWeight.w800,
                                             fontSize: 13,
@@ -556,7 +556,7 @@ class _ClientDiscountsSectionState
                                     'admin.percent_off_sub_price'.tr(namedArgs: {'percent': '${discount.discountPercent}'}),
                                     style: TextStyle(
                                       color: isDark
-                                          ? const Color(0xFF00E5FF)
+                                          ? const Color(0xFF38BDF8)
                                           : const Color(0xFF059669),
                                       fontWeight: FontWeight.w800,
                                       fontSize: 12.5,

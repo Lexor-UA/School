@@ -13,6 +13,7 @@ import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/providers/shared_prefs_provider.dart';
 import 'package:swimming_school_app/core/services/push_notification_service.dart';
+import 'package:swimming_school_app/shared/widgets/ios_keyboard_dismiss_wrapper.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -54,6 +55,11 @@ void main() async {
   }
 
   await EasyLocalization.ensureInitialized();
+
+  LicenseRegistry.addLicense(() async* {
+    final license = await rootBundle.loadString('assets/fonts/OFL.txt');
+    yield LicenseEntryWithLineBreaks(['google_fonts'], license);
+  });
 
   final prefs = await SharedPreferences.getInstance();
 
@@ -143,13 +149,12 @@ class _SwimmingSchoolAppState extends ConsumerState<SwimmingSchoolApp> {
       scrollBehavior: CustomScrollBehavior(),
       builder: (context, child) {
         final mediaQueryData = MediaQuery.of(context);
-        // Base width on a standard device (e.g., iPhone 12/13/14 is ~390 logical pixels)
-        double scale = mediaQueryData.size.width / 390.0;
+        final effectiveScaler = resolveAppTextScaler(mediaQueryData);
 
-        // Clamp scale to prevent text from being microscopic on extremely small devices or huge on tablets
-        scale = scale.clamp(0.8, 1.05);
-
-        Widget content = child ?? const SizedBox.shrink();
+        Widget content = IosKeyboardDismissWrapper(
+          isDark: themeConfig.isDark,
+          child: child ?? const SizedBox.shrink(),
+        );
         if (envBannerText != null) {
           content = Stack(
             children: [
@@ -159,7 +164,10 @@ class _SwimmingSchoolAppState extends ConsumerState<SwimmingSchoolApp> {
                 right: 8,
                 child: IgnorePointer(
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color(0xCCF59E0B),
                       borderRadius: BorderRadius.circular(999),
@@ -183,12 +191,13 @@ class _SwimmingSchoolAppState extends ConsumerState<SwimmingSchoolApp> {
         }
 
         return AnnotatedRegion<SystemUiOverlayStyle>(
-          value: (themeConfig.isDark
-                  ? SystemUiOverlayStyle.light
-                  : SystemUiOverlayStyle.dark)
-              .copyWith(statusBarColor: Colors.transparent),
+          value:
+              (themeConfig.isDark
+                      ? SystemUiOverlayStyle.light
+                      : SystemUiOverlayStyle.dark)
+                  .copyWith(statusBarColor: Colors.transparent),
           child: MediaQuery(
-            data: mediaQueryData.copyWith(textScaler: TextScaler.linear(scale)),
+            data: mediaQueryData.copyWith(textScaler: effectiveScaler),
             child: content,
           ),
         );

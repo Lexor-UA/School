@@ -165,11 +165,12 @@ class _CreateBranchSheetState extends ConsumerState<CreateBranchSheet> {
         );
       }
     } catch (e) {
+      debugPrint('Error creating branch: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('${'common.error'.tr()}: $e'),
-            backgroundColor: Colors.redAccent,
+            content: Text('${'common.error'.tr()}. ${'common.retry'.tr()}'),
+            backgroundColor: const Color(0xFFE11D48),
           ),
         );
       }
@@ -185,8 +186,11 @@ class _CreateBranchSheetState extends ConsumerState<CreateBranchSheet> {
     final isDark = themeConfig.isDark;
     
     return Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.90,
+      ),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF131C2E) : Colors.white,
+        color: isDark ? const Color(0xFF0E1B2E) : Colors.white,
         gradient: isDark
             ? null
             : const LinearGradient(
@@ -206,10 +210,11 @@ class _CreateBranchSheetState extends ConsumerState<CreateBranchSheet> {
       padding: EdgeInsets.only(
         left: 20,
         right: 20,
-        top: 20,
-        bottom: bottomPadding > 0 ? bottomPadding + 20 : 40,
+        top: 12,
+        bottom: bottomPadding > 0 ? bottomPadding + 20 : 28,
       ),
       child: SafeArea(
+        top: false,
         child: Form(
           key: _formKey,
           child: SingleChildScrollView(
@@ -217,18 +222,31 @@ class _CreateBranchSheetState extends ConsumerState<CreateBranchSheet> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 12),
+                    decoration: BoxDecoration(
+                      color: isDark ? Colors.white24 : const Color(0xFF94A3B8),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
                 // Header
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'tenancy.create_branch_title'.tr(),
-                      style: TextStyle(
-                        color: isDark ? Colors.white : const Color(0xFF0F172A),
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
+                    Expanded(
+                      child: Text(
+                        'tenancy.create_branch_title'.tr(),
+                        style: TextStyle(
+                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     IconButton(
                       icon: Icon(
                         LucideIcons.x,
@@ -336,19 +354,21 @@ class _CreateBranchSheetState extends ConsumerState<CreateBranchSheet> {
                   children: [
                     Icon(
                       LucideIcons.shieldCheck,
-                      color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                      color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                       size: 16,
                     ),
                     const SizedBox(width: 8),
-                    Text(
-                      'tenancy.branch_admin_section'.tr().toUpperCase(),
-                      style: TextStyle(
-                        color: isDark
-                            ? const Color(0xFF00E5FF).withValues(alpha: 0.9)
-                            : const Color(0xFF0284C7),
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.1,
+                    Expanded(
+                      child: Text(
+                        'tenancy.branch_admin_section'.tr().toUpperCase(),
+                        style: TextStyle(
+                          color: isDark
+                              ? const Color(0xFF38BDF8).withValues(alpha: 0.9)
+                              : const Color(0xFF0284C7),
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.1,
+                        ),
                       ),
                     ),
                   ],
@@ -380,12 +400,12 @@ class _CreateBranchSheetState extends ConsumerState<CreateBranchSheet> {
                     ),
                     prefixIcon: Icon(
                       LucideIcons.landmark,
-                      color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                      color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                       size: 18,
                     ),
                     suffixText: _getCurrencySymbol(_currency),
                     suffixStyle: TextStyle(
-                      color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                      color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                       fontWeight: FontWeight.bold,
                     ),
                     filled: true,
@@ -411,7 +431,7 @@ class _CreateBranchSheetState extends ConsumerState<CreateBranchSheet> {
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(12),
                       borderSide: BorderSide(
-                        color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                        color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                         width: 1.5,
                       ),
                     ),
@@ -439,19 +459,19 @@ class _CreateBranchSheetState extends ConsumerState<CreateBranchSheet> {
                   child: ElevatedButton(
                     onPressed: _isLoading ? null : _submit,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: isDark ? const Color(0xFF00E5FF) : Colors.transparent,
-                      foregroundColor: isDark ? const Color(0xFF001F3F) : Colors.white,
+                      backgroundColor: isDark ? const Color(0xFF0EA5E9) : Colors.transparent,
+                      foregroundColor: Colors.white,
                       shadowColor: Colors.transparent,
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                     child: _isLoading
-                        ? SizedBox(
+                        ? const SizedBox(
                             height: 20,
                             width: 20,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: isDark ? const Color(0xFF001F3F) : Colors.white,
+                              color: Colors.white,
                             ),
                           )
                         : Text(
@@ -514,13 +534,13 @@ class _CreateBranchSheetState extends ConsumerState<CreateBranchSheet> {
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(
-            color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+            color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
             width: 1.5,
           ),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Colors.redAccent),
+          borderSide: const BorderSide(color: Color(0xFFE11D48)),
         ),
       ),
       validator: validator,
@@ -537,6 +557,7 @@ class _CreateBranchSheetState extends ConsumerState<CreateBranchSheet> {
   }) {
     return DropdownButtonFormField<String>(
       initialValue: value,
+      isExpanded: true,
       dropdownColor: isDark ? const Color(0xFF131C2E) : Colors.white,
       style: TextStyle(
         color: isDark ? Colors.white : const Color(0xFF0F172A),
@@ -557,7 +578,7 @@ class _CreateBranchSheetState extends ConsumerState<CreateBranchSheet> {
         fillColor: isDark
             ? Colors.white.withValues(alpha: 0.04)
             : const Color(0xFFF8FAFC),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(
@@ -577,7 +598,7 @@ class _CreateBranchSheetState extends ConsumerState<CreateBranchSheet> {
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(
-            color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+            color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
             width: 1.5,
           ),
         ),

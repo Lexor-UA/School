@@ -9,9 +9,11 @@ import 'package:swimming_school_app/features/chat/models/chat_message.dart';
 class ChatRepository {
   final FirebaseFirestore? _injectedFirestore;
 
-  ChatRepository({FirebaseFirestore? firestore}) : _injectedFirestore = firestore;
+  ChatRepository({FirebaseFirestore? firestore})
+    : _injectedFirestore = firestore;
 
-  FirebaseFirestore get _firestore => _injectedFirestore ?? FirebaseFirestore.instance;
+  FirebaseFirestore get _firestore =>
+      _injectedFirestore ?? FirebaseFirestore.instance;
 
   CollectionReference get _chats => _firestore.collection('chats');
 
@@ -76,7 +78,9 @@ class ChatRepository {
 
   /// Stream all dialogs for the Admin Support & Monitoring Center
   Stream<List<ChatDialog>> streamAdminDialogs({String? branchId}) {
-    return _chats.orderBy('updatedAt', descending: true).snapshots().map((snapshot) {
+    return _chats.orderBy('updatedAt', descending: true).snapshots().map((
+      snapshot,
+    ) {
       final list = snapshot.docs
           .map((doc) => ChatDialog.fromJson(doc.data() as Map<String, dynamic>))
           .toList();
@@ -94,13 +98,17 @@ class ChatRepository {
   Stream<ChatDialog?> streamClientDialog(String clientId) {
     final cleanId = clientId.trim();
     if (cleanId.isEmpty) return Stream.value(null);
-    return _chats.where('clientId', isEqualTo: cleanId).snapshots().map((snapshot) {
+    return _chats.where('clientId', isEqualTo: cleanId).snapshots().map((
+      snapshot,
+    ) {
       if (snapshot.docs.isEmpty) return null;
       for (final doc in snapshot.docs) {
         final d = ChatDialog.fromJson(doc.data() as Map<String, dynamic>);
         if (d.type != 'coach_client') return d;
       }
-      return ChatDialog.fromJson(snapshot.docs.first.data() as Map<String, dynamic>);
+      return ChatDialog.fromJson(
+        snapshot.docs.first.data() as Map<String, dynamic>,
+      );
     });
   }
 
@@ -112,12 +120,15 @@ class ChatRepository {
         .where('participantIds', arrayContains: cleanId)
         .snapshots()
         .map((snapshot) {
-      final dialogs = snapshot.docs
-          .map((doc) => ChatDialog.fromJson(doc.data() as Map<String, dynamic>))
-          .toList();
-      dialogs.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-      return dialogs;
-    });
+          final dialogs = snapshot.docs
+              .map(
+                (doc) =>
+                    ChatDialog.fromJson(doc.data() as Map<String, dynamic>),
+              )
+              .toList();
+          dialogs.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+          return dialogs;
+        });
   }
 
   /// Stream all dialogs relevant to a specific Coach (Support + Client chats)
@@ -128,12 +139,15 @@ class ChatRepository {
         .where('participantIds', arrayContains: cleanId)
         .snapshots()
         .map((snapshot) {
-      final dialogs = snapshot.docs
-          .map((doc) => ChatDialog.fromJson(doc.data() as Map<String, dynamic>))
-          .toList();
-      dialogs.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-      return dialogs;
-    });
+          final dialogs = snapshot.docs
+              .map(
+                (doc) =>
+                    ChatDialog.fromJson(doc.data() as Map<String, dynamic>),
+              )
+              .toList();
+          dialogs.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+          return dialogs;
+        });
   }
 
   Future<bool> _refreshAuthTokenBestEffort() async {
@@ -148,16 +162,22 @@ class ChatRepository {
     }
   }
 
-  /// Stream all messages for a specific dialog with instant local-cache priming,
+  static const int defaultMessagePageSize = 50;
+  static const int messagePageStep = 50;
+
+  /// Stream paginated messages for a specific dialog with instant local-cache priming,
   /// iOS initial-handshake stall protection, and one-shot token refresh retry.
   Stream<List<ChatMessage>> streamMessages(
     String dialogId, {
     Duration initialEmptyFallbackTimeout = const Duration(milliseconds: 2500),
+    int limit = defaultMessagePageSize,
   }) {
     final cleanDialogId = dialogId.trim();
     if (cleanDialogId.isEmpty) {
       return Stream.value(const <ChatMessage>[]);
     }
+
+    final effectiveLimit = limit > 0 ? limit : defaultMessagePageSize;
 
     late final StreamController<List<ChatMessage>> controller;
     StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? sub;
@@ -168,7 +188,8 @@ class ChatRepository {
     final query = _chats
         .doc(cleanDialogId)
         .collection('messages')
-        .orderBy('timestamp', descending: false);
+        .orderBy('timestamp', descending: false)
+        .limitToLast(effectiveLimit);
 
     void attachLiveSubscription() {
       sub?.cancel();
@@ -184,8 +205,10 @@ class ChatRepository {
           }
         },
         onError: (Object error, StackTrace stackTrace) async {
-          final isPermDenied = error is FirebaseException &&
-              (error.code == 'permission-denied' || error.code == 'unauthenticated');
+          final isPermDenied =
+              error is FirebaseException &&
+              (error.code == 'permission-denied' ||
+                  error.code == 'unauthenticated');
           if (isPermDenied && !hasRetriedPermissionDenied) {
             hasRetriedPermissionDenied = true;
             final refreshed = await _refreshAuthTokenBestEffort();
@@ -206,19 +229,22 @@ class ChatRepository {
     controller = StreamController<List<ChatMessage>>(
       onListen: () {
         // 1. Prime immediately from local disk cache if messages already exist locally
-        query.get(const GetOptions(source: Source.cache)).then((cachedSnap) {
-          if (!hasSettledInitial &&
-              !controller.isClosed &&
-              cachedSnap.docs.isNotEmpty) {
-            hasSettledInitial = true;
-            initialFallbackTimer?.cancel();
-            controller.add(
-              cachedSnap.docs
-                  .map((doc) => ChatMessage.fromJson(doc.data()))
-                  .toList(),
-            );
-          }
-        }).catchError((_) {});
+        query
+            .get(const GetOptions(source: Source.cache))
+            .then((cachedSnap) {
+              if (!hasSettledInitial &&
+                  !controller.isClosed &&
+                  cachedSnap.docs.isNotEmpty) {
+                hasSettledInitial = true;
+                initialFallbackTimer?.cancel();
+                controller.add(
+                  cachedSnap.docs
+                      .map((doc) => ChatMessage.fromJson(doc.data()))
+                      .toList(),
+                );
+              }
+            })
+            .catchError((_) {});
 
         // 2. Guard against iOS empty-subcollection gRPC stall so spinner never spins forever
         initialFallbackTimer = Timer(initialEmptyFallbackTimeout, () {
@@ -270,7 +296,8 @@ class ChatRepository {
     final notifDocId = _firestore.collection('notifications').doc().id;
     final now = DateTime.now();
 
-    final effectiveRole = senderRole ??
+    final effectiveRole =
+        senderRole ??
         (senderId == 'admin'
             ? 'admin'
             : (coachId != null && senderId == coachId ? 'coach' : 'parent'));
@@ -307,8 +334,12 @@ class ChatRepository {
       }
     } else {
       // Support dialog (Client/Coach <-> Admin)
-      unreadAdminCount = !isAdminSender ? FieldValue.increment(1) : FieldValue.increment(0);
-      unreadClientCount = isAdminSender ? FieldValue.increment(1) : FieldValue.increment(0);
+      unreadAdminCount = !isAdminSender
+          ? FieldValue.increment(1)
+          : FieldValue.increment(0);
+      unreadClientCount = isAdminSender
+          ? FieldValue.increment(1)
+          : FieldValue.increment(0);
       unreadCoachCount = 0;
     }
 
@@ -319,7 +350,9 @@ class ChatRepository {
 
     final summaryText = text.isNotEmpty
         ? text
-        : (imageUrl != null ? _trOrFallback('chat.photo_attachment', '📷 Фотографія') : '');
+        : (imageUrl != null
+              ? _trOrFallback('chat.photo_attachment', '📷 Фотографія')
+              : '');
 
     // 3. Create push notification record in 'notifications' collection for FCM/APNs delivery
     String targetUserId = '';
@@ -347,7 +380,10 @@ class ChatRepository {
                 'Повідомлення від $trimmedClient',
                 namedArgs: {'name': trimmedClient},
               )
-            : _trOrFallback('chat.push_from_client', 'Нове повідомлення від клієнта');
+            : _trOrFallback(
+                'chat.push_from_client',
+                'Нове повідомлення від клієнта',
+              );
       }
     } else {
       notifActionType = 'chat';
@@ -369,13 +405,19 @@ class ChatRepository {
                 'Нове повідомлення: $trimmedClient',
                 namedArgs: {'name': trimmedClient},
               )
-            : _trOrFallback('chat.push_support_new', 'Нове звернення у підтримку');
+            : _trOrFallback(
+                'chat.push_support_new',
+                'Нове звернення у підтримку',
+              );
       }
     }
 
     WriteBatch buildBatch() {
       final batch = _firestore.batch();
-      final messageRef = _chats.doc(cleanDialogId).collection('messages').doc(messageId);
+      final messageRef = _chats
+          .doc(cleanDialogId)
+          .collection('messages')
+          .doc(messageId);
       batch.set(messageRef, message.toJson());
 
       final dialogRef = _chats.doc(cleanDialogId);
@@ -402,7 +444,11 @@ class ChatRepository {
         if (branchId != null && branchId.isNotEmpty) 'branchId': branchId,
       }, SetOptions(merge: true));
 
-      if (targetUserId.isNotEmpty && summaryText.isNotEmpty) {
+      final bool canWriteClientNotif =
+          isAdminSender || isCoachSender || targetUserId == senderId;
+      if (canWriteClientNotif &&
+          targetUserId.isNotEmpty &&
+          summaryText.isNotEmpty) {
         final notifRef = _firestore.collection('notifications').doc(notifDocId);
         batch.set(notifRef, {
           'id': notifDocId,
@@ -413,7 +459,8 @@ class ChatRepository {
           'actionType': notifActionType,
           'dialogId': cleanDialogId,
           'senderId': senderId,
-          'senderName': senderName ??
+          'senderName':
+              senderName ??
               (isAdminSender
                   ? _trOrFallback('chat.sender_admin', 'Адміністратор')
                   : (isCoachSender ? coachName : clientName)),

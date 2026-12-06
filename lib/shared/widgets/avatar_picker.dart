@@ -1,7 +1,6 @@
-import 'dart:convert';
-import 'dart:ui';
 import 'dart:math' as math;
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -11,6 +10,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
+import 'package:swimming_school_app/shared/utils/decoded_image_cache.dart';
 
 class AvatarPicker extends ConsumerStatefulWidget {
   final double radius;
@@ -45,38 +45,10 @@ class AvatarPicker extends ConsumerStatefulWidget {
     String? avatarUrl, {
     Uint8List? avatarBytes,
   }) {
-    if (avatarBytes != null && avatarBytes.isNotEmpty) {
-      return MemoryImage(avatarBytes);
-    }
-    if (avatarUrl == null || avatarUrl.trim().isEmpty) {
-      return null;
-    }
-    final url = avatarUrl.trim();
-    if (url.contains('ui-avatars.com') ||
-        url.contains('example.com') ||
-        url.contains('pravatar.cc') ||
-        url.contains('dicebear.com') ||
-        url.contains('picsum.photos')) {
-      return null;
-    }
-    if (url.startsWith('data:image')) {
-      try {
-        final commaIdx = url.indexOf(',');
-        final base64String = commaIdx >= 0 ? url.substring(commaIdx + 1) : url;
-        final cleaned = base64String.replaceAll('\n', '').replaceAll('\r', '').trim();
-        if (cleaned.isEmpty) return null;
-        return MemoryImage(base64Decode(cleaned));
-      } catch (_) {
-        return null;
-      }
-    }
-    if (url.startsWith('assets/')) {
-      return AssetImage(url);
-    }
-    if (url.startsWith('http://') || url.startsWith('https://')) {
-      return NetworkImage(url);
-    }
-    return null;
+    return DecodedImageCache.resolveProvider(
+      avatarUrl,
+      directBytes: avatarBytes,
+    );
   }
 
   @override
@@ -88,10 +60,11 @@ class _AvatarPickerState extends ConsumerState<AvatarPicker> {
   bool _hasImageError = false;
   String? _lastAvatarSource;
 
-  Future<void> _pickImage() async {
+  Future<void> _pickImage([ImageSource source = ImageSource.gallery]) async {
     try {
       final XFile? image = await _picker.pickImage(
-        source: ImageSource.gallery,
+        source: source,
+        preferredCameraDevice: CameraDevice.front,
         maxWidth: 400,
         maxHeight: 400,
         imageQuality: 85,
@@ -113,20 +86,25 @@ class _AvatarPickerState extends ConsumerState<AvatarPicker> {
             }
           },
           onError: (error) {
+            debugPrint('Avatar save error: $error');
             if (mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('avatar.save_error'.tr(args: [error.toString()])), backgroundColor: Colors.red),
+                SnackBar(
+                  content: Text('common.retry'.tr()),
+                  backgroundColor: const Color(0xFFE11D48),
+                ),
               );
             }
           }
         );
       }
     } catch (e) {
+      debugPrint('Avatar pick error: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('avatar.pick_error'.tr()),
-            backgroundColor: Colors.red,
+            backgroundColor: const Color(0xFFE11D48),
           ),
         );
       }
@@ -135,7 +113,7 @@ class _AvatarPickerState extends ConsumerState<AvatarPicker> {
 
   void _showOptions() {
     final user = ref.read(authControllerProvider);
-    final fbUser = FirebaseAuth.instance.currentUser;
+    final fbUser = Firebase.apps.isNotEmpty ? FirebaseAuth.instance.currentUser : null;
     final hasCustomAvatar = AvatarPicker.isCustomAvatarUrl(user?.avatarUrl) ||
         user?.avatarBytes != null ||
         AvatarPicker.isCustomAvatarUrl(fbUser?.photoURL);
@@ -150,9 +128,7 @@ class _AvatarPickerState extends ConsumerState<AvatarPicker> {
 
         return ClipRRect(
           borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-            child: Container(
+          child: Container(
               padding: EdgeInsets.fromLTRB(20, 14, 20, math.max(bottomInset, 16) + 12),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -160,12 +136,12 @@ class _AvatarPickerState extends ConsumerState<AvatarPicker> {
                   end: Alignment.bottomCenter,
                   colors: isDark
                       ? [
-                          const Color(0xFF0F1E32).withValues(alpha: 0.96),
-                          const Color(0xFF070E1A).withValues(alpha: 0.98),
+                          const Color(0xFF0E2139).withValues(alpha: 0.98),
+                          const Color(0xFF071321).withValues(alpha: 0.99),
                         ]
                       : [
-                          Colors.white.withValues(alpha: 0.98),
-                          const Color(0xFFF0F9FF).withValues(alpha: 0.96),
+                          Colors.white.withValues(alpha: 0.99),
+                          const Color(0xFFF0F9FF).withValues(alpha: 0.98),
                         ],
                 ),
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
@@ -175,8 +151,8 @@ class _AvatarPickerState extends ConsumerState<AvatarPicker> {
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.12 : 0.08),
-                    blurRadius: 28,
+                    color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.10 : 0.08),
+                    blurRadius: 24,
                     offset: const Offset(0, -4),
                   ),
                 ],
@@ -209,18 +185,18 @@ class _AvatarPickerState extends ConsumerState<AvatarPicker> {
                           shape: BoxShape.circle,
                           gradient: LinearGradient(
                             colors: isDark
-                                ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                                ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                                 : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                           ),
                           border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.6),
+                            color: Colors.white.withValues(alpha: 0.55),
                             width: 1.2,
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.35 : 0.22),
+                              color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.25 : 0.20),
                               blurRadius: 10,
                             ),
                           ],
@@ -300,14 +276,126 @@ class _AvatarPickerState extends ConsumerState<AvatarPicker> {
                   ),
                   const SizedBox(height: 18),
 
+                  // 3. VIP Action Card 0: Зробити фото камерою
+                  if (!kIsWeb) ...[
+                    Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        key: const Key('avatar_take_photo_option'),
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          Navigator.pop(ctx);
+                          _pickImage(ImageSource.camera);
+                        },
+                        borderRadius: BorderRadius.circular(18),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: isDark
+                                  ? [
+                                      const Color(0xFF0E3D64).withValues(alpha: 0.72),
+                                      const Color(0xFF082038).withValues(alpha: 0.88),
+                                    ]
+                                  : [
+                                      const Color(0xFFE0F2FE),
+                                      const Color(0xFFF0F9FF),
+                                    ],
+                            ),
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: isDark
+                                  ? const Color(0xFF38BDF8).withValues(alpha: 0.42)
+                                  : const Color(0xFFBAE6FD),
+                              width: 1.2,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF0284C7).withValues(alpha: isDark ? 0.16 : 0.08),
+                                blurRadius: 10,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: isDark
+                                        ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
+                                        : const [Color(0xFF0284C7), Color(0xFF0369A1)],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
+                                  borderRadius: BorderRadius.circular(13),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.25 : 0.20),
+                                      blurRadius: 8,
+                                    ),
+                                  ],
+                                ),
+                                child: const Center(
+                                  child: Icon(
+                                    LucideIcons.camera,
+                                    color: Colors.white,
+                                    size: 21,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'avatar.take_photo'.tr(),
+                                      style: TextStyle(
+                                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                        fontSize: 15.5,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 0.1,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'avatar.take_photo_sub'.tr(),
+                                      style: TextStyle(
+                                        color: isDark ? const Color(0xFFB0D4EC) : const Color(0xFF64748B),
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Icon(
+                                LucideIcons.chevronRight,
+                                color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF94A3B8),
+                                size: 18,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+
                   // 3. VIP Action Card 1: Обрати з галереї
                   Material(
                     color: Colors.transparent,
                     child: InkWell(
+                      key: const Key('avatar_choose_gallery_option'),
                       onTap: () {
                         HapticFeedback.lightImpact();
                         Navigator.pop(ctx);
-                        _pickImage();
+                        _pickImage(ImageSource.gallery);
                       },
                       borderRadius: BorderRadius.circular(18),
                       child: Container(
@@ -329,13 +417,13 @@ class _AvatarPickerState extends ConsumerState<AvatarPicker> {
                           borderRadius: BorderRadius.circular(18),
                           border: Border.all(
                             color: isDark
-                                ? const Color(0xFF00E5FF).withValues(alpha: 0.45)
+                                ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
                                 : const Color(0xFFBAE6FD),
                             width: 1.2,
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF0284C7).withValues(alpha: isDark ? 0.20 : 0.08),
+                              color: const Color(0xFF0284C7).withValues(alpha: isDark ? 0.16 : 0.08),
                               blurRadius: 10,
                               offset: const Offset(0, 2),
                             ),
@@ -349,7 +437,7 @@ class _AvatarPickerState extends ConsumerState<AvatarPicker> {
                               decoration: BoxDecoration(
                                 gradient: LinearGradient(
                                   colors: isDark
-                                      ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                                      ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                                       : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
@@ -357,7 +445,7 @@ class _AvatarPickerState extends ConsumerState<AvatarPicker> {
                                 borderRadius: BorderRadius.circular(13),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.35 : 0.22),
+                                    color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.25 : 0.20),
                                     blurRadius: 8,
                                   ),
                                 ],
@@ -517,7 +605,6 @@ class _AvatarPickerState extends ConsumerState<AvatarPicker> {
                 ],
               ),
             ),
-          ),
         );
       },
     );
@@ -548,9 +635,10 @@ class _AvatarPickerState extends ConsumerState<AvatarPicker> {
 
     final ImageProvider? imageProvider = _hasImageError
         ? null
-        : AvatarPicker.resolveImageProvider(
+        : DecodedImageCache.resolveProvider(
             effectiveAvatarUrl,
-            avatarBytes: user?.avatarBytes,
+            directBytes: user?.avatarBytes,
+            cacheWidth: 240,
           );
 
     final isDark = ref.watch(appThemeControllerProvider).isDark;
@@ -560,7 +648,7 @@ class _AvatarPickerState extends ConsumerState<AvatarPicker> {
         ? Text(
             effectiveName.trim().characters.first.toUpperCase(),
             style: TextStyle(
-              color: isDark ? Colors.cyanAccent : const Color(0xFF0284C7),
+              color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
               fontWeight: FontWeight.bold,
               fontSize: widget.radius * 0.75,
             ),
@@ -568,7 +656,7 @@ class _AvatarPickerState extends ConsumerState<AvatarPicker> {
         : Icon(
             LucideIcons.user,
             size: widget.radius * 0.9,
-            color: isDark ? Colors.cyanAccent : const Color(0xFF0284C7),
+            color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
           );
 
     return GestureDetector(
@@ -627,7 +715,7 @@ class _AvatarPickerState extends ConsumerState<AvatarPicker> {
             if (widget.showCameraIcon)
               Container(
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                  color: isDark ? const Color(0xFF0EA5E9) : const Color(0xFF0284C7),
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: isDark ? const Color(0xFF030D1B) : Colors.white,
@@ -635,7 +723,7 @@ class _AvatarPickerState extends ConsumerState<AvatarPicker> {
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.45 : 0.25),
+                      color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.30 : 0.25),
                       blurRadius: 6,
                     ),
                   ],
@@ -643,7 +731,7 @@ class _AvatarPickerState extends ConsumerState<AvatarPicker> {
                 padding: EdgeInsets.all(widget.radius <= 30 ? 3.5 : 5.5),
                 child: Icon(
                   Icons.camera_alt,
-                  color: isDark ? const Color(0xFF030D1B) : Colors.white,
+                  color: Colors.white,
                   size: widget.radius <= 30 ? 11 : 15,
                 ),
               ),

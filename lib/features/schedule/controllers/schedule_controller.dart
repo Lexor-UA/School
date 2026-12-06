@@ -909,7 +909,7 @@ class ScheduleController extends _$ScheduleController {
     if (coachId != 'unassigned' && coachId.isNotEmpty) {
       try {
         final coachDoc = await FirebaseFirestore.instance
-            .collection('users')
+            .collection('coaches')
             .doc(coachId)
             .get();
         if (coachDoc.exists) {
@@ -1206,6 +1206,7 @@ class ScheduleController extends _$ScheduleController {
           if (isCustomBooking || user.role == UserRole.parent) {
             classMap['isCustomBooking'] = true;
             classMap['createdByRole'] = user.role.name;
+            classMap['createdByUserId'] = user.id;
           }
           if (enrolledChildIds.isNotEmpty) {
             classMap['bookedSubscriptions'] = {
@@ -1268,6 +1269,7 @@ class ScheduleController extends _$ScheduleController {
           if (isCustomBooking || user.role == UserRole.parent) {
             classMap['isCustomBooking'] = true;
             classMap['createdByRole'] = user.role.name;
+            classMap['createdByUserId'] = user.id;
           }
           classMap['bookedSubscriptions'] = {
             for (final entry in memberSubscriptions.entries)

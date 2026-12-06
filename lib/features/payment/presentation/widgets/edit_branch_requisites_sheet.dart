@@ -252,7 +252,7 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
         color: isDark ? const Color(0xFF030D1B).withValues(alpha: 0.96) : Colors.white,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
         border: Border.all(
-          color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
+          color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
           width: 1.2,
         ),
         boxShadow: [
@@ -278,7 +278,7 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
                       width: 44,
                       height: 5,
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.40) : const Color(0xFFBAE6FD),
+                        color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.40) : const Color(0xFFBAE6FD),
                         borderRadius: BorderRadius.circular(10),
                       ),
                     ),
@@ -295,7 +295,7 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
                               decoration: BoxDecoration(
                                 gradient: LinearGradient(
                                   colors: isDark
-                                      ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                                      ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                                       : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                                 ),
                                 borderRadius: BorderRadius.circular(12),
@@ -364,7 +364,7 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
                           color: isDark ? const Color(0xFF0A2238) : const Color(0xFFF1F5F9),
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
-                            color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.20) : const Color(0xFFCBD5E1),
+                            color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.20) : const Color(0xFFCBD5E1),
                           ),
                         ),
                         child: visibleBranches.length <= 2
@@ -458,7 +458,7 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
                           color: isDark
-                              ? const Color(0xFF00E5FF).withValues(alpha: 0.20)
+                              ? const Color(0xFF38BDF8).withValues(alpha: 0.20)
                               : const Color(0xFFCBD5E1),
                         ),
                       ),
@@ -625,7 +625,7 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             colors: isDark
-                                ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                                ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                                 : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
@@ -633,7 +633,7 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
                           borderRadius: BorderRadius.circular(16),
                           boxShadow: [
                             BoxShadow(
-                              color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.35 : 0.22),
+                              color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.35 : 0.22),
                               blurRadius: 16,
                               offset: const Offset(0, 4),
                             ),
@@ -699,7 +699,7 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
         decoration: BoxDecoration(
           gradient: isSelected
               ? const LinearGradient(
-                  colors: [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                  colors: [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                 )
               : null,
           borderRadius: BorderRadius.circular(11),
@@ -745,12 +745,12 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
         padding: const EdgeInsets.symmetric(vertical: 8),
         decoration: BoxDecoration(
           color: isSelected
-              ? (isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.20) : Colors.white)
+              ? (isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.20) : Colors.white)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(11),
           border: isSelected
               ? Border.all(
-                  color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.40 : 0.35),
+                  color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.40 : 0.35),
                 )
               : null,
           boxShadow: isSelected
@@ -773,7 +773,7 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
                 maxLines: 1,
                 style: TextStyle(
                   color: isSelected
-                      ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                      ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                       : (isDark ? const Color(0xFFB0D4EC) : const Color(0xFF64748B)),
                   fontSize: 12,
                   fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
@@ -813,7 +813,7 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
             color: isDark ? const Color(0xFF051526) : const Color(0xFFF8FAFC),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.25) : const Color(0xFFCBD5E1),
+              color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.25) : const Color(0xFFCBD5E1),
               width: 1.1,
             ),
           ),
@@ -822,7 +822,7 @@ class _EditBranchRequisitesSheetState extends ConsumerState<EditBranchRequisites
               Icon(
                 icon,
                 size: 16,
-                color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
               ),
               const SizedBox(width: 10),
               Expanded(

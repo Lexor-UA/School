@@ -286,7 +286,7 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
           data: (isDark ? ThemeData.dark() : ThemeData.light()).copyWith(
             colorScheme: isDark
                 ? const ColorScheme.dark(
-                    primary: Color(0xFF00E5FF),
+                    primary: Color(0xFF38BDF8),
                     onPrimary: Color(0xFF04182B),
                     surface: Color(0xFF0F1E32),
                     onSurface: Colors.white,
@@ -306,7 +306,7 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(28),
                 side: BorderSide(
-                  color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
+                  color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
                   width: 1.3,
                 ),
               ),
@@ -321,15 +321,15 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
               }),
               dayBackgroundColor: WidgetStateProperty.resolveWith((states) {
                 if (states.contains(WidgetState.selected)) {
-                  return isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7);
+                  return isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
                 }
                 return null;
               }),
               todayForegroundColor: WidgetStateProperty.all(
-                isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
               ),
               todayBackgroundColor: WidgetStateProperty.all(
-                (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                     .withValues(alpha: 0.15),
               ),
               cancelButtonStyle: TextButton.styleFrom(
@@ -337,7 +337,7 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
                 textStyle: const TextStyle(fontWeight: FontWeight.w700),
               ),
               confirmButtonStyle: TextButton.styleFrom(
-                foregroundColor: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                foregroundColor: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                 textStyle: const TextStyle(fontWeight: FontWeight.w800),
               ),
             ),
@@ -346,7 +346,7 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(28),
                 side: BorderSide(
-                  color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
+                  color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
                   width: 1.3,
                 ),
               ),
@@ -804,7 +804,7 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
             offset: const Offset(0, -6),
           ),
           BoxShadow(
-            color: const Color(0xFF00E5FF).withValues(alpha: isDark ? 0.20 : 0.08),
+            color: const Color(0xFF38BDF8).withValues(alpha: isDark ? 0.20 : 0.08),
             blurRadius: 28,
           ),
         ],
@@ -847,7 +847,7 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
                             end: Alignment.bottomRight,
                             colors: _isEditing
                                 ? (isDark
-                                    ? const [Color(0xFF00E5FF), Color(0xFF0077B6)]
+                                    ? const [Color(0xFF38BDF8), Color(0xFF0077B6)]
                                     : const [Color(0xFF0284C7), Color(0xFF0369A1)])
                                 : const [Color(0xFF10B981), Color(0xFF047857)],
                           ),
@@ -855,7 +855,7 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
                           boxShadow: [
                             BoxShadow(
                               color: (_isEditing
-                                      ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                                      ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                                       : const Color(0xFF10B981))
                                   .withValues(alpha: isDark ? 0.45 : 0.25),
                               blurRadius: 10,
@@ -1042,7 +1042,7 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
                                   color: isDark ? const Color(0xFF1B385D) : const Color(0xFFF1F5F9),
                                   borderRadius: BorderRadius.circular(16),
                                 ),
-                                child: const Center(child: SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF00E5FF)))),
+                                child: const Center(child: SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF38BDF8)))),
                               ),
                               error: (err, stack) => Text('admin.class_error'.tr(), style: const TextStyle(color: Colors.red)),
                             ),
@@ -1099,7 +1099,7 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
                               ),
                               child: Icon(
                                 LucideIcons.calendar,
-                                color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                 size: 16,
                               ),
                             ),
@@ -1191,16 +1191,16 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.18) : const Color(0xFFE0F2FE),
+                          color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.18) : const Color(0xFFE0F2FE),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                            color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.40) : const Color(0xFF38BDF8),
+                            color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.40) : const Color(0xFF38BDF8),
                           ),
                         ),
                         child: Text(
                           _formatSpotsCount(_maxCapacity),
                           style: TextStyle(
-                            color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                            color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
                           ),
@@ -1210,10 +1210,10 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
                   ),
                   SliderTheme(
                     data: SliderTheme.of(context).copyWith(
-                      activeTrackColor: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                      activeTrackColor: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                       inactiveTrackColor: isDark ? Colors.white.withValues(alpha: 0.18) : const Color(0xFFCBD5E1),
-                      thumbColor: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                      overlayColor: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.18),
+                      thumbColor: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
+                      overlayColor: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: 0.18),
                       thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9),
                       trackHeight: 4,
                     ),
@@ -1256,14 +1256,14 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
                           border: Border.all(
                             color: hasConflict
                                 ? const Color(0xFFF87171)
-                                : (isDark ? const Color(0xFF00E5FF) : Colors.white.withValues(alpha: 0.60)),
+                                : (isDark ? const Color(0xFF38BDF8) : Colors.white.withValues(alpha: 0.60)),
                             width: 1.4,
                           ),
                           boxShadow: [
                             BoxShadow(
                               color: (hasConflict
                                       ? const Color(0xFFEF4444)
-                                      : (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)))
+                                      : (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)))
                                   .withValues(alpha: isDark ? 0.30 : 0.20),
                               blurRadius: 14,
                               offset: const Offset(0, 3),
@@ -1305,7 +1305,7 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
                                           hasConflict
                                               ? LucideIcons.triangleAlert
                                               : (_isEditing ? LucideIcons.check : (_isRecurring ? LucideIcons.users : LucideIcons.sparkles)),
-                                          color: hasConflict ? Colors.white : (isDark ? const Color(0xFF00E5FF) : Colors.white),
+                                          color: hasConflict ? Colors.white : (isDark ? const Color(0xFF38BDF8) : Colors.white),
                                           size: 18,
                                         ),
                                         const SizedBox(width: 8),
@@ -1380,7 +1380,7 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
         borderSide: BorderSide(
-          color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+          color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
           width: 1.4,
         ),
       ),
@@ -1597,13 +1597,13 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: _updateEntireSeries
-              ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+              ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
               : (isDark ? Colors.white24 : const Color(0xFFCBD5E1)),
         ),
       ),
       child: Row(
         children: [
-          Icon(LucideIcons.repeat, size: 18, color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)),
+          Icon(LucideIcons.repeat, size: 18, color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -1629,7 +1629,7 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
           ),
           Switch.adaptive(
             value: _updateEntireSeries,
-            activeTrackColor: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+            activeTrackColor: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
             activeThumbColor: Colors.white,
             onChanged: (v) => setState(() => _updateEntireSeries = v),
           ),

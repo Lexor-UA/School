@@ -110,7 +110,7 @@ class _CoachChangesBannerState extends ConsumerState<CoachChangesBanner> {
                               Text(
                                 'coach.changes_history_upper'.tr(),
                                 style: TextStyle(
-                                  color: themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                  color: themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w800,
                                   letterSpacing: 1.2,
@@ -282,7 +282,7 @@ class _CoachChangesBannerState extends ConsumerState<CoachChangesBanner> {
                                 Text(
                                   'coach.recent_class_changes_upper'.tr(),
                                   style: TextStyle(
-                                    color: themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                    color: themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                     fontSize: 11,
                                     fontWeight: FontWeight.w800,
                                     letterSpacing: 1.2,
@@ -325,11 +325,11 @@ class _CoachChangesBannerState extends ConsumerState<CoachChangesBanner> {
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               color: themeConfig.isDark
-                                  ? const Color(0xFF00E5FF).withValues(alpha: 0.12)
+                                  ? const Color(0xFF38BDF8).withValues(alpha: 0.12)
                                   : const Color(0xFF0284C7).withValues(alpha: 0.10),
                               border: Border.all(
                                 color: themeConfig.isDark
-                                    ? const Color(0xFF00E5FF).withValues(alpha: 0.30)
+                                    ? const Color(0xFF38BDF8).withValues(alpha: 0.30)
                                     : const Color(0xFF0284C7).withValues(alpha: 0.25),
                               ),
                             ),
@@ -339,7 +339,7 @@ class _CoachChangesBannerState extends ConsumerState<CoachChangesBanner> {
                                 duration: const Duration(milliseconds: 250),
                                 child: Icon(
                                   LucideIcons.chevronDown,
-                                  color: themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                  color: themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                   size: 16,
                                 ),
                               ),
@@ -393,7 +393,7 @@ class _CoachChangesBannerState extends ConsumerState<CoachChangesBanner> {
                                   Text(
                                     _isExpanded ? 'coach.collapse'.tr() : 'coach.show_more_count'.tr(args: ['${activities.length}']),
                                     style: TextStyle(
-                                      color: themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                      color: themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w700,
                                       letterSpacing: 0.2,
@@ -403,7 +403,7 @@ class _CoachChangesBannerState extends ConsumerState<CoachChangesBanner> {
                                   Icon(
                                     _isExpanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
                                     size: 13,
-                                    color: themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                    color: themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                   ),
                                 ],
                               ),
@@ -419,12 +419,12 @@ class _CoachChangesBannerState extends ConsumerState<CoachChangesBanner> {
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5.5),
                               decoration: BoxDecoration(
                                 color: themeConfig.isDark
-                                    ? const Color(0xFF00E5FF).withValues(alpha: 0.10)
+                                    ? const Color(0xFF38BDF8).withValues(alpha: 0.10)
                                     : const Color(0xFFE0F2FE).withValues(alpha: 0.75),
                                 borderRadius: BorderRadius.circular(10),
                                 border: Border.all(
                                   color: themeConfig.isDark
-                                      ? const Color(0xFF00E5FF).withValues(alpha: 0.32)
+                                      ? const Color(0xFF38BDF8).withValues(alpha: 0.32)
                                       : const Color(0xFF0284C7).withValues(alpha: 0.35),
                                   width: 1.0,
                                 ),
@@ -442,7 +442,7 @@ class _CoachChangesBannerState extends ConsumerState<CoachChangesBanner> {
                                   Text(
                                     'coach.full_history'.tr(),
                                     style: TextStyle(
-                                      color: themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                      color: themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w700,
                                       letterSpacing: 0.2,
@@ -452,7 +452,7 @@ class _CoachChangesBannerState extends ConsumerState<CoachChangesBanner> {
                                   Icon(
                                     LucideIcons.arrowRight,
                                     size: 12,
-                                    color: themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                    color: themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                   ),
                                 ],
                               ),
@@ -507,9 +507,9 @@ class _CoachChangesBannerState extends ConsumerState<CoachChangesBanner> {
         badgeText = 'coach.act_badge_class_cancelled'.tr();
         break;
       default:
-        iconColor = themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7);
+        iconColor = themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
         badgeTextColor = themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
-        badgeBgColor = (themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+        badgeBgColor = (themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
             .withValues(alpha: themeConfig.isDark ? 0.22 : 0.12);
         iconData = LucideIcons.info;
         badgeText = 'coach.act_badge_change'.tr();
@@ -564,23 +564,31 @@ class _CoachChangesBannerState extends ConsumerState<CoachChangesBanner> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: badgeBgColor,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: iconColor.withValues(alpha: 0.45)),
-                      ),
-                      child: Text(
-                        badgeText,
-                        style: TextStyle(
-                          color: badgeTextColor,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.2,
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: badgeBgColor,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: iconColor.withValues(alpha: 0.45)),
+                        ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            badgeText,
+                            maxLines: 1,
+                            style: TextStyle(
+                              color: badgeTextColor,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.2,
+                            ),
+                          ),
                         ),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Text(
                       _formatTimeAgo(act.timestamp),
                       style: TextStyle(

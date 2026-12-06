@@ -7,9 +7,12 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:swimming_school_app/shared/widgets/animated_water_background.dart';
 import 'package:swimming_school_app/shared/widgets/water_particles.dart';
 import 'package:swimming_school_app/features/chat/providers/chat_providers.dart';
+import 'package:swimming_school_app/features/chat/repositories/chat_repository.dart';
+import 'package:swimming_school_app/features/chat/widgets/chat_load_older_button.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
 import 'package:swimming_school_app/shared/widgets/chat_date_divider.dart';
+import 'package:swimming_school_app/shared/widgets/premium_shimmer_skeleton.dart';
 import 'package:swimming_school_app/features/chat/utils/chat_image_helper.dart';
 import 'package:swimming_school_app/features/admin/presentation/widgets/admin_chat_header.dart';
 import 'package:swimming_school_app/features/admin/presentation/widgets/admin_chat_message_bubble.dart';
@@ -47,6 +50,7 @@ class _AdminChatScreenState extends ConsumerState<AdminChatScreen> {
   final ScrollController _scrollController = ScrollController();
   bool _isUploadingAttachment = false;
   bool _isSendingText = false;
+  String? _lastScrolledTailSignature;
 
   Future<void> _sendMessage() async {
     final text = _messageController.text.trim();
@@ -291,27 +295,49 @@ class _AdminChatScreenState extends ConsumerState<AdminChatScreen> {
                         );
                       }
 
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (_scrollController.hasClients) {
-                          _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
-                        }
-                      });
+                      final tailSig = '$_effectiveDialogId|${messages.last.id}|${messages.last.timestamp.microsecondsSinceEpoch}';
+                      if (_lastScrolledTailSignature != tailSig) {
+                        _lastScrolledTailSignature = tailSig;
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (_scrollController.hasClients) {
+                            _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+                          }
+                        });
+                      }
+
+                      final currentLimit = ref.watch(
+                        chatMessagesLimitControllerProvider.select(
+                          (limits) => limits[_effectiveDialogId] ?? ChatRepository.defaultMessagePageSize,
+                        ),
+                      );
+                      final canLoadOlder = messages.length >= currentLimit;
 
                       return ListView.builder(
                         controller: _scrollController,
                         padding: const EdgeInsets.all(20.0),
                         physics: const BouncingScrollPhysics(),
-                        itemCount: messages.length,
+                        itemCount: messages.length + (canLoadOlder ? 1 : 0),
                         itemBuilder: (context, index) {
-                          final msg = messages[index];
+                          if (canLoadOlder && index == 0) {
+                            return ChatLoadOlderButton(
+                              isDark: isDark,
+                              onPressed: () {
+                                ref
+                                    .read(chatMessagesLimitControllerProvider.notifier)
+                                    .loadMore(_effectiveDialogId);
+                              },
+                            );
+                          }
+                          final msgIdx = canLoadOlder ? index - 1 : index;
+                          final msg = messages[msgIdx];
                           final isMe = !widget.isMonitoring && msg.senderId == 'admin';
                           final timeString = "${msg.timestamp.hour.toString().padLeft(2, '0')}:${msg.timestamp.minute.toString().padLeft(2, '0')}";
-                          final showDateDivider = index == 0 || !ChatDateDivider.isSameDay(messages[index - 1].timestamp, msg.timestamp);
+                          final showDateDivider = msgIdx == 0 || !ChatDateDivider.isSameDay(messages[msgIdx - 1].timestamp, msg.timestamp);
                           final bubble = AdminChatMessageBubble(
                             msg: msg,
                             isMe: isMe,
                             time: timeString,
-                            index: index,
+                            index: msgIdx,
                             isDark: isDark,
                             currentTheme: currentTheme,
                             isMonitoring: widget.isMonitoring,
@@ -333,10 +359,10 @@ class _AdminChatScreenState extends ConsumerState<AdminChatScreen> {
                         },
                       );
                     },
-                    loading: () => Center(
-                      child: CircularProgressIndicator(
-                        color: isDark ? const Color(0xFF38BDF8) : currentTheme.accentPrimary,
-                      ),
+                    loading: () => PremiumListSkeleton(
+                      isDark: isDark,
+                      itemCount: 5,
+                      variant: SkeletonCardVariant.chat,
                     ),
                     error: (err, stack) => Center(
                       child: Text(

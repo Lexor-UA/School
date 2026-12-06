@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
@@ -164,7 +163,7 @@ class _AddChildSheetState extends ConsumerState<AddChildSheet> {
           data: (widget.isDark ? ThemeData.dark() : ThemeData.light()).copyWith(
             colorScheme: widget.isDark
                 ? const ColorScheme.dark(
-                    primary: Color(0xFF00E5FF),
+                    primary: Color(0xFF38BDF8),
                     onPrimary: Colors.black,
                     surface: Color(0xFF0F1E32),
                     onSurface: Colors.white,
@@ -287,9 +286,7 @@ class _AddChildSheetState extends ConsumerState<AddChildSheet> {
 
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-        child: Container(
+      child: Container(
           constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.88),
           padding: EdgeInsets.only(
             bottom: MediaQuery.of(context).viewInsets.bottom + math.max(MediaQuery.of(context).padding.bottom, 24),
@@ -436,7 +433,7 @@ class _AddChildSheetState extends ConsumerState<AddChildSheet> {
                       final bDate = _birthDates[index];
                       final age = bDate != null ? calculateAgeFromDate(bDate) : null;
                       final selectedColorHex = _selectedColors[index];
-                      final rawSelectedColor = Color(int.tryParse(selectedColorHex) ?? 0xFF00E5FF);
+                      final rawSelectedColor = Color(int.tryParse(selectedColorHex) ?? 0xFF38BDF8);
                       final selectedColor = isDark
                           ? rawSelectedColor
                           : AppThemeConfig.lightAzure.adaptColorForTheme(rawSelectedColor);
@@ -833,7 +830,6 @@ class _AddChildSheetState extends ConsumerState<AddChildSheet> {
             ],
           ),
         ),
-      ),
     );
   }
 }
@@ -908,7 +904,7 @@ class _EditChildSheetState extends ConsumerState<EditChildSheet> {
           data: (widget.isDark ? ThemeData.dark() : ThemeData.light()).copyWith(
             colorScheme: widget.isDark
                 ? const ColorScheme.dark(
-                    primary: Color(0xFF00E5FF),
+                    primary: Color(0xFF38BDF8),
                     onPrimary: Colors.black,
                     surface: Color(0xFF0F1E32),
                     onSurface: Colors.white,
@@ -1075,16 +1071,14 @@ class _EditChildSheetState extends ConsumerState<EditChildSheet> {
     final now = DateTime.now();
     final yearList = List.generate(16, (i) => now.year - 1 - i);
     final age = _birthDate != null ? calculateAgeFromDate(_birthDate!) : widget.child.currentAge;
-    final rawChildColor = Color(int.tryParse(_selectedColorHex) ?? 0xFF00E5FF);
+    final rawChildColor = Color(int.tryParse(_selectedColorHex) ?? 0xFF38BDF8);
     final childColor = isDark
         ? rawChildColor
         : AppThemeConfig.lightAzure.adaptColorForTheme(rawChildColor);
 
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-        child: Container(
+      child: Container(
           constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.88),
           padding: EdgeInsets.only(
             bottom: MediaQuery.of(context).viewInsets.bottom + math.max(MediaQuery.of(context).padding.bottom, 24),
@@ -1679,7 +1673,6 @@ class _EditChildSheetState extends ConsumerState<EditChildSheet> {
             ],
           ),
         ),
-      ),
     );
   }
 }

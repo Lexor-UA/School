@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
 import 'package:swimming_school_app/features/owner/controllers/owner_analytics_controller.dart';
+import 'package:swimming_school_app/features/subscription/models/subscription_package.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
 
 class OwnerRevenueChartSection extends StatelessWidget {
@@ -140,7 +141,7 @@ class OwnerRevenueChartSection extends StatelessWidget {
           borderRadius: BorderRadius.circular(26),
           border: Border.all(
             color: isDark
-                ? const Color(0xFF00E5FF).withValues(alpha: 0.25)
+                ? const Color(0xFF38BDF8).withValues(alpha: 0.25)
                 : const Color(0xFFBAE6FD),
             width: 1.1,
           ),
@@ -196,7 +197,7 @@ class OwnerRevenueChartSection extends StatelessWidget {
                               color: isSelected
                                   ? (isDark
                                         ? const Color(
-                                            0xFF00E5FF,
+                                            0xFF38BDF8,
                                           ).withValues(alpha: 0.20)
                                         : const Color(
                                             0xFF0284C7,
@@ -206,7 +207,7 @@ class OwnerRevenueChartSection extends StatelessWidget {
                               border: Border.all(
                                 color: isSelected
                                     ? (isDark
-                                          ? const Color(0xFF00E5FF)
+                                          ? const Color(0xFF38BDF8)
                                           : const Color(0xFF0284C7))
                                     : Colors.transparent,
                               ),
@@ -216,7 +217,7 @@ class OwnerRevenueChartSection extends StatelessWidget {
                               style: TextStyle(
                                 color: isSelected
                                     ? (isDark
-                                          ? const Color(0xFF00E5FF)
+                                          ? const Color(0xFF38BDF8)
                                           : const Color(0xFF0284C7))
                                     : (isDark
                                           ? const Color(0xFF94A3B8)
@@ -368,7 +369,7 @@ class OwnerRevenueBreakdownSection extends StatelessWidget {
           borderRadius: BorderRadius.circular(24),
           border: Border.all(
             color: isDark
-                ? const Color(0xFF00E5FF).withValues(alpha: 0.25)
+                ? const Color(0xFF38BDF8).withValues(alpha: 0.25)
                 : const Color(0xFFBAE6FD),
             width: 1.1,
           ),
@@ -410,7 +411,7 @@ class OwnerRevenueBreakdownSection extends StatelessWidget {
               value: childPercent,
               amount: childAmountStr,
               gradient: themeConfig.isDark
-                  ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                  ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                   : const [Color(0xFF0284C7), Color(0xFF0369A1)],
             ),
             const SizedBox(height: 14),
@@ -562,12 +563,22 @@ class OwnerLiveActivitySection extends StatelessWidget {
           )
         else
           ...analytics.recentTransactions.take(4).map((tx) {
-            final title = '${tx.clientName}: ${tx.packageName}';
+            final langCode = context.locale.languageCode;
+            final localizedPkg = SubscriptionPackageCatalog.localizeServiceName(
+              tx.packageName,
+              langCode,
+            );
+            final title = '${tx.clientName}: $localizedPkg';
+            final effectiveSym = (tx.currencySymbol == 'грн' &&
+                    langCode != 'uk' &&
+                    langCode != 'ru')
+                ? '₴'
+                : tx.currencySymbol;
             return _buildActivityItem(
               icon: LucideIcons.arrowDownCircle,
               title: title,
               amount:
-                  '+ ${tx.currencySymbol == '€' ? '€ ' : ''}${tx.amount.toStringAsFixed(0)}${tx.currencySymbol != '€' ? ' ${tx.currencySymbol}' : ''}',
+                  '+ ${effectiveSym == '€' ? '€ ' : ''}${tx.amount.toStringAsFixed(0)}${effectiveSym != '€' ? ' $effectiveSym' : ''}',
               color: const Color(0xFF10B981),
               flagEmoji: tx.branchId == 'vienna' ? '🇦🇹' : '🇺🇦',
             );
@@ -703,7 +714,7 @@ class SplineChartPainter extends CustomPainter {
     final double h = size.height;
 
     final lineColor = isDark
-        ? const Color(0xFF00E5FF)
+        ? const Color(0xFF38BDF8)
         : const Color(0xFF0284C7);
 
     final paint = Paint()
@@ -734,7 +745,7 @@ class SplineChartPainter extends CustomPainter {
     }
 
     if (isDark) {
-      canvas.drawShadow(path, const Color(0xFF00E5FF), 15, true);
+      canvas.drawShadow(path, const Color(0xFF38BDF8), 12, true);
     } else {
       canvas.drawShadow(
         path,
@@ -759,8 +770,8 @@ class SplineChartPainter extends CustomPainter {
         end: Alignment.bottomCenter,
         colors: isDark
             ? [
-                const Color(0xFF00E5FF).withValues(alpha: 0.30),
-                const Color(0xFF00E5FF).withValues(alpha: 0.0),
+                const Color(0xFF38BDF8).withValues(alpha: 0.24),
+                const Color(0xFF38BDF8).withValues(alpha: 0.0),
               ]
             : [
                 const Color(0xFF0284C7).withValues(alpha: 0.18),
@@ -778,8 +789,8 @@ class SplineChartPainter extends CustomPainter {
 
       if (isSelected) {
         final haloPaint = Paint()
-          ..color = (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-              .withValues(alpha: 0.35);
+          ..color = (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
+              .withValues(alpha: 0.30);
         canvas.drawCircle(offset, 9, haloPaint);
       }
 
@@ -823,7 +834,7 @@ class SplineChartPainter extends CustomPainter {
           TextSpan(
             text: sel.amountLabel,
             style: TextStyle(
-              color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+              color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
               fontSize: 11,
               fontWeight: FontWeight.w900,
             ),
@@ -861,7 +872,7 @@ class SplineChartPainter extends CustomPainter {
         ..color = isDark ? const Color(0xFF0A1E34) : Colors.white;
       final borderPaint = Paint()
         ..color = isDark
-            ? const Color(0xFF00E5FF).withValues(alpha: 0.50)
+            ? const Color(0xFF38BDF8).withValues(alpha: 0.50)
             : const Color(0xFFBAE6FD)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.0;

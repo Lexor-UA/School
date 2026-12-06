@@ -229,7 +229,7 @@ class PushNotificationService {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(
-            color: const Color(0xFF00E5FF).withValues(alpha: 0.45),
+            color: const Color(0xFF38BDF8).withValues(alpha: 0.45),
             width: 1.2,
           ),
         ),
@@ -245,12 +245,12 @@ class PushNotificationService {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF00E5FF).withValues(alpha: 0.14),
+                  color: const Color(0xFF38BDF8).withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(
                   Icons.notifications_active_rounded,
-                  color: Color(0xFF00E5FF),
+                  color: Color(0xFF38BDF8),
                   size: 20,
                 ),
               ),

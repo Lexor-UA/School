@@ -7,6 +7,7 @@ import 'package:swimming_school_app/features/auth/controllers/auth_controller.da
 import 'package:swimming_school_app/features/chat/models/chat_dialog.dart';
 import 'package:swimming_school_app/features/chat/providers/chat_providers.dart';
 import 'package:swimming_school_app/features/parent/presentation/parent_chat_screen.dart';
+import 'package:swimming_school_app/shared/widgets/premium_shimmer_skeleton.dart';
 
 void showCoachDialogsSheet(BuildContext context) {
   showModalBottomSheet(
@@ -114,15 +115,15 @@ class _CoachDialogsSheetState extends ConsumerState<CoachDialogsSheet> {
                             gradient: LinearGradient(
                               colors: isLight
                                   ? const [Color(0xFF0284C7), Color(0xFF0369A1)]
-                                  : const [Color(0xFF00E5FF), Color(0xFF0077B6)],
+                                  : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
                             borderRadius: BorderRadius.circular(14),
                             boxShadow: [
                               BoxShadow(
-                                color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
-                                    .withValues(alpha: isLight ? 0.22 : 0.35),
+                                color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8))
+                                    .withValues(alpha: isLight ? 0.22 : 0.26),
                                 blurRadius: 10,
                                 offset: const Offset(0, 2),
                               ),
@@ -201,15 +202,19 @@ class _CoachDialogsSheetState extends ConsumerState<CoachDialogsSheet> {
                   // List of Dialogs
                   Expanded(
                     child: coachId.isEmpty
-                        ? const Center(child: CircularProgressIndicator())
+                        ? PremiumListSkeleton(
+                            isDark: !isLight,
+                            itemCount: 3,
+                            variant: SkeletonCardVariant.directory,
+                          )
                         : StreamBuilder<List<ChatDialog>>(
                             stream: ref.watch(chatRepositoryProvider).streamCoachDialogs(coachId),
                             builder: (context, snapshot) {
                               if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
-                                return Center(
-                                  child: CircularProgressIndicator(
-                                    color: isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF),
-                                  ),
+                                return PremiumListSkeleton(
+                                  isDark: !isLight,
+                                  itemCount: 3,
+                                  variant: SkeletonCardVariant.directory,
                                 );
                               }
 
@@ -283,7 +288,7 @@ class _CoachDialogsSheetState extends ConsumerState<CoachDialogsSheet> {
               ? LinearGradient(
                   colors: isLight
                       ? const [Color(0xFF0284C7), Color(0xFF0369A1)]
-                      : const [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                      : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 )
@@ -301,8 +306,8 @@ class _CoachDialogsSheetState extends ConsumerState<CoachDialogsSheet> {
           boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
-                        .withValues(alpha: isLight ? 0.22 : 0.35),
+                    color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8))
+                        .withValues(alpha: isLight ? 0.22 : 0.26),
                     blurRadius: 8,
                     offset: const Offset(0, 2),
                   ),
@@ -376,15 +381,15 @@ class _CoachDialogsSheetState extends ConsumerState<CoachDialogsSheet> {
                         gradient: LinearGradient(
                           colors: isLight
                               ? const [Color(0xFF0284C7), Color(0xFF0369A1)]
-                              : const [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                              : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
                         shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(
-                            color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
-                                .withValues(alpha: isLight ? 0.22 : 0.35),
+                            color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8))
+                                .withValues(alpha: isLight ? 0.22 : 0.26),
                             blurRadius: 8,
                             offset: const Offset(0, 2),
                           ),
@@ -509,14 +514,14 @@ class _CoachDialogsSheetState extends ConsumerState<CoachDialogsSheet> {
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: hasUnread
-              ? (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
+              ? (isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8))
               : (isLight ? const Color(0xFFBAE6FD) : const Color(0xFF1E4570)),
           width: hasUnread ? 1.5 : 1.0,
         ),
         boxShadow: [
           BoxShadow(
             color: hasUnread
-                ? (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF)).withValues(alpha: 0.18)
+                ? (isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8)).withValues(alpha: 0.18)
                 : (isLight ? const Color(0xFF0284C7).withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.25)),
             blurRadius: 10,
             offset: const Offset(0, 3),
@@ -563,7 +568,7 @@ class _CoachDialogsSheetState extends ConsumerState<CoachDialogsSheet> {
                           colors: isLight
                               ? const [Color(0xFF0284C7), Color(0xFF0369A1)]
                               : [
-                                  const Color(0xFF00E5FF),
+                                  const Color(0xFF38BDF8),
                                   dialog.childName != null ? const Color(0xFF0284C7) : const Color(0xFF0077B6),
                                 ],
                           begin: Alignment.topLeft,
@@ -572,7 +577,7 @@ class _CoachDialogsSheetState extends ConsumerState<CoachDialogsSheet> {
                         shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(
-                            color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
+                            color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8))
                                 .withValues(alpha: isLight ? 0.22 : 0.30),
                             blurRadius: 8,
                             offset: const Offset(0, 2),
@@ -615,7 +620,7 @@ class _CoachDialogsSheetState extends ConsumerState<CoachDialogsSheet> {
                                 _formatTime(dialog.lastMessageTime),
                                 style: TextStyle(
                                   color: hasUnread
-                                      ? (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
+                                      ? (isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8))
                                       : (isLight ? const Color(0xFF94A3B8) : Colors.white54),
                                   fontSize: 11,
                                   fontWeight: hasUnread ? FontWeight.w800 : FontWeight.w500,
@@ -660,14 +665,14 @@ class _CoachDialogsSheetState extends ConsumerState<CoachDialogsSheet> {
                           gradient: LinearGradient(
                             colors: isLight
                                 ? const [Color(0xFF0284C7), Color(0xFF0369A1)]
-                                : const [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                                : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                           ),
                           borderRadius: BorderRadius.circular(12),
                           boxShadow: [
                             BoxShadow(
-                              color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
+                              color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8))
                                   .withValues(alpha: isLight ? 0.25 : 0.45),
                               blurRadius: 6,
                             ),

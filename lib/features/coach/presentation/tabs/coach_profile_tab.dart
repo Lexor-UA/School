@@ -15,6 +15,7 @@ import '../coach_dashboard.dart';
 import '../coach_journal_screen.dart';
 import 'package:swimming_school_app/features/coach/controllers/coach_rating_controller.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
+import 'package:swimming_school_app/features/subscription/models/subscription_package.dart';
 
 void _confirmCoachLogout(BuildContext context, WidgetRef ref) => confirmCoachLogout(context, ref);
 
@@ -161,7 +162,7 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
       backgroundColor: Colors.transparent,
       body: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(14, 8, 14, 76),
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 100),
         child: Column(
           children: [
             RepaintBoundary(child: _buildIdentityCard(user)),
@@ -292,13 +293,13 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
                               gradient: LinearGradient(
                                 colors: _isLight
                                     ? const [Color(0xFF0284C7), Color(0xFF0369A1)]
-                                    : const [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                                    : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                               ),
                               shape: BoxShape.circle,
                               boxShadow: [
                                 BoxShadow(
-                                  color: (_isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
-                                      .withValues(alpha: _isLight ? 0.22 : 0.35),
+                                  color: (_isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8))
+                                      .withValues(alpha: _isLight ? 0.22 : 0.28),
                                   blurRadius: 6,
                                 ),
                               ],
@@ -309,12 +310,19 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
                           Expanded(
                             child: Row(
                               children: [
-                                Text(
-                                  'coach.chat_admin'.tr(),
-                                  style: TextStyle(
-                                    color: _isLight ? const Color(0xFF0F172A) : Colors.white,
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 13.5,
+                                Flexible(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      'coach.chat_admin'.tr(),
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                        color: _isLight ? const Color(0xFF0F172A) : Colors.white,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 13.5,
+                                      ),
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: 6),
@@ -340,7 +348,7 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
                           ),
                           Icon(
                             LucideIcons.chevronRight,
-                            color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF),
+                            color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8),
                             size: 15,
                           ),
                         ],
@@ -375,13 +383,13 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
                               gradient: LinearGradient(
                                 colors: _isLight
                                     ? const [Color(0xFF0284C7), Color(0xFF0369A1)]
-                                    : const [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                                    : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                               ),
                               shape: BoxShape.circle,
                               boxShadow: [
                                 BoxShadow(
-                                  color: (_isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
-                                      .withValues(alpha: _isLight ? 0.22 : 0.35),
+                                  color: (_isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8))
+                                      .withValues(alpha: _isLight ? 0.22 : 0.28),
                                   blurRadius: 6,
                                 ),
                               ],
@@ -419,15 +427,15 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
                                 gradient: LinearGradient(
                                   colors: _isLight
                                       ? const [Color(0xFF0284C7), Color(0xFF0369A1)]
-                                      : const [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                                      : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
                                 ),
                                 borderRadius: BorderRadius.circular(10),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: (_isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
-                                        .withValues(alpha: _isLight ? 0.25 : 0.45),
+                                    color: (_isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8))
+                                        .withValues(alpha: _isLight ? 0.25 : 0.30),
                                     blurRadius: 8,
                                   ),
                                 ],
@@ -445,7 +453,7 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
                           ],
                           Icon(
                             LucideIcons.chevronRight,
-                            color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF),
+                            color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8),
                             size: 15,
                           ),
                         ],
@@ -459,12 +467,17 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
   }
 
   Widget _buildTodayMissionCard(GroupClass upcomingClass, BuildContext context) {
+    final langCode = context.locale.languageCode;
     final durationMins = upcomingClass.endTime.difference(upcomingClass.startTime).inMinutes;
     final cleanTitle = upcomingClass.title.replaceFirst(
       RegExp(r'^(\u0406\u043d\u0434\u0438\u0432\u0456\u0434\u0443\u0430\u043b\u044c\u043d\u0435|\u0413\u0440\u0443\u043f\u043e\u0432\u0435|\u0421\u043f\u043b\u0456\u0442)\s*\u0442\u0440\u0435\u043d\u0443\u0432\u0430\u043d\u043d\u044f:\s*', caseSensitive: false),
       '',
     ).trim();
     final displayTitle = cleanTitle.isNotEmpty ? cleanTitle : upcomingClass.title;
+    final localized = upcomingClass.localizedTitle(langCode);
+    final cleanedLocalized = (localized != upcomingClass.title)
+        ? localized
+        : SubscriptionPackageCatalog.localizeServiceName(displayTitle, langCode);
 
     return Container(
       width: double.infinity,
@@ -539,7 +552,7 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        displayTitle,
+                        cleanedLocalized,
                         style: TextStyle(
                           color: _isLight ? const Color(0xFF0F172A) : Colors.white,
                           fontSize: 12,
@@ -548,9 +561,9 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
                       ),
                       const SizedBox(height: 1),
                       Text(
-                        '${upcomingClass.category} • ${upcomingClass.attendedChildIds.length}/${upcomingClass.maxCapacity} ${'coach.marked_short'.tr()}',
+                        '${upcomingClass.localizedCategory(langCode)} • ${upcomingClass.attendedChildIds.length}/${upcomingClass.maxCapacity} ${'coach.marked_short'.tr()}',
                         style: TextStyle(
-                          color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF),
+                          color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8),
                           fontSize: 9.5,
                           fontWeight: FontWeight.w700,
                         ),
@@ -575,13 +588,13 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
                         gradient: LinearGradient(
                           colors: _isLight
                               ? const [Color(0xFF0284C7), Color(0xFF0369A1)]
-                              : const [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                              : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                         ),
                         borderRadius: BorderRadius.circular(8),
                         boxShadow: [
                           BoxShadow(
-                            color: (_isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
-                                .withValues(alpha: _isLight ? 0.22 : 0.30),
+                            color: (_isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8))
+                                .withValues(alpha: _isLight ? 0.22 : 0.24),
                             blurRadius: 5,
                           ),
                         ],
@@ -731,14 +744,14 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
                   gradient: LinearGradient(
                     colors: _isLight
                         ? const [Color(0xFF0284C7), Color(0xFF0369A1)]
-                        : const [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                        : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: (_isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
-                          .withValues(alpha: _isLight ? 0.35 : 0.45),
+                      color: (_isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8))
+                          .withValues(alpha: _isLight ? 0.35 : 0.32),
                       blurRadius: 12,
                       spreadRadius: 1,
                     ),
@@ -809,7 +822,7 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
                   children: [
                     Icon(
                       LucideIcons.shieldCheck,
-                      color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF),
+                      color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8),
                       size: 13,
                     ),
                     Text(
@@ -884,7 +897,7 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
             child: Icon(
               _isLight ? LucideIcons.sun : LucideIcons.moon,
               size: 15.5,
-              color: _isLight ? const Color(0xFFD97706) : const Color(0xFF00E5FF),
+              color: _isLight ? const Color(0xFFD97706) : const Color(0xFF38BDF8),
             ),
           ),
         ),
@@ -1020,7 +1033,7 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
                               Text(
                                 _currencyLabel,
                                 style: TextStyle(
-                                  color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF),
+                                  color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8),
                                   fontSize: 14.5,
                                   fontWeight: FontWeight.w900,
                                 ),
@@ -1030,7 +1043,7 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
                                 onTap: () => setState(() => _isIncomeHidden = !_isIncomeHidden),
                                 child: Icon(
                                   _isIncomeHidden ? LucideIcons.eyeOff : LucideIcons.eye,
-                                  color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF),
+                                  color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8),
                                   size: 15,
                                 ),
                               ),
@@ -1066,7 +1079,7 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
                             gradient: LinearGradient(
                               colors: _isLight
                                   ? const [Color(0xFF0284C7), Color(0xFF0369A1)]
-                                  : const [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                                  : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                             ),
                             borderRadius: BorderRadius.circular(10),
                             boxShadow: [
@@ -1176,7 +1189,7 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
                 ? LinearGradient(
                     colors: _isLight
                         ? const [Color(0xFF0284C7), Color(0xFF0369A1)]
-                        : const [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                        : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   )
@@ -1255,7 +1268,7 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
             icon: LucideIcons.users,
             count: conductedGroup,
             sum: conductedGroupSum,
-            accentColor: _isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF),
+            accentColor: _isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8),
             secondaryColor: _isLight ? const Color(0xFF0369A1) : const Color(0xFF0284C7),
             currencyFormat: currencyFormat,
           ),
@@ -1470,26 +1483,24 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
                     ),
                     const SizedBox(height: 12),
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          children: [
-                            Icon(
-                              LucideIcons.receipt,
-                              color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF),
-                              size: 20,
-                            ),
-                            const SizedBox(width: 10),
-                            Text(
-                              'coach.salary_breakdown_title'.tr(),
-                              style: TextStyle(
-                                color: _isLight ? const Color(0xFF0F172A) : Colors.white,
-                                fontSize: 17,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                          ],
+                        Icon(
+                          LucideIcons.receipt,
+                          color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8),
+                          size: 20,
                         ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'coach.salary_breakdown_title'.tr(),
+                            style: TextStyle(
+                              color: _isLight ? const Color(0xFF0F172A) : Colors.white,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
                         GestureDetector(
                           onTap: () => Navigator.pop(ctx),
                           child: Container(
@@ -1562,7 +1573,7 @@ class _CoachProfileTabState extends ConsumerState<CoachProfileTab> {
                           } else {
                             typeLabel = 'coach.type_group'.tr();
                             earned = rateGroup;
-                            typeColor = _isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF);
+                            typeColor = _isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8);
                           }
 
                           return Container(

@@ -195,7 +195,7 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
     const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
     final rand = Random.secure();
     final generated = List.generate(
-      6,
+      10,
       (_) => chars[rand.nextInt(chars.length)],
     ).join();
     setState(() {
@@ -292,7 +292,17 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
 
       await db.collection('users').doc(docId).set(staffData);
       if (isCoach) {
-        await db.collection('coaches').doc(docId).set(staffData);
+        // Public /coaches doc stores only display/routing info (no phone, loginId, or rates)
+        await db.collection('coaches').doc(docId).set({
+          'id': docId,
+          'name': name,
+          'role': 'coach',
+          'branchId': _selectedBranchId,
+          'branchIds': [_selectedBranchId],
+          'organizationId': selectedBranch?.organizationId ?? 'cityswim',
+          'avatarUrl': avatarUrl,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
       }
       await AuthGatewayClient.manageCredentials(
         targetUserId: docId,
@@ -391,7 +401,7 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
     final isCoach = _selectedRole == 'coach';
     final currencySymbol = selectedBranch.currencySymbol;
     final accentColor = isCoach
-        ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+        ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
         : (isDark ? const Color(0xFF10B981) : const Color(0xFF059669));
 
     return RepaintBoundary(
@@ -528,7 +538,7 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
                               label: 'owner.role_coach'.tr(),
                               icon: LucideIcons.waves,
                               color: isDark
-                                  ? const Color(0xFF00E5FF)
+                                  ? const Color(0xFF38BDF8)
                                   : const Color(0xFF0284C7),
                               isDark: isDark,
                               onTap: () => _onRoleChanged('coach'),
@@ -650,54 +660,60 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
-                              children: [
-                                Icon(
-                                  LucideIcons.keyRound,
-                                  color: accentColor,
-                                  size: 18,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    alignment: Alignment.centerLeft,
-                                    child: Text(
-                                      'owner.staff.credentials_title'.tr(),
-                                      maxLines: 1,
+                            SizedBox(
+                              width: double.infinity,
+                              child: Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 8,
+                                runSpacing: 6,
+                                children: [
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        LucideIcons.keyRound,
+                                        color: accentColor,
+                                        size: 18,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Flexible(
+                                        child: Text(
+                                          'owner.staff.credentials_title'.tr(),
+                                          style: TextStyle(
+                                            color: isDark
+                                                ? Colors.white
+                                                : const Color(0xFF0F172A),
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w900,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  TextButton.icon(
+                                    style: TextButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                      minimumSize: Size.zero,
+                                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                    ),
+                                    onPressed: _generateRandomPassword,
+                                    icon: Icon(
+                                      LucideIcons.sparkles,
+                                      size: 14,
+                                      color: accentColor,
+                                    ),
+                                    label: Text(
+                                      'owner.staff.generate_password_btn'.tr(),
                                       style: TextStyle(
-                                        color: isDark
-                                            ? Colors.white
-                                            : const Color(0xFF0F172A),
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w900,
+                                        color: accentColor,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
                                       ),
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: 6),
-                                TextButton.icon(
-                                  style: TextButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                    minimumSize: Size.zero,
-                                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                  ),
-                                  onPressed: _generateRandomPassword,
-                                  icon: Icon(
-                                    LucideIcons.sparkles,
-                                    size: 14,
-                                    color: accentColor,
-                                  ),
-                                  label: Text(
-                                    'owner.staff.generate_password_btn'.tr(),
-                                    style: TextStyle(
-                                      color: accentColor,
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                             const SizedBox(height: 10),
                             _buildInputField(
@@ -820,16 +836,16 @@ class _OwnerAddStaffSheetState extends ConsumerState<OwnerAddStaffSheet> {
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: Colors.redAccent.withValues(alpha: 0.12),
+                            color: const Color(0xFFE11D48).withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: Colors.redAccent.withValues(alpha: 0.35),
+                              color: const Color(0xFFE11D48).withValues(alpha: 0.35),
                             ),
                           ),
                           child: Text(
                             _errorMessage!,
                             style: const TextStyle(
-                              color: Colors.redAccent,
+                              color: Color(0xFFFB7185),
                               fontSize: 13,
                             ),
                           ),
@@ -1407,56 +1423,62 @@ class _OwnerSelfCredentialsSheetState
                   ),
                 ),
                 const SizedBox(height: 12),
-                Row(
-                  children: [
-                    TextButton.icon(
-                      onPressed: _generatePassword,
-                      icon: const Icon(
-                        LucideIcons.sparkles,
-                        size: 15,
-                        color: amberColor,
-                      ),
-                      label: Text(
-                        'owner.staff.generate_password_btn'.tr(),
-                        style: const TextStyle(
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      TextButton.icon(
+                        onPressed: _generatePassword,
+                        icon: const Icon(
+                          LucideIcons.sparkles,
+                          size: 15,
                           color: amberColor,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
+                        ),
+                        label: Text(
+                          'owner.staff.generate_password_btn'.tr(),
+                          style: const TextStyle(
+                            color: amberColor,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
-                    ),
-                    const Spacer(),
-                    TextButton.icon(
-                      onPressed: () {
-                        setState(() {
-                          _loginController.text = 'owner';
-                          _passwordController.text = '1';
-                        });
-                      },
-                      icon: Icon(
-                        LucideIcons.rotateCcw,
-                        size: 14,
-                        color: isDark ? Colors.white60 : const Color(0xFF475569),
-                      ),
-                      label: Text(
-                        'owner.staff.reset_password_1_btn'.tr(),
-                        style: TextStyle(
-                          color: isDark
-                              ? Colors.white70
-                              : const Color(0xFF475569),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
+                      TextButton.icon(
+                        onPressed: () {
+                          setState(() {
+                            _loginController.text = 'owner';
+                            _passwordController.text = '1';
+                          });
+                        },
+                        icon: Icon(
+                          LucideIcons.rotateCcw,
+                          size: 14,
+                          color: isDark ? Colors.white60 : const Color(0xFF475569),
+                        ),
+                        label: Text(
+                          'owner.staff.reset_password_1_btn'.tr(),
+                          style: TextStyle(
+                            color: isDark
+                                ? Colors.white70
+                                : const Color(0xFF475569),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 if (_errorMessage != null) ...[
                   const SizedBox(height: 10),
                   Text(
                     _errorMessage!,
                     style: const TextStyle(
-                      color: Colors.redAccent,
+                      color: Color(0xFFFB7185),
                       fontSize: 12.5,
                     ),
                   ),

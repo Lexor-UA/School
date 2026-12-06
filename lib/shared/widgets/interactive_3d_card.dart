@@ -33,7 +33,8 @@ class Interactive3DCard extends StatefulWidget {
   State<Interactive3DCard> createState() => _Interactive3DCardState();
 }
 
-class _Interactive3DCardState extends State<Interactive3DCard> with SingleTickerProviderStateMixin {
+class _Interactive3DCardState extends State<Interactive3DCard>
+    with SingleTickerProviderStateMixin {
   late AnimationController _springController;
   late Animation<Offset> _springAnimation;
 
@@ -49,17 +50,14 @@ class _Interactive3DCardState extends State<Interactive3DCard> with SingleTicker
       duration: widget.springDuration,
     );
 
-    _springAnimation = Tween<Offset>(
-      begin: Offset.zero,
-      end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _springController,
-      curve: Curves.easeOutBack,
-    ))..addListener(() {
-        setState(() {
-          _currentTilt = _springAnimation.value;
+    _springAnimation =
+        Tween<Offset>(begin: Offset.zero, end: Offset.zero).animate(
+          CurvedAnimation(parent: _springController, curve: Curves.easeOutBack),
+        )..addListener(() {
+          setState(() {
+            _currentTilt = _springAnimation.value;
+          });
         });
-      });
   }
 
   @override
@@ -104,8 +102,14 @@ class _Interactive3DCardState extends State<Interactive3DCard> with SingleTicker
     if (width <= 0 || height <= 0) return;
 
     // Convert to normalized space: (-1.0, -1.0) top-left, (1.0, 1.0) bottom-right
-    final normalizedX = ((localPosition.dx / width) * 2.0 - 1.0).clamp(-1.0, 1.0);
-    final normalizedY = ((localPosition.dy / height) * 2.0 - 1.0).clamp(-1.0, 1.0);
+    final normalizedX = ((localPosition.dx / width) * 2.0 - 1.0).clamp(
+      -1.0,
+      1.0,
+    );
+    final normalizedY = ((localPosition.dy / height) * 2.0 - 1.0).clamp(
+      -1.0,
+      1.0,
+    );
 
     setState(() {
       _currentTilt = Offset(normalizedX, normalizedY);
@@ -113,13 +117,10 @@ class _Interactive3DCardState extends State<Interactive3DCard> with SingleTicker
   }
 
   void _releaseSpring() {
-    _springAnimation = Tween<Offset>(
-      begin: _currentTilt,
-      end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _springController,
-      curve: Curves.easeOutBack,
-    ));
+    _springAnimation = Tween<Offset>(begin: _currentTilt, end: Offset.zero)
+        .animate(
+          CurvedAnimation(parent: _springController, curve: Curves.easeOutBack),
+        );
 
     _springController.forward(from: 0.0);
   }
@@ -131,14 +132,22 @@ class _Interactive3DCardState extends State<Interactive3DCard> with SingleTicker
     return LayoutBuilder(
       builder: (context, constraints) {
         final isDark = Theme.of(context).brightness == Brightness.dark;
-        final baseShadowColor = widget.shadowColor ??
+        final baseShadowColor =
+            widget.shadowColor ??
             (isDark
                 ? Colors.black.withValues(alpha: _isInteracting ? 0.45 : 0.28)
-                : const Color(0xFF003B73).withValues(alpha: _isInteracting ? 0.20 : 0.12));
-        final baseGlowColor = widget.glowColor ??
+                : const Color(
+                    0xFF003B73,
+                  ).withValues(alpha: _isInteracting ? 0.20 : 0.12));
+        final baseGlowColor =
+            widget.glowColor ??
             (isDark
-                ? const Color(0xFF00E5FF).withValues(alpha: _isInteracting ? 0.22 : 0.10)
-                : const Color(0xFF0284C7).withValues(alpha: _isInteracting ? 0.12 : 0.05));
+                ? const Color(
+                    0xFF38BDF8,
+                  ).withValues(alpha: _isInteracting ? 0.22 : 0.10)
+                : const Color(
+                    0xFF0284C7,
+                  ).withValues(alpha: _isInteracting ? 0.12 : 0.05));
 
         final rotX = -_currentTilt.dy * widget.maxTiltAngle;
         final rotY = _currentTilt.dx * widget.maxTiltAngle;
@@ -156,44 +165,47 @@ class _Interactive3DCardState extends State<Interactive3DCard> with SingleTicker
 
         return RawGestureDetector(
           gestures: <Type, GestureRecognizerFactory>{
-            Card3DGestureRecognizer: GestureRecognizerFactoryWithHandlers<Card3DGestureRecognizer>(
-              () => Card3DGestureRecognizer(),
-              (Card3DGestureRecognizer instance) {
-                instance.onDown = (loc) => _onInteractionStart(loc, constraints);
-                instance.onUpdate = (loc) => _onInteractionUpdate(loc, constraints);
-                instance.onUp = _onInteractionEnd;
-                instance.onCancel = _onInteractionEnd;
-                instance.onTap = widget.onTap;
-              },
-            ),
+            Card3DGestureRecognizer:
+                GestureRecognizerFactoryWithHandlers<Card3DGestureRecognizer>(
+                  () => Card3DGestureRecognizer(),
+                  (Card3DGestureRecognizer instance) {
+                    instance.onDown = (loc) =>
+                        _onInteractionStart(loc, constraints);
+                    instance.onUpdate = (loc) =>
+                        _onInteractionUpdate(loc, constraints);
+                    instance.onUp = _onInteractionEnd;
+                    instance.onCancel = _onInteractionEnd;
+                    instance.onTap = widget.onTap;
+                  },
+                ),
           },
           behavior: HitTestBehavior.opaque,
           child: MouseRegion(
             onHover: (e) => _onHover(e.localPosition, constraints),
             onExit: (_) => _onHoverExit(),
             child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  curve: Curves.easeOut,
-                  decoration: BoxDecoration(
-                    borderRadius: radius,
-                    boxShadow: [
-                      BoxShadow(
-                        color: baseShadowColor,
-                        blurRadius: shadowBlur,
-                        offset: Offset(shadowDx, shadowDy),
-                        spreadRadius: _isInteracting ? 2.0 : -2.0,
-                      ),
-                      BoxShadow(
-                        color: baseGlowColor,
-                        blurRadius: 28,
-                        offset: Offset(shadowDx * 0.5, shadowDy * 0.5),
-                      ),
-                    ],
+              duration: const Duration(milliseconds: 150),
+              curve: Curves.easeOut,
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                boxShadow: [
+                  BoxShadow(
+                    color: baseShadowColor,
+                    blurRadius: shadowBlur,
+                    offset: Offset(shadowDx, shadowDy),
+                    spreadRadius: _isInteracting ? 2.0 : -2.0,
                   ),
-                  child: Transform(
-                    transform: matrix,
-                    alignment: FractionalOffset.center,
-                    child: ClipRRect(
+                  BoxShadow(
+                    color: baseGlowColor,
+                    blurRadius: 28,
+                    offset: Offset(shadowDx * 0.5, shadowDy * 0.5),
+                  ),
+                ],
+              ),
+              child: Transform(
+                transform: matrix,
+                alignment: FractionalOffset.center,
+                child: ClipRRect(
                   borderRadius: radius,
                   child: Stack(
                     children: [
@@ -223,7 +235,12 @@ class _Interactive3DCardState extends State<Interactive3DCard> with SingleTicker
                               borderRadius: radius,
                               border: Border.all(
                                 color: Colors.white.withValues(
-                                  alpha: 0.18 + (_currentTilt.distance * 0.18).clamp(0.0, 0.35),
+                                  alpha:
+                                      0.18 +
+                                      (_currentTilt.distance * 0.18).clamp(
+                                        0.0,
+                                        0.35,
+                                      ),
                                 ),
                                 width: 1.2,
                               ),
@@ -289,7 +306,7 @@ class _HoloFoilPainter extends CustomPainter {
     final colors = [
       Colors.purpleAccent.withValues(alpha: intensity * 0.7),
       Colors.blueAccent.withValues(alpha: intensity * 0.85),
-      Colors.cyanAccent.withValues(alpha: intensity * 0.95),
+      const Color(0xFF38BDF8).withValues(alpha: intensity * 0.95),
       const Color(0xFF10B981).withValues(alpha: intensity * 0.85),
       Colors.amberAccent.withValues(alpha: intensity * 0.95),
       Colors.redAccent.withValues(alpha: intensity * 0.8),
@@ -396,7 +413,9 @@ class Card3DGestureRecognizer extends OneSequenceGestureRecognizer {
       onUpdate?.call(event.localPosition);
     } else if (event is PointerUpEvent) {
       final now = DateTime.now();
-      final duration = _pointerDownTime != null ? now.difference(_pointerDownTime!) : Duration.zero;
+      final duration = _pointerDownTime != null
+          ? now.difference(_pointerDownTime!)
+          : Duration.zero;
 
       if (!_hasMoved && !_rejected && duration.inMilliseconds < 450) {
         onTap?.call();

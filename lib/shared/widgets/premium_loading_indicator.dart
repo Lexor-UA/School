@@ -8,7 +8,7 @@ class PremiumLoadingIndicator extends StatelessWidget {
   const PremiumLoadingIndicator({
     super.key,
     this.size = 64,
-    this.color = Colors.cyanAccent,
+    this.color = const Color(0xFF38BDF8),
   });
 
   @override

@@ -476,9 +476,10 @@ class ChildrenController extends _$ChildrenController {
     if (rawDigits.length < 9) {
       throw Exception('graduate.invalid_phone_err'.tr());
     }
-    final rawPassword = (password != null && password.trim().isNotEmpty)
-        ? password.trim()
-        : '1';
+    final String? rawPassword =
+        (password != null && password.trim().isNotEmpty)
+            ? password.trim()
+            : null;
 
     // 3. Серверна атомарна транзакція випуску через Zero-Trust authGateway
     final targetUserId = await AuthGatewayClient.graduateChildToAdult(

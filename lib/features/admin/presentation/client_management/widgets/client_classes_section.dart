@@ -141,7 +141,7 @@ class ClientClassesSection extends ConsumerWidget {
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
                           color: isDark
-                              ? const Color(0xFF00E5FF).withValues(alpha: 0.25)
+                              ? const Color(0xFF38BDF8).withValues(alpha: 0.25)
                               : const Color(0xFFBAE6FD),
                         ),
                         boxShadow: isDark
@@ -343,14 +343,14 @@ class ClientClassesSection extends ConsumerWidget {
                 icon: Icon(
                   LucideIcons.calendarPlus,
                   color: isDark
-                      ? const Color(0xFF00E5FF)
+                      ? const Color(0xFF38BDF8)
                       : const Color(0xFF0284C7),
                 ),
                 label: Text(
                   'admin.book_class'.tr(),
                   style: TextStyle(
                     color: isDark
-                        ? const Color(0xFF00E5FF)
+                        ? const Color(0xFF38BDF8)
                         : const Color(0xFF0284C7),
                     fontWeight: FontWeight.bold,
                   ),
@@ -359,7 +359,7 @@ class ClientClassesSection extends ConsumerWidget {
                   backgroundColor: isDark ? null : const Color(0xFFE0F2FE),
                   side: BorderSide(
                     color: isDark
-                        ? const Color(0xFF00E5FF)
+                        ? const Color(0xFF38BDF8)
                         : const Color(0xFF0284C7),
                   ),
                   shape: RoundedRectangleBorder(

@@ -48,7 +48,7 @@ final class RecentActionsProvider
   }
 }
 
-String _$recentActionsHash() => r'7c182a3f6c002f77d9212185005b37eb5f0e167c';
+String _$recentActionsHash() => r'80a43ab362d2e6e67dbf66f9c0676c8e09fc457d';
 
 @ProviderFor(adminTasks)
 final adminTasksProvider = AdminTasksProvider._();
@@ -87,7 +87,7 @@ final class AdminTasksProvider
   }
 }
 
-String _$adminTasksHash() => r'69650cb39e2d289ab4f9a71bceb20ce0b93b9b05';
+String _$adminTasksHash() => r'b5cc60a82d60c93f83193d8c59c5dbc0d380603e';
 
 @ProviderFor(unpaidSubscriptionsCount)
 final unpaidSubscriptionsCountProvider = UnpaidSubscriptionsCountProvider._();
@@ -121,7 +121,7 @@ final class UnpaidSubscriptionsCountProvider
 }
 
 String _$unpaidSubscriptionsCountHash() =>
-    r'42e3e07edd8cc55c7c729543dcd7f5b699319479';
+    r'762c07d06572900686db1ae86c5e2eb1e9076c1a';
 
 @ProviderFor(allSubscriptions)
 final allSubscriptionsProvider = AllSubscriptionsProvider._();
@@ -162,7 +162,7 @@ final class AllSubscriptionsProvider
   }
 }
 
-String _$allSubscriptionsHash() => r'f9d81abdbb5b00dc0a605a2a0b9210628be01a61';
+String _$allSubscriptionsHash() => r'3862d3033942072eb043b6ffc42f8b01be57f4cd';
 
 @ProviderFor(coaches)
 final coachesProvider = CoachesProvider._();
@@ -201,7 +201,7 @@ final class CoachesProvider
   }
 }
 
-String _$coachesHash() => r'8d43cd072e35d80bf1bfbcf312f7a60af87f724f';
+String _$coachesHash() => r'e7459fc44f805999e65ce9c0923cca626aea885c';
 
 @ProviderFor(adminDashboard)
 final adminDashboardProvider = AdminDashboardProvider._();
@@ -248,4 +248,4 @@ final class AdminDashboardProvider
   }
 }
 
-String _$adminDashboardHash() => r'6cf29971581db3de8e8dae68c459d44d6d3980c5';
+String _$adminDashboardHash() => r'ca3e225cbb4a4047c4f966c876071f0a2de01972';

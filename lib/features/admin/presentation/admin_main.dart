@@ -10,10 +10,13 @@ import 'package:swimming_school_app/features/admin/controllers/admin_dashboard_c
 import 'package:swimming_school_app/features/admin/models/activity_log.dart';
 import 'package:swimming_school_app/features/admin/presentation/admin_global_search_sheet.dart';
 import 'package:swimming_school_app/features/admin/presentation/widgets/admin_activity_log_sheet.dart';
+import 'package:swimming_school_app/features/admin/presentation/widgets/admin_freeze_requests_section.dart';
 import 'package:swimming_school_app/features/admin/presentation/widgets/admin_pulse_overview_section.dart';
 import 'package:swimming_school_app/features/admin/presentation/widgets/admin_quick_actions_section.dart';
 import 'package:swimming_school_app/features/admin/presentation/widgets/branch_selector_pill.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
+import 'package:swimming_school_app/features/coach/presentation/qr_scanner_screen.dart';
+import 'package:swimming_school_app/features/subscription/controllers/tariff_catalog_controller.dart';
 import 'package:swimming_school_app/features/chat/providers/chat_providers.dart';
 import 'package:swimming_school_app/features/tenancy/presentation/widgets/branch_invitation_qr_button.dart';
 import 'package:swimming_school_app/features/tenancy/utils/branch_timezone_helper.dart';
@@ -33,6 +36,7 @@ class _AdminMainState extends ConsumerState<AdminMain> {
   @override
   Widget build(BuildContext context) {
     final currentTheme = ref.watch(appThemeControllerProvider);
+    ref.watch(tariffCatalogControllerProvider);
 
     return Scaffold(
       backgroundColor: currentTheme.scaffoldBg,
@@ -120,8 +124,12 @@ class _AdminMainState extends ConsumerState<AdminMain> {
           ),
           SafeArea(
             bottom: false,
-            child: CustomScrollView(
-              physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: CustomScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
               slivers: [
                 _buildAppBar(context, ref),
                 const SliverToBoxAdapter(
@@ -182,6 +190,7 @@ class _AdminMainState extends ConsumerState<AdminMain> {
                           );
                         },
                       ),
+                      const AdminFreezeRequestsSection(),
                       RepaintBoundary(
                         child: Consumer(
                           builder: (context, ref, _) {
@@ -257,6 +266,8 @@ class _AdminMainState extends ConsumerState<AdminMain> {
                   ),
                 ),
               ],
+            ),
+              ),
             ),
           ),
         ],
@@ -371,7 +382,7 @@ class _AdminMainState extends ConsumerState<AdminMain> {
                 gradient: LinearGradient(
                   colors: [
                     currentTheme.isDark
-                        ? const Color(0xFF00E5FF).withValues(alpha: 0.22)
+                        ? currentTheme.accentPrimary.withValues(alpha: 0.18)
                         : currentTheme.accentPrimary.withValues(alpha: 0.20),
                     Colors.transparent,
                   ],
@@ -505,9 +516,12 @@ class _AdminMainState extends ConsumerState<AdminMain> {
                 ],
               ).animate().fadeIn(),
             ),
+            const SizedBox(width: 8),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                _buildQrCheckInHeaderButton(context, currentTheme, size: 38),
+                const SizedBox(width: 6),
                 const ThemeHeaderButton(size: 38),
                 const SizedBox(width: 6),
                 Consumer(
@@ -630,6 +644,62 @@ class _AdminMainState extends ConsumerState<AdminMain> {
     );
   }
 
+  BoxDecoration _headerCircleButtonDecoration(AppThemeConfig currentTheme) {
+    return BoxDecoration(
+      color: currentTheme.isDark ? Colors.white.withValues(alpha: 0.12) : null,
+      gradient: currentTheme.isDark
+          ? null
+          : const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFFFAFDFF),
+                Color(0xFFE6F4FE),
+              ],
+            ),
+      shape: BoxShape.circle,
+      border: Border.all(
+        color: currentTheme.isDark ? Colors.white.withValues(alpha: 0.20) : Colors.white,
+        width: currentTheme.isDark ? 1.0 : 1.4,
+      ),
+      boxShadow: currentTheme.isDark
+          ? null
+          : [
+              BoxShadow(
+                color: const Color(0xFF0284C7).withValues(alpha: 0.14),
+                blurRadius: 11,
+                offset: const Offset(0, 4),
+              ),
+            ],
+    );
+  }
+
+  Widget _buildQrCheckInHeaderButton(
+    BuildContext context,
+    AppThemeConfig currentTheme, {
+    double size = 38,
+  }) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: _headerCircleButtonDecoration(currentTheme),
+      child: IconButton(
+        padding: EdgeInsets.zero,
+        constraints: BoxConstraints.tightFor(width: size, height: size),
+        icon: Icon(
+          LucideIcons.scanLine,
+          color: currentTheme.accentPrimary,
+          size: size > 38 ? 20 : 18,
+        ),
+        tooltip: 'admin.qr_checkin_tooltip'.tr(),
+        onPressed: () {
+          HapticFeedback.lightImpact();
+          _pushSmoothRoute(context, const QrScannerScreen());
+        },
+      ),
+    );
+  }
+
   Widget _buildActivityLogHeaderButton(
     BuildContext context,
     List<ActivityLog> recentActions,
@@ -644,33 +714,7 @@ class _AdminMainState extends ConsumerState<AdminMain> {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        color: currentTheme.isDark ? Colors.white.withValues(alpha: 0.12) : null,
-        gradient: currentTheme.isDark
-            ? null
-            : const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Color(0xFFFAFDFF),
-                  Color(0xFFE6F4FE),
-                ],
-              ),
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: currentTheme.isDark ? Colors.white.withValues(alpha: 0.20) : Colors.white,
-          width: currentTheme.isDark ? 1.0 : 1.4,
-        ),
-        boxShadow: currentTheme.isDark
-            ? null
-            : [
-                BoxShadow(
-                  color: const Color(0xFF0284C7).withValues(alpha: 0.14),
-                  blurRadius: 11,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-      ),
+      decoration: _headerCircleButtonDecoration(currentTheme),
       child: Stack(
         clipBehavior: Clip.none,
         children: [

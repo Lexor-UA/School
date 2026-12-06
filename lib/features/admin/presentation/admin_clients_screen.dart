@@ -25,6 +25,7 @@ import 'package:swimming_school_app/features/parent/controllers/family_controlle
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
 import 'package:swimming_school_app/shared/utils/password_security_helper.dart';
 import 'widgets/branch_selector_pill.dart';
+import 'package:swimming_school_app/shared/widgets/premium_shimmer_skeleton.dart';
 
 class AdminClientsScreen extends ConsumerStatefulWidget {
   const AdminClientsScreen({super.key});
@@ -114,7 +115,9 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
               child: Icon(LucideIcons.alertTriangle, color: currentTheme.statusErrorBadgeText, size: 20),
             ),
             const SizedBox(width: 12),
-            Text('admin.clients_delete_title'.tr(), style: TextStyle(color: currentTheme.textPrimary, fontSize: 17, fontWeight: FontWeight.bold)),
+            Expanded(
+              child: Text('admin.clients_delete_title'.tr(), style: TextStyle(color: currentTheme.textPrimary, fontSize: 17, fontWeight: FontWeight.bold)),
+            ),
           ],
         ),
         content: Text(
@@ -177,7 +180,7 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
           borderRadius: BorderRadius.circular(24),
           gradient: LinearGradient(
             colors: currentTheme.isDark
-                ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                 : const [Color(0xFF0284C7), Color(0xFF0369A1)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
@@ -188,7 +191,7 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
           ),
           boxShadow: [
             BoxShadow(
-              color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+              color: (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                   .withValues(alpha: currentTheme.isDark ? 0.45 : 0.28),
               blurRadius: 18,
               offset: const Offset(0, 4),
@@ -386,7 +389,10 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                           ),
                           Expanded(
                             child: indexed.isLoading
-                                ? const Center(child: CircularProgressIndicator(color: Color(0xFF38BDF8)))
+                                ? PremiumListSkeleton(
+                                    isDark: currentTheme.isDark,
+                                    variant: SkeletonCardVariant.directory,
+                                  )
                                 : (allClients.isEmpty
                                     ? _buildEmptyState(currentTheme, activeBranchId)
                                     : (clients.isEmpty
@@ -466,13 +472,13 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
               shape: BoxShape.circle,
               border: Border.all(
                 color: currentTheme.isDark
-                    ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                    ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
                     : const Color(0xFFBAE6FD),
                 width: 1.1,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF00E5FF).withValues(alpha: currentTheme.isDark ? 0.15 : 0.05),
+                  color: const Color(0xFF38BDF8).withValues(alpha: currentTheme.isDark ? 0.15 : 0.05),
                   blurRadius: 10,
                   offset: const Offset(0, 2),
                 ),
@@ -516,12 +522,12 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                       decoration: BoxDecoration(
                         color: currentTheme.isDark
-                            ? const Color(0xFF00E5FF).withValues(alpha: 0.15)
+                            ? const Color(0xFF38BDF8).withValues(alpha: 0.15)
                             : const Color(0xFFE0F2FE),
                         borderRadius: BorderRadius.circular(7),
                         border: Border.all(
                           color: currentTheme.isDark
-                              ? const Color(0xFF00E5FF).withValues(alpha: 0.40)
+                              ? const Color(0xFF38BDF8).withValues(alpha: 0.40)
                               : const Color(0xFF0284C7).withValues(alpha: 0.40),
                           width: 0.9,
                         ),
@@ -529,7 +535,7 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                       child: Text(
                         'admin.clients_parents_students'.tr(),
                         style: TextStyle(
-                          color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                          color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                           fontSize: 10,
                           fontWeight: FontWeight.w800,
                           letterSpacing: 0.1,
@@ -560,13 +566,13 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
               shape: BoxShape.circle,
               border: Border.all(
                 color: currentTheme.isDark
-                    ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                    ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
                     : const Color(0xFFBAE6FD),
                 width: 1.1,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF00E5FF).withValues(alpha: currentTheme.isDark ? 0.15 : 0.05),
+                  color: const Color(0xFF38BDF8).withValues(alpha: currentTheme.isDark ? 0.15 : 0.05),
                   blurRadius: 10,
                   offset: const Offset(0, 2),
                 ),
@@ -577,7 +583,7 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
               tooltip: 'admin.clients_sync_families_tooltip'.tr(),
               icon: Icon(
                 LucideIcons.sparkles,
-                color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                 size: 18,
               ),
               onPressed: () async {
@@ -615,13 +621,13 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: currentTheme.isDark
-              ? const Color(0xFF00E5FF).withValues(alpha: 0.30)
+              ? const Color(0xFF38BDF8).withValues(alpha: 0.30)
               : const Color(0xFFBAE6FD),
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF00E5FF).withValues(alpha: currentTheme.isDark ? 0.10 : 0.04),
+            color: const Color(0xFF38BDF8).withValues(alpha: currentTheme.isDark ? 0.10 : 0.04),
             blurRadius: 14,
             offset: const Offset(0, 3),
           ),
@@ -650,14 +656,14 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
           ),
           prefixIcon: Icon(
             LucideIcons.search,
-            color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+            color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
             size: 18,
           ),
           suffixIcon: _searchQuery.isNotEmpty
               ? IconButton(
                   icon: Icon(
                     LucideIcons.x,
-                    color: currentTheme.isDark ? const Color(0xFF00E5FF) : currentTheme.textSecondary,
+                    color: currentTheme.isDark ? const Color(0xFF38BDF8) : currentTheme.textSecondary,
                     size: 16,
                   ),
                   onPressed: () {
@@ -713,7 +719,7 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
         gradient: isSelected
             ? LinearGradient(
                 colors: isDark
-                    ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                    ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                     : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
@@ -726,13 +732,13 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
         border: Border.all(
           color: isSelected
               ? Colors.white.withValues(alpha: 0.50)
-              : (isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.22) : const Color(0xFFBAE6FD)),
+              : (isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.22) : const Color(0xFFBAE6FD)),
           width: isSelected ? 1.2 : 1.1,
         ),
         boxShadow: isSelected
             ? [
                 BoxShadow(
-                  color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                  color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                       .withValues(alpha: isDark ? 0.40 : 0.22),
                   blurRadius: 10,
                   offset: const Offset(0, 2),
@@ -802,14 +808,14 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                 color: isSelected
                     ? Colors.white.withValues(alpha: 0.25)
                     : (isDark
-                        ? const Color(0xFF00E5FF).withValues(alpha: 0.12)
+                        ? const Color(0xFF38BDF8).withValues(alpha: 0.12)
                         : const Color(0xFFE0F2FE)),
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
                   color: isSelected
                       ? Colors.white.withValues(alpha: 0.40)
                       : (isDark
-                          ? const Color(0xFF00E5FF).withValues(alpha: 0.25)
+                          ? const Color(0xFF38BDF8).withValues(alpha: 0.25)
                           : const Color(0xFFBAE6FD)),
                   width: 0.9,
                 ),
@@ -819,7 +825,7 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                 style: TextStyle(
                   color: isSelected
                       ? Colors.white
-                      : (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)),
+                      : (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)),
                   fontSize: 11,
                   fontWeight: FontWeight.w900,
                   letterSpacing: 0.2,
@@ -872,7 +878,7 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
             borderRadius: BorderRadius.circular(22),
             border: Border.all(
               color: currentTheme.isDark
-                  ? const Color(0xFF00E5FF).withValues(alpha: 0.28)
+                  ? const Color(0xFF38BDF8).withValues(alpha: 0.28)
                   : const Color(0xFFBAE6FD),
               width: 1.2,
             ),
@@ -1037,7 +1043,7 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                                   Icon(
                                     LucideIcons.phone,
                                     size: 12.5,
-                                    color: currentTheme.isDark ? const Color(0xFF00E5FF) : currentTheme.accentPrimary,
+                                    color: currentTheme.isDark ? const Color(0xFF38BDF8) : currentTheme.accentPrimary,
                                   ),
                                   const SizedBox(width: 4.5),
                                   Text(
@@ -1055,12 +1061,12 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                                   decoration: BoxDecoration(
                                     color: currentTheme.isDark
-                                        ? const Color(0xFF00E5FF).withValues(alpha: 0.12)
+                                        ? const Color(0xFF38BDF8).withValues(alpha: 0.12)
                                         : const Color(0xFFE0F2FE),
                                     borderRadius: BorderRadius.circular(6),
                                     border: Border.all(
                                       color: currentTheme.isDark
-                                          ? const Color(0xFF00E5FF).withValues(alpha: 0.30)
+                                          ? const Color(0xFF38BDF8).withValues(alpha: 0.30)
                                           : const Color(0xFFBAE6FD),
                                       width: 0.9,
                                     ),
@@ -1071,13 +1077,13 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                                       Icon(
                                         LucideIcons.calendar,
                                         size: 10,
-                                        color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                        color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                       ),
                                       const SizedBox(width: 3.5),
                                       Text(
                                         '$age ${'admin.years_short'.tr()}',
                                         style: TextStyle(
-                                          color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                          color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                           fontSize: 11,
                                           fontWeight: FontWeight.w800,
                                         ),
@@ -1134,7 +1140,7 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
                       color: currentTheme.isDark
-                          ? const Color(0xFF00E5FF).withValues(alpha: 0.18)
+                          ? const Color(0xFF38BDF8).withValues(alpha: 0.18)
                           : const Color(0xFFBAE6FD),
                       width: 1.1,
                     ),
@@ -1150,7 +1156,7 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                     children: [
                       Icon(
                         LucideIcons.keyRound,
-                        color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                        color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                         size: 14,
                       ),
                       const SizedBox(width: 8),
@@ -1171,7 +1177,7 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                                 TextSpan(
                                   text: loginId,
                                   style: TextStyle(
-                                    color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                    color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                     fontWeight: FontWeight.w800,
                                     fontFamily: 'monospace',
                                   ),
@@ -1190,11 +1196,12 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                           ),
                         ),
                       ),
+                      const SizedBox(width: 8),
                       Container(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             colors: currentTheme.isDark
-                                ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                                ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                                 : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
@@ -1206,7 +1213,7 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                              color: (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                                   .withValues(alpha: currentTheme.isDark ? 0.35 : 0.20),
                               blurRadius: 6,
                             ),
@@ -1257,7 +1264,7 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                             Icon(
                               LucideIcons.baby,
                               size: 13.5,
-                              color: currentTheme.isDark ? const Color(0xFF00E5FF) : currentTheme.accentPrimary,
+                              color: currentTheme.isDark ? const Color(0xFF38BDF8) : currentTheme.accentPrimary,
                             ),
                             const SizedBox(width: 5),
                             Text(
@@ -1282,12 +1289,12 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                               decoration: BoxDecoration(
                                 color: currentTheme.isDark
-                                    ? const Color(0xFF00E5FF).withValues(alpha: 0.12)
+                                    ? const Color(0xFF38BDF8).withValues(alpha: 0.12)
                                     : const Color(0xFFE0F2FE),
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
                                   color: currentTheme.isDark
-                                      ? const Color(0xFF00E5FF).withValues(alpha: 0.30)
+                                      ? const Color(0xFF38BDF8).withValues(alpha: 0.30)
                                       : const Color(0xFFBAE6FD),
                                   width: 0.9,
                                 ),
@@ -1464,7 +1471,7 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                               gradient: currentTheme.isDark
                                   ? LinearGradient(
                                       colors: [
-                                        const Color(0xFF00E5FF).withValues(alpha: 0.16),
+                                        const Color(0xFF38BDF8).withValues(alpha: 0.16),
                                         const Color(0xFF0284C7).withValues(alpha: 0.08),
                                       ],
                                       begin: Alignment.topLeft,
@@ -1478,7 +1485,7 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
                                 color: currentTheme.isDark
-                                    ? const Color(0xFF00E5FF).withValues(alpha: 0.28)
+                                    ? const Color(0xFF38BDF8).withValues(alpha: 0.28)
                                     : const Color(0xFFBAE6FD),
                                 width: 1.1,
                               ),
@@ -1496,14 +1503,14 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                               children: [
                                 Icon(
                                   LucideIcons.pencil,
-                                  color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                  color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                   size: 13.5,
                                 ),
                                 const SizedBox(width: 6),
                                 Text(
                                   'admin.clients_tooltip_edit'.tr(),
                                   style: TextStyle(
-                                    color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                    color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                     fontSize: 12,
                                     fontWeight: FontWeight.w800,
                                   ),
@@ -1660,7 +1667,10 @@ class _AdminClientsScreenState extends ConsumerState<AdminClientsScreen> {
                       await AuthGatewayClient.manageCredentials(
                         targetUserId: 'demo_client',
                         loginId: 'client',
-                        password: '1',
+                        password:
+                            PasswordSecurityHelper.generateSecureTemporaryPassword(
+                          length: 8,
+                        ),
                         role: 'parent',
                         branchId: targetBranch,
                         branchIds: [targetBranch],

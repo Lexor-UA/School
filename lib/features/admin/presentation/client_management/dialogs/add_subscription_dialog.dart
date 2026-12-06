@@ -190,7 +190,7 @@ void showAddSubscriptionDialog({
                       dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
                       value: selectedService,
                       isExpanded: true,
-                      icon: Icon(LucideIcons.chevronDown, color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)),
+                      icon: Icon(LucideIcons.chevronDown, color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)),
                       items: availableServices.map((s) {
                         return DropdownMenuItem<String>(
                           value: s['name'],
@@ -240,7 +240,7 @@ void showAddSubscriptionDialog({
                         dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
                         value: selectedOwner,
                         isExpanded: true,
-                        icon: Icon(LucideIcons.chevronDown, color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)),
+                        icon: Icon(LucideIcons.chevronDown, color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)),
                         items: availableOwners.map((owner) {
                           return DropdownMenuItem<String>(
                             value: owner,
@@ -322,8 +322,8 @@ void showAddSubscriptionDialog({
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                  foregroundColor: isDark ? const Color(0xFF041E3A) : Colors.white,
+                  backgroundColor: isDark ? const Color(0xFF0EA5E9) : const Color(0xFF0284C7),
+                  foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 ),
                 onPressed: () async {
@@ -470,16 +470,16 @@ void showAddSubscriptionDialog({
                     debugPrint('Error assigning sub: $e');
                     messenger?.showSnackBar(
                       SnackBar(
-                        content: Text('$e'),
-                        backgroundColor: Colors.redAccent,
+                        content: Text('common.retry'.tr()),
+                        backgroundColor: const Color(0xFFE11D48),
                       ),
                     );
                   }
                 },
                 child: Text(
                   'admin.assign_btn'.tr(),
-                  style: TextStyle(
-                    color: isDark ? const Color(0xFF041E3A) : Colors.white,
+                  style: const TextStyle(
+                    color: Colors.white,
                     fontWeight: FontWeight.bold,
                   ),
                 ),

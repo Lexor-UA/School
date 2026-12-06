@@ -369,7 +369,7 @@ class _ClientSubscriptionsSectionState
                                     ? LinearGradient(
                                         colors: [
                                           (isDark
-                                                  ? const Color(0xFF00E5FF)
+                                                  ? const Color(0xFF38BDF8)
                                                   : const Color(0xFF0EA5E9))
                                               .withValues(
                                                 alpha: isDark ? 0.30 : 0.18,
@@ -391,7 +391,7 @@ class _ClientSubscriptionsSectionState
                                 border: Border.all(
                                   color: isSelected
                                       ? (isDark
-                                            ? const Color(0xFF00E5FF)
+                                            ? const Color(0xFF38BDF8)
                                             : const Color(0xFF0284C7))
                                       : (isDark
                                             ? Colors.white.withValues(
@@ -405,7 +405,7 @@ class _ClientSubscriptionsSectionState
                                         BoxShadow(
                                           color:
                                               (isDark
-                                                      ? const Color(0xFF00E5FF)
+                                                      ? const Color(0xFF38BDF8)
                                                       : const Color(0xFF0284C7))
                                                   .withValues(
                                                     alpha: isDark ? 0.25 : 0.15,
@@ -426,7 +426,7 @@ class _ClientSubscriptionsSectionState
                                     size: 15,
                                     color: isSelected
                                         ? (isDark
-                                              ? const Color(0xFF00E5FF)
+                                              ? const Color(0xFF38BDF8)
                                               : const Color(0xFF0284C7))
                                         : (isDark
                                               ? Colors.white70
@@ -797,14 +797,14 @@ class _ClientSubscriptionsSectionState
                     icon: Icon(
                       LucideIcons.plus,
                       color: isDark
-                          ? const Color(0xFF00E5FF)
+                          ? const Color(0xFF38BDF8)
                           : const Color(0xFF059669),
                     ),
                     label: Text(
                       'admin.assign_sub_for_owner_btn'.tr(namedArgs: {'owner': effectiveOwner}),
                       style: TextStyle(
                         color: isDark
-                            ? const Color(0xFF00E5FF)
+                            ? const Color(0xFF38BDF8)
                             : const Color(0xFF059669),
                         fontWeight: FontWeight.bold,
                         fontSize: 13,
@@ -814,7 +814,7 @@ class _ClientSubscriptionsSectionState
                       backgroundColor: isDark ? null : const Color(0xFFECFDF5),
                       side: BorderSide(
                         color: isDark
-                            ? const Color(0xFF00E5FF)
+                            ? const Color(0xFF38BDF8)
                             : const Color(0xFF10B981),
                       ),
                       shape: RoundedRectangleBorder(

@@ -25,6 +25,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:swimming_school_app/shared/utils/app_snack_bar.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
 import 'package:swimming_school_app/features/tenancy/utils/branch_timezone_helper.dart';
+import 'package:swimming_school_app/shared/widgets/premium_shimmer_skeleton.dart';
 
 class ParentCalendarTab extends ConsumerStatefulWidget {
   const ParentCalendarTab({super.key});
@@ -96,13 +97,16 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: true,
-        title: Text(
-          'parent.calendar'.tr(),
-          style: TextStyle(
-            color: currentTheme.textPrimary,
-            fontWeight: FontWeight.bold,
-            fontSize: 20,
-            letterSpacing: 0.3,
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            'parent.calendar'.tr(),
+            style: TextStyle(
+              color: currentTheme.textPrimary,
+              fontWeight: FontWeight.bold,
+              fontSize: 20,
+              letterSpacing: 0.3,
+            ),
           ),
         ),
         actions: const [
@@ -296,7 +300,7 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
             ),
             borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
             border: Border.all(
-              color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
+              color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
               width: 1.2,
             ),
           ),
@@ -309,7 +313,7 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
                   width: 44,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.45) : Colors.black12,
+                    color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.45) : Colors.black12,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -379,7 +383,7 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
                         color: isDark ? const Color(0xFF0A243D) : const Color(0xFFF0F9FF),
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                          color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.35) : m.color.withValues(alpha: 0.45),
+                          color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.35) : m.color.withValues(alpha: 0.45),
                           width: 1.2,
                         ),
                         boxShadow: isDark
@@ -445,7 +449,7 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
                           ),
                           Icon(
                             LucideIcons.chevronRight,
-                            color: isDark ? const Color(0xFF00E5FF) : currentTheme.textSecondary,
+                            color: isDark ? const Color(0xFF38BDF8) : currentTheme.textSecondary,
                             size: 18,
                           ),
                         ],
@@ -500,7 +504,7 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
             _buildChildChip(
               id: 'all',
               name: '✨ ${'common.all'.tr()}',
-              color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+              color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
               isSelected: selectedChildId == 'all',
               currentTheme: currentTheme,
               isParent: false,
@@ -539,14 +543,10 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
                 childData: c,
               )).toList(),
               loading: () => [
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 12),
-                  child: SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                )
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: PremiumChipSkeleton(isDark: currentTheme.isDark),
+                ),
               ],
               error: (_, _) => const [],
             ),
@@ -624,16 +624,16 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
                 color: isSelected
-                    ? (isDark ? const Color(0xFF00E5FF) : effectiveColor.withValues(alpha: 0.70))
+                    ? (isDark ? const Color(0xFF38BDF8) : effectiveColor.withValues(alpha: 0.70))
                     : (isDark
-                        ? const Color(0xFF00E5FF).withValues(alpha: 0.20)
+                        ? const Color(0xFF38BDF8).withValues(alpha: 0.20)
                         : Colors.white),
                 width: isSelected ? 1.4 : (isDark ? 1.0 : 1.3),
               ),
               boxShadow: isSelected
                   ? [
                       BoxShadow(
-                        color: (isDark ? const Color(0xFF00E5FF) : effectiveColor).withValues(alpha: isDark ? 0.30 : 0.18),
+                        color: (isDark ? const Color(0xFF38BDF8) : effectiveColor).withValues(alpha: isDark ? 0.30 : 0.18),
                         blurRadius: 10,
                         offset: const Offset(0, 3),
                       ),
@@ -752,8 +752,11 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
       }).toList();
 
       availableClasses = dayClasses.where((c) {
+        final hasOpenOrWaitlist =
+            c.enrolledChildIds.length < c.maxCapacity ||
+            (!c.isIndividual && c.maxCapacity > 1);
         return !c.enrolledChildIds.any((id) => allFamilyIds.contains(id)) &&
-            c.enrolledChildIds.length < c.maxCapacity &&
+            hasOpenOrWaitlist &&
             c.branchStartTime.isAfter(now);
       }).toList();
     } else {
@@ -762,8 +765,11 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
       }).toList();
 
       availableClasses = dayClasses.where((c) {
+        final hasOpenOrWaitlist =
+            c.enrolledChildIds.length < c.maxCapacity ||
+            (!c.isIndividual && c.maxCapacity > 1);
         return !c.enrolledChildIds.contains(targetChildId) &&
-            c.enrolledChildIds.length < c.maxCapacity &&
+            hasOpenOrWaitlist &&
             c.branchStartTime.isAfter(now);
       }).toList();
     }
@@ -789,25 +795,35 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              children: [
-                Icon(
-                  LucideIcons.sparkles,
-                  color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                  size: 16,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'parent.schedule_for_date'.tr(args: [dateFormatted]),
-                  style: TextStyle(
-                    color: currentTheme.textPrimary,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.2,
+            Expanded(
+              child: Row(
+                children: [
+                  Icon(
+                    LucideIcons.sparkles,
+                    color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
+                    size: 16,
                   ),
-                ),
-              ],
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        'parent.schedule_for_date'.tr(args: [dateFormatted]),
+                        maxLines: 1,
+                        style: TextStyle(
+                          color: currentTheme.textPrimary,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
+            const SizedBox(width: 8),
             if (!isPastDay)
               GestureDetector(
                 onTap: () => _showBookingSheet(context),
@@ -824,13 +840,13 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
                       color: isDark
-                          ? const Color(0xFF00E5FF).withValues(alpha: 0.65)
+                          ? const Color(0xFF38BDF8).withValues(alpha: 0.65)
                           : Colors.white.withValues(alpha: 0.50),
                       width: 1.2,
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0EA5E9)).withValues(alpha: isDark ? 0.30 : 0.22),
+                        color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0EA5E9)).withValues(alpha: isDark ? 0.30 : 0.22),
                         blurRadius: 10,
                         offset: const Offset(0, 2.5),
                       ),
@@ -839,7 +855,7 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(LucideIcons.plus, color: isDark ? const Color(0xFF00E5FF) : Colors.white, size: 13),
+                      Icon(LucideIcons.plus, color: isDark ? const Color(0xFF38BDF8) : Colors.white, size: 13),
                       const SizedBox(width: 4.5),
                       Text(
                         'parent.enroll'.tr(),
@@ -933,13 +949,13 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: isDark
-                          ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                          ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
                           : const Color(0xFFE2E8F0),
                       width: 0.9,
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0F172A)).withValues(alpha: 0.04),
+                        color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0F172A)).withValues(alpha: 0.04),
                         blurRadius: 8,
                         offset: const Offset(0, 2),
                       ),
@@ -952,11 +968,11 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
                         width: 7,
                         height: 7,
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                          color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                           shape: BoxShape.circle,
                           boxShadow: [
                             BoxShadow(
-                              color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.5),
+                              color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: 0.5),
                               blurRadius: 4,
                             ),
                           ],
@@ -1067,13 +1083,13 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
             ),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.32) : Colors.white,
+              color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.32) : Colors.white,
               width: isDark ? 1.1 : 1.5,
             ),
             boxShadow: isDark
                 ? [
                     BoxShadow(
-                      color: const Color(0xFF00E5FF).withValues(alpha: 0.08),
+                      color: const Color(0xFF38BDF8).withValues(alpha: 0.08),
                       blurRadius: 20,
                       offset: const Offset(0, 6),
                     ),
@@ -1124,14 +1140,14 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
                     color: isPastDay
                         ? (isDark ? const Color(0xFF64748B) : const Color(0xFF93C5FD))
                         : (isDark
-                            ? const Color(0xFF00E5FF).withValues(alpha: 0.65)
+                            ? const Color(0xFF38BDF8).withValues(alpha: 0.65)
                             : Colors.white.withValues(alpha: 0.75)),
                     width: isDark ? 1.1 : 1.4,
                   ),
                   boxShadow: !isPastDay
                       ? [
                           BoxShadow(
-                            color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.30 : 0.28),
+                            color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.30 : 0.28),
                             blurRadius: 12,
                             offset: const Offset(0, 3),
                           ),
@@ -1143,7 +1159,7 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
                     isPastDay ? LucideIcons.calendarX2 : LucideIcons.calendarCheck,
                     color: isPastDay
                         ? (isDark ? const Color(0xFF94A3B8) : const Color(0xFF334E68))
-                        : (isDark ? const Color(0xFF00E5FF) : Colors.white),
+                        : (isDark ? const Color(0xFF38BDF8) : Colors.white),
                     size: 20,
                   ),
                 ),
@@ -1188,13 +1204,13 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
                         color: isDark
-                            ? const Color(0xFF00E5FF).withValues(alpha: 0.65)
+                            ? const Color(0xFF38BDF8).withValues(alpha: 0.65)
                             : Colors.white.withValues(alpha: 0.45),
                         width: 1.2,
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0EA5E9)).withValues(alpha: isDark ? 0.30 : 0.22),
+                          color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0EA5E9)).withValues(alpha: isDark ? 0.30 : 0.22),
                           blurRadius: 14,
                           offset: const Offset(0, 4),
                         ),
@@ -1203,7 +1219,7 @@ class _ParentCalendarTabState extends ConsumerState<ParentCalendarTab> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(LucideIcons.plus, color: isDark ? const Color(0xFF00E5FF) : Colors.white, size: 15),
+                        Icon(LucideIcons.plus, color: isDark ? const Color(0xFF38BDF8) : Colors.white, size: 15),
                         const SizedBox(width: 6),
                         Text(
                           'parent.book_training_btn'.tr(),

@@ -229,7 +229,7 @@ class AdminQuickActionCardState extends ConsumerState<AdminQuickActionCard> {
                               color: isDark
                                   ? (_isHovered
                                       ? widget.accentColor
-                                      : const Color(0xFF00E5FF).withValues(alpha: 0.75))
+                                      : const Color(0xFF38BDF8).withValues(alpha: 0.75))
                                   : const Color(0xFF0284C7),
                             ),
                           ),

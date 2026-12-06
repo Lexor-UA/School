@@ -12,6 +12,7 @@ import 'package:swimming_school_app/features/auth/controllers/auth_controller.da
 import 'package:swimming_school_app/features/auth/services/auth_gateway_client.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
 import 'package:swimming_school_app/features/admin/presentation/widgets/add_client_children_section.dart';
+import 'package:swimming_school_app/shared/utils/password_security_helper.dart';
 
 class AddClientSheet extends ConsumerStatefulWidget {
   const AddClientSheet({super.key});
@@ -30,6 +31,7 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
   bool _isLoading = false;
   String? _errorMessage;
   String? _generatedLogin;
+  String? _generatedPassword;
   String? _selectedBranchId;
 
   @override
@@ -139,10 +141,12 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
 
       await batch.commit().timeout(const Duration(seconds: 15));
 
+      final generatedPassword =
+          PasswordSecurityHelper.generateSecureTemporaryPassword(length: 8);
       await AuthGatewayClient.manageCredentials(
         targetUserId: userRef.id,
         loginId: generatedLogin,
-        password: '1',
+        password: generatedPassword,
         role: 'parent',
         branchId: branchId,
         branchIds: [branchId],
@@ -168,6 +172,7 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
           _isSuccess = true;
           _isLoading = false;
           _generatedLogin = generatedLogin;
+          _generatedPassword = generatedPassword;
         });
       }
     } catch (e) {
@@ -210,14 +215,14 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
         borderRadius: const BorderRadius.vertical(top: Radius.circular(34)),
         border: Border.all(
           color: isDark
-              ? const Color(0xFF00E5FF).withValues(alpha: 0.40)
+              ? const Color(0xFF38BDF8).withValues(alpha: 0.40)
               : const Color(0xFFBAE6FD),
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
             color: isDark
-                ? const Color(0xFF00E5FF).withValues(alpha: 0.18)
+                ? const Color(0xFF38BDF8).withValues(alpha: 0.18)
                 : const Color(0xFF0284C7).withValues(alpha: 0.14),
             blurRadius: 36,
             offset: const Offset(0, -10),
@@ -288,7 +293,7 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
           height: 72,
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [Color(0xFF00E5FF), Color(0xFF10B981)],
+              colors: [Color(0xFF0EA5E9), Color(0xFF10B981)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
             ),
@@ -304,7 +309,7 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
                 offset: const Offset(0, 6),
               ),
               BoxShadow(
-                color: const Color(0xFF00E5FF).withValues(alpha: 0.35),
+                color: const Color(0xFF38BDF8).withValues(alpha: 0.35),
                 blurRadius: 16,
               ),
             ],
@@ -353,14 +358,14 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
             borderRadius: BorderRadius.circular(22),
             border: Border.all(
               color: isDark
-                  ? const Color(0xFF00E5FF).withValues(alpha: 0.45)
+                  ? const Color(0xFF38BDF8).withValues(alpha: 0.45)
                   : const Color(0xFFBAE6FD),
               width: 1.4,
             ),
             boxShadow: [
               BoxShadow(
                 color:
-                    (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                    (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                         .withValues(alpha: 0.15),
                 blurRadius: 24,
                 offset: const Offset(0, 6),
@@ -380,13 +385,13 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
                         padding: const EdgeInsets.all(5),
                         decoration: BoxDecoration(
                           color: const Color(
-                            0xFF00E5FF,
+                            0xFF38BDF8,
                           ).withValues(alpha: 0.18),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: const Icon(
                           LucideIcons.waves,
-                          color: Color(0xFF00E5FF),
+                          color: Color(0xFF38BDF8),
                           size: 14,
                         ),
                       ),
@@ -395,7 +400,7 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
                         'SWIM SCHOOL PASS',
                         style: TextStyle(
                           color: isDark
-                              ? const Color(0xFF00E5FF)
+                              ? const Color(0xFF38BDF8)
                               : const Color(0xFF0284C7),
                           fontSize: 11,
                           fontWeight: FontWeight.w900,
@@ -416,7 +421,7 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
                                     0xFFEF4444,
                                   ).withValues(alpha: 0.20)
                                 : const Color(
-                                    0xFF00E5FF,
+                                    0xFF38BDF8,
                                   ).withValues(alpha: 0.20))
                           : (isVienna
                                 ? const Color(0xFFFEE2E2)
@@ -429,7 +434,7 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
                                       0xFFEF4444,
                                     ).withValues(alpha: 0.40)
                                   : const Color(
-                                      0xFF00E5FF,
+                                      0xFF38BDF8,
                                     ).withValues(alpha: 0.40))
                             : (isVienna
                                   ? const Color(0xFFFCA5A5)
@@ -465,7 +470,7 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
                     height: 38,
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [Color(0xFF00E5FF), Color(0xFF0077B6)],
+                        colors: [Color(0xFF38BDF8), Color(0xFF0077B6)],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
@@ -473,7 +478,7 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
                       boxShadow: [
                         BoxShadow(
                           color: const Color(
-                            0xFF00E5FF,
+                            0xFF38BDF8,
                           ).withValues(alpha: 0.35),
                           blurRadius: 8,
                         ),
@@ -554,7 +559,7 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
                           const Icon(
                             LucideIcons.baby,
                             size: 12,
-                            color: Color(0xFF00E5FF),
+                            color: Color(0xFF38BDF8),
                           ),
                           const SizedBox(width: 4),
                           Text(
@@ -589,7 +594,7 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                     color: isDark
-                        ? const Color(0xFF00E5FF).withValues(alpha: 0.20)
+                        ? const Color(0xFF38BDF8).withValues(alpha: 0.20)
                         : const Color(0xFFBAE6FD),
                     width: 1.2,
                   ),
@@ -616,7 +621,7 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
                             _generatedLogin ?? '',
                             style: TextStyle(
                               color: isDark
-                                  ? const Color(0xFF00E5FF)
+                                  ? const Color(0xFF38BDF8)
                                   : const Color(0xFF0284C7),
                               fontSize: 17,
                               fontWeight: FontWeight.w900,
@@ -650,9 +655,9 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
                             ),
                           ),
                           const SizedBox(height: 2),
-                          const Text(
-                            '1',
-                            style: TextStyle(
+                          Text(
+                            _generatedPassword ?? '',
+                            style: const TextStyle(
                               color: Color(0xFFF59E0B),
                               fontSize: 17,
                               fontWeight: FontWeight.w900,
@@ -726,14 +731,14 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
                           decoration: BoxDecoration(
                             color: isDark
                                 ? const Color(
-                                    0xFF00E5FF,
+                                    0xFF38BDF8,
                                   ).withValues(alpha: 0.18)
                                 : const Color(0xFFE0F2FE),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
                               color: isDark
                                   ? const Color(
-                                      0xFF00E5FF,
+                                      0xFF38BDF8,
                                     ).withValues(alpha: 0.45)
                                   : const Color(0xFFBAE6FD),
                               width: 1,
@@ -745,19 +750,25 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
                               Icon(
                                 LucideIcons.share2,
                                 color: isDark
-                                    ? const Color(0xFF00E5FF)
+                                    ? const Color(0xFF38BDF8)
                                     : const Color(0xFF0284C7),
                                 size: 14,
                               ),
                               const SizedBox(width: 6),
-                              Text(
-                                'admin.for_viber_telegram_btn'.tr(),
-                                style: TextStyle(
-                                  color: isDark
-                                      ? const Color(0xFF00E5FF)
-                                      : const Color(0xFF0284C7),
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
+                              Flexible(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    'admin.for_viber_telegram_btn'.tr(),
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      color: isDark
+                                          ? const Color(0xFF38BDF8)
+                                          : const Color(0xFF0284C7),
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ],
@@ -776,7 +787,7 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
                         Clipboard.setData(
                           ClipboardData(
                             text:
-                                '${'admin.login_label'.tr()}: ${_generatedLogin ?? ""}\n${'admin.password_label'.tr()}: 1',
+                                '${'admin.login_label'.tr()}: ${_generatedLogin ?? ""}\n${'admin.password_label'.tr()}: ${_generatedPassword ?? ""}',
                           ),
                         );
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -819,14 +830,18 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
                               size: 14,
                             ),
                             const SizedBox(width: 5),
-                            Text(
-                              'common.copy'.tr(),
-                              style: TextStyle(
-                                color: isDark
-                                    ? Colors.white70
-                                    : const Color(0xFF0284C7),
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                'common.copy'.tr(),
+                                maxLines: 1,
+                                style: TextStyle(
+                                  color: isDark
+                                      ? Colors.white70
+                                      : const Color(0xFF0284C7),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
                           ],
@@ -849,7 +864,7 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
           decoration: BoxDecoration(
             gradient: LinearGradient(
               colors: isDark
-                  ? const [Color(0xFF00E5FF), Color(0xFF0088CC)]
+                  ? const [Color(0xFF0EA5E9), Color(0xFF0088CC)]
                   : const [Color(0xFF0284C7), Color(0xFF0369A1)],
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
@@ -862,7 +877,7 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
             boxShadow: [
               BoxShadow(
                 color:
-                    (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                    (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                         .withValues(alpha: isDark ? 0.40 : 0.25),
                 blurRadius: 18,
                 offset: const Offset(0, 4),
@@ -918,7 +933,7 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
               decoration: BoxDecoration(
                 gradient: isDark
                     ? const LinearGradient(
-                        colors: [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                        colors: [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                       )
                     : null,
                 color: isDark ? null : const Color(0xFFBAE6FD),
@@ -927,7 +942,7 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
                     ? [
                         BoxShadow(
                           color: const Color(
-                            0xFF00E5FF,
+                            0xFF38BDF8,
                           ).withValues(alpha: 0.45),
                           blurRadius: 8,
                         ),
@@ -947,7 +962,7 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: isDark
-                        ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                        ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                         : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                   ),
                   borderRadius: BorderRadius.circular(14),
@@ -959,7 +974,7 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
                     BoxShadow(
                       color:
                           (isDark
-                                  ? const Color(0xFF00E5FF)
+                                  ? const Color(0xFF38BDF8)
                                   : const Color(0xFF0284C7))
                               .withValues(alpha: isDark ? 0.45 : 0.24),
                       blurRadius: 14,
@@ -1140,7 +1155,7 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: isDark
-                  ? const [Color(0xFF00E5FF), Color(0xFF0088CC)]
+                  ? const [Color(0xFF0EA5E9), Color(0xFF0088CC)]
                   : const [Color(0xFF0284C7), Color(0xFF0369A1)],
             ),
             borderRadius: BorderRadius.circular(18),
@@ -1151,7 +1166,7 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
             boxShadow: [
               BoxShadow(
                 color:
-                    (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                    (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                         .withValues(alpha: isDark ? 0.40 : 0.25),
                 blurRadius: 20,
                 offset: const Offset(0, 4),
@@ -1231,10 +1246,10 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
               border: Border.all(
                 color: hasFocus
                     ? (isDark
-                          ? const Color(0xFF00E5FF)
+                          ? const Color(0xFF38BDF8)
                           : const Color(0xFF0284C7))
                     : (isDark
-                          ? const Color(0xFF00E5FF).withValues(alpha: 0.25)
+                          ? const Color(0xFF38BDF8).withValues(alpha: 0.25)
                           : const Color(0xFFBAE6FD)),
                 width: hasFocus ? 1.6 : 1.2,
               ),
@@ -1243,7 +1258,7 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
                   BoxShadow(
                     color:
                         (isDark
-                                ? const Color(0xFF00E5FF)
+                                ? const Color(0xFF38BDF8)
                                 : const Color(0xFF0284C7))
                             .withValues(alpha: isDark ? 0.35 : 0.16),
                     blurRadius: 14,
@@ -1251,7 +1266,7 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
                   )
                 else if (isDark)
                   BoxShadow(
-                    color: const Color(0xFF00E5FF).withValues(alpha: 0.04),
+                    color: const Color(0xFF38BDF8).withValues(alpha: 0.04),
                     blurRadius: 8,
                   )
                 else
@@ -1290,10 +1305,10 @@ class _AddClientSheetState extends ConsumerState<AddClientSheet> {
                     icon,
                     color: hasFocus
                         ? (isDark
-                              ? const Color(0xFF00E5FF)
+                              ? const Color(0xFF38BDF8)
                               : const Color(0xFF0284C7))
                         : (isDark
-                              ? const Color(0xFF00E5FF)
+                              ? const Color(0xFF38BDF8)
                               : const Color(0xFF0284C7)),
                     size: 20,
                   ),

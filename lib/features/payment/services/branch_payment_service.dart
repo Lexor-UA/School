@@ -560,8 +560,6 @@ class BranchPaymentService {
     final epoch = timestamp.millisecondsSinceEpoch;
     final orderId = 'order_kyiv_${epoch}_${package.id}';
     final recNumber = 'REC-CS-UA-${epoch.toString().substring(epoch.toString().length - 5)}';
-    final paymentDocId = 'pay_${epoch}_${package.id}';
-    final subId = 'sub_${epoch}_${(childName ?? clientName).hashCode.abs()}';
     final ownerLabel = childName ?? clientName;
 
     await _db.collection('liqpay_orders').doc(orderId).set({
@@ -584,9 +582,7 @@ class BranchPaymentService {
           : 'uk',
       'description': 'Оплата абонемента: ${package.name} ($ownerLabel) — CitySwim Kyiv',
       'receiptNumber': recNumber,
-      'paymentDocId': paymentDocId,
-      'subscriptionId': subId,
-      'status': 'creating',
+      'status': 'pending',
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     });

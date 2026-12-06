@@ -11,7 +11,7 @@ InputDecoration buildAuthModalInputDecoration({
   required String hintText,
   required IconData prefixIcon,
   Widget? suffixIcon,
-  Color accentColor = const Color(0xFF00E5FF),
+  Color accentColor = const Color(0xFF38BDF8),
 }) {
   return InputDecoration(
     hintText: hintText,
@@ -53,7 +53,7 @@ Widget buildAuthModalSubmitButton({
   required IconData icon,
   required bool isLoading,
   required VoidCallback onPressed,
-  List<Color> accentColors = const [Color(0xFF00E5FF), Color(0xFF0072FF)],
+  List<Color> accentColors = const [Color(0xFF38BDF8), Color(0xFF0284C7)],
 }) {
   final bool isStaff = accentColors.isNotEmpty &&
       (accentColors.first == const Color(0xFFFFB300) ||
@@ -64,16 +64,16 @@ Widget buildAuthModalSubmitButton({
       : const [Color(0xFF0E3D64), Color(0xFF082038)];
 
   final borderColor = isStaff
-      ? const Color(0xFFFFB300).withValues(alpha: 0.70)
-      : const Color(0xFF00E5FF).withValues(alpha: 0.65);
+      ? const Color(0xFFFFB300).withValues(alpha: 0.60)
+      : const Color(0xFF38BDF8).withValues(alpha: 0.55);
 
   final glowColor = isStaff
-      ? const Color(0xFFFFB300).withValues(alpha: 0.35)
-      : const Color(0xFF00E5FF).withValues(alpha: 0.30);
+      ? const Color(0xFFFFB300).withValues(alpha: 0.25)
+      : const Color(0xFF0284C7).withValues(alpha: 0.24);
 
   final iconColor = isStaff
       ? const Color(0xFFFFB300)
-      : const Color(0xFF00E5FF);
+      : const Color(0xFF38BDF8);
 
   return Container(
     width: double.infinity,

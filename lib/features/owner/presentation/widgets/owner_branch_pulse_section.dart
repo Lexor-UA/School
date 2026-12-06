@@ -112,12 +112,12 @@ class OwnerBranchPulseSection extends StatelessWidget {
     }
 
     Color accentForBranch(String branchId, int idx) {
-      if (branchId == 'kyiv') return const Color(0xFF00E5FF);
-      if (branchId == 'vienna') return const Color(0xFFA855F7);
+      if (branchId == 'kyiv') return const Color(0xFF38BDF8);
+      if (branchId == 'vienna') return const Color(0xFF818CF8);
       const extraAccents = [
         Color(0xFF10B981),
         Color(0xFFF59E0B),
-        Color(0xFFEC4899),
+        Color(0xFF6366F1),
       ];
       return extraAccents[idx % extraAccents.length];
     }
@@ -289,9 +289,9 @@ class OwnerBranchPulseSection extends StatelessWidget {
                               style: TextStyle(
                                 color: isDark
                                     ? accentColor
-                                    : (accentColor == const Color(0xFF00E5FF)
+                                    : (accentColor == const Color(0xFF38BDF8)
                                           ? const Color(0xFF0284C7)
-                                          : const Color(0xFF7C3AED)),
+                                          : const Color(0xFF4F46E5)),
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -481,8 +481,8 @@ class OwnerBranchPulseSection extends StatelessWidget {
     final isDark = themeConfig.isDark;
 
     final primaryAccent = isVienna
-        ? const Color(0xFFA855F7)
-        : (isKyiv ? const Color(0xFF00E5FF) : const Color(0xFF10B981));
+        ? const Color(0xFF818CF8)
+        : (isKyiv ? const Color(0xFF38BDF8) : const Color(0xFF10B981));
 
     final marginRatio = summary.totalRevenue > 0
         ? (summary.netProfit / summary.totalRevenue)
@@ -687,25 +687,29 @@ class OwnerBranchPulseSection extends StatelessWidget {
                 children: [
                   Expanded(
                     flex: 11,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'owner.net_profit_label'.tr(),
-                            style: TextStyle(
-                              color: isDark
-                                  ? const Color(0xFF10B981)
-                                  : const Color(0xFF047857),
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                            ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'owner.net_profit_label'.tr(),
+                          maxLines: 2,
+                          style: TextStyle(
+                            color: isDark
+                                ? const Color(0xFF10B981)
+                                : const Color(0xFF047857),
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            height: 1.15,
                           ),
-                          const SizedBox(height: 2),
-                          Text(
+                        ),
+                        const SizedBox(height: 2),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
                             summary.formatNetProfit(),
+                            maxLines: 1,
                             style: TextStyle(
                               color: isDark
                                   ? const Color(0xFF10B981)
@@ -714,8 +718,8 @@ class OwnerBranchPulseSection extends StatelessWidget {
                               fontWeight: FontWeight.w900,
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                   Container(
@@ -726,33 +730,37 @@ class OwnerBranchPulseSection extends StatelessWidget {
                   ),
                   Expanded(
                     flex: 14,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'owner.school_expenses'.tr(),
-                            style: TextStyle(
-                              color: isDark
-                                  ? const Color(0xFF94A3B8)
-                                  : const Color(0xFF475569),
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                            ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'owner.school_expenses'.tr(),
+                          maxLines: 2,
+                          style: TextStyle(
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF475569),
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            height: 1.15,
                           ),
-                          const SizedBox(height: 2),
-                          Text(
+                        ),
+                        const SizedBox(height: 2),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
                             summary.formatExpenses(),
+                            maxLines: 1,
                             style: TextStyle(
                               color: themeConfig.textPrimary,
                               fontSize: 16,
                               fontWeight: FontWeight.w900,
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                   Container(
@@ -763,39 +771,43 @@ class OwnerBranchPulseSection extends StatelessWidget {
                   ),
                   Expanded(
                     flex: 9,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'owner.client_ltv'.tr(),
-                            style: TextStyle(
-                              color: isDark
-                                  ? primaryAccent
-                                  : (primaryAccent == const Color(0xFF00E5FF)
-                                        ? const Color(0xFF0284C7)
-                                        : const Color(0xFF7C3AED)),
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                            ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'owner.client_ltv'.tr(),
+                          maxLines: 2,
+                          style: TextStyle(
+                            color: isDark
+                                ? primaryAccent
+                                : (primaryAccent == const Color(0xFF38BDF8)
+                                      ? const Color(0xFF0284C7)
+                                      : const Color(0xFF7C3AED)),
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            height: 1.15,
                           ),
-                          const SizedBox(height: 2),
-                          Text(
+                        ),
+                        const SizedBox(height: 2),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
                             summary.formatLtv(),
+                            maxLines: 1,
                             style: TextStyle(
                               color: isDark
                                   ? primaryAccent
-                                  : (primaryAccent == const Color(0xFF00E5FF)
+                                  : (primaryAccent == const Color(0xFF38BDF8)
                                         ? const Color(0xFF0284C7)
                                         : const Color(0xFF7C3AED)),
                               fontSize: 16,
                               fontWeight: FontWeight.w900,
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -935,14 +947,19 @@ class OwnerExecutiveKpiCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  title,
-                  style: TextStyle(
-                    color: isDark
-                        ? const Color(0xFF94A3B8)
-                        : const Color(0xFF475569),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF475569),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 4),

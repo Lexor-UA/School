@@ -921,7 +921,8 @@ class AuthController extends _$AuthController {
         onboardingCompleted: false,
       );
       final syncedData = Map<String, dynamic>.from(rawSyncedData)
-        ..remove('__childrenSaved');
+        ..remove('__childrenSaved')
+        ..remove('__claimableProfileFound');
 
       final newUser = AppUser.fromJson({
         'name': name.trim(),
@@ -1225,7 +1226,8 @@ class AuthController extends _$AuthController {
       final childrenSavedOnServer =
           rawSyncedUserData['__childrenSaved'] == true;
       final syncedUserData = Map<String, dynamic>.from(rawSyncedUserData)
-        ..remove('__childrenSaved');
+        ..remove('__childrenSaved')
+        ..remove('__claimableProfileFound');
 
       final updatedUser = AppUser.fromJson({
         'name': name,
@@ -1264,6 +1266,45 @@ class AuthController extends _$AuthController {
     } catch (e) {
       debugPrint('Error completing onboarding: $e');
       rethrow;
+    } finally {
+      _isLoggingIn = false;
+    }
+  }
+
+  /// Links an existing reception-created parent card via Variant A credential verification
+  /// (`login` + `password`) and hydrates the authenticated user session.
+  Future<AppUser> claimExistingClientProfile({
+    required String login,
+    required String password,
+  }) async {
+    _isLoggingIn = true;
+    try {
+      final currentAuthUser =
+          Firebase.apps.isNotEmpty ? FirebaseAuth.instance.currentUser : null;
+      final claimedData = await AuthGatewayClient.claimExistingClientProfile(
+        login: login,
+        password: password,
+      );
+      final targetUid =
+          currentAuthUser?.uid ??
+          (claimedData['id'] as String?) ??
+          state?.id ??
+          '';
+      final effectiveUser = AppUser.fromJson({
+        ...claimedData,
+        'role': claimedData['role'] ?? 'parent',
+        'id': targetUid,
+      });
+      final resolvedBranchId = effectiveUser.branchId.isNotEmpty
+          ? effectiveUser.branchId
+          : _getEffectiveBranchSync().id;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('needsOnboarding', false);
+      await prefs.setString('selected_branch_id', resolvedBranchId);
+      await prefs.setString('userBranchId', resolvedBranchId);
+      state = effectiveUser;
+      await _syncRoleToPrefs(effectiveUser);
+      return effectiveUser;
     } finally {
       _isLoggingIn = false;
     }
@@ -1317,20 +1358,15 @@ class AuthController extends _$AuthController {
     await _syncRoleToPrefs(updatedUser);
 
     try {
-      await FirebaseFirestore.instance.collection('users').doc(user.id).set({
-        'branchId': newBranchId,
-        'branchIds': updatedBranchIds,
-      }, SetOptions(merge: true));
-
-      final childrenSnapshot = await FirebaseFirestore.instance
-          .collection('children')
-          .where('parentId', isEqualTo: user.id)
-          .get();
-      for (final doc in childrenSnapshot.docs) {
-        await doc.reference.update({'branchId': newBranchId});
+      final fbUser = Firebase.apps.isNotEmpty
+          ? FirebaseAuth.instance.currentUser
+          : null;
+      if (AuthGatewayClient.debugTransportOverride != null ||
+          (fbUser != null && !fbUser.isAnonymous)) {
+        await AuthGatewayClient.switchClientBranch(newBranchId);
       }
     } catch (e) {
-      debugPrint('Error updating branch in Firestore: $e');
+      debugPrint('Error updating branch via gateway: $e');
     }
   }
 }

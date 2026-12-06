@@ -66,12 +66,17 @@ class _DeleteBranchDialogState extends ConsumerState<DeleteBranchDialog> {
         );
       }
     } catch (e) {
+      debugPrint('Error deleting branch: $e');
       if (mounted) {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('tenancy.delete_error_msg'.tr(namedArgs: {'error': '$e'})),
-            backgroundColor: Colors.redAccent,
+            content: Text(
+              'tenancy.delete_error_msg'.tr(
+                namedArgs: {'error': 'common.retry'.tr()},
+              ),
+            ),
+            backgroundColor: const Color(0xFFE11D48),
           ),
         );
       }
@@ -91,7 +96,7 @@ class _DeleteBranchDialogState extends ConsumerState<DeleteBranchDialog> {
         side: BorderSide(
           color: isProtected
               ? Colors.amber.withValues(alpha: 0.3)
-              : Colors.redAccent.withValues(alpha: 0.3),
+              : const Color(0xFFE11D48).withValues(alpha: 0.35),
           width: 1.5,
         ),
       ),
@@ -107,12 +112,12 @@ class _DeleteBranchDialogState extends ConsumerState<DeleteBranchDialog> {
               decoration: BoxDecoration(
                 color: isProtected
                     ? Colors.amber.withValues(alpha: 0.15)
-                    : Colors.redAccent.withValues(alpha: 0.15),
+                    : const Color(0xFFE11D48).withValues(alpha: 0.14),
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 isProtected ? LucideIcons.shieldCheck : LucideIcons.alertTriangle,
-                color: isProtected ? Colors.amber : Colors.redAccent,
+                color: isProtected ? Colors.amber : const Color(0xFFFB7185),
                 size: 32,
               ),
             ),
@@ -203,18 +208,19 @@ class _DeleteBranchDialogState extends ConsumerState<DeleteBranchDialog> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: Colors.redAccent.withValues(alpha: 0.08),
+                color: const Color(0xFFE11D48).withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(12),
-                border:
-                    Border.all(color: Colors.redAccent.withValues(alpha: 0.25)),
+                border: Border.all(
+                  color: const Color(0xFFE11D48).withValues(alpha: 0.28),
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     'tenancy.delete_confirm_question'.tr(),
-                    style: const TextStyle(
-                      color: Colors.redAccent,
+                    style: TextStyle(
+                      color: isDark ? const Color(0xFFFB7185) : const Color(0xFFE11D48),
                       fontSize: 13,
                       fontWeight: FontWeight.bold,
                     ),
@@ -245,7 +251,7 @@ class _DeleteBranchDialogState extends ConsumerState<DeleteBranchDialog> {
                     children: [
                       Checkbox(
                         value: _isConfirmed,
-                        activeColor: Colors.redAccent,
+                        activeColor: const Color(0xFFE11D48),
                         onChanged: (val) =>
                             setState(() => _isConfirmed = val ?? false),
                       ),
@@ -307,9 +313,9 @@ class _DeleteBranchDialogState extends ConsumerState<DeleteBranchDialog> {
                 : const Icon(LucideIcons.trash2, size: 16),
             label: Text('tenancy.delete_forever'.tr()),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFEF4444),
+              backgroundColor: const Color(0xFFE11D48),
               foregroundColor: Colors.white,
-              disabledBackgroundColor: Colors.redAccent.withValues(alpha: 0.3),
+              disabledBackgroundColor: const Color(0xFFE11D48).withValues(alpha: 0.30),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),

@@ -34,7 +34,9 @@ class _CoachMainState extends ConsumerState<CoachMain> {
       }
     });
 
-    final unreadCount = user != null ? ref.watch(coachUnreadBadgeProvider(user.id)) : 0;
+    final unreadCount = user != null
+        ? ref.watch(coachUnreadBadgeProvider(user.id))
+        : 0;
 
     if (user != null) {
       ref.listen<int>(coachUnreadBadgeProvider(user.id), (previous, next) {
@@ -94,26 +96,32 @@ class _CoachMainState extends ConsumerState<CoachMain> {
             // 3. Main Tab Body
             SafeArea(
               bottom: false,
-              child: IndexedStack(
-                index: selectedTab,
-                children: [
-                  TickerMode(
-                    enabled: selectedTab == 0,
-                    child: const RepaintBoundary(child: CoachScheduleTab()),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: IndexedStack(
+                    index: selectedTab,
+                    children: [
+                      TickerMode(
+                        enabled: selectedTab == 0,
+                        child: const RepaintBoundary(child: CoachScheduleTab()),
+                      ),
+                      TickerMode(
+                        enabled: selectedTab == 1,
+                        child: const RepaintBoundary(child: CoachCalendarTab()),
+                      ),
+                      TickerMode(
+                        enabled: selectedTab == 2,
+                        child: const RepaintBoundary(child: CoachSwimmersTab()),
+                      ),
+                      TickerMode(
+                        enabled: selectedTab == 3,
+                        child: const RepaintBoundary(child: CoachProfileTab()),
+                      ),
+                    ],
                   ),
-                  TickerMode(
-                    enabled: selectedTab == 1,
-                    child: const RepaintBoundary(child: CoachCalendarTab()),
-                  ),
-                  TickerMode(
-                    enabled: selectedTab == 2,
-                    child: const RepaintBoundary(child: CoachSwimmersTab()),
-                  ),
-                  TickerMode(
-                    enabled: selectedTab == 3,
-                    child: const RepaintBoundary(child: CoachProfileTab()),
-                  ),
-                ],
+                ),
               ),
             ),
           ],
@@ -122,98 +130,107 @@ class _CoachMainState extends ConsumerState<CoachMain> {
 
       // 5. Floating Bottom Dock (VisionOS Deep Ocean Sapphire Glass)
       bottomNavigationBar: SafeArea(
-        child: Container(
-          margin: const EdgeInsets.only(left: 16, right: 16, bottom: 14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(32),
-            boxShadow: themeConfig.isDark
-                ? [
-                    // Ambient ocean cyan aura
-                    BoxShadow(
-                      color: const Color(0xFF00E5FF).withValues(alpha: 0.22),
-                      blurRadius: 28,
-                      spreadRadius: -1,
-                      offset: const Offset(0, 6),
-                    ),
-                    // Deep solid ocean lift
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.65),
-                      blurRadius: 24,
-                      offset: const Offset(0, 10),
-                    ),
-                  ]
-                : [
-                    BoxShadow(
-                      color: const Color(0xFF0284C7).withValues(alpha: 0.16),
-                      blurRadius: 28,
-                      offset: const Offset(0, 8),
-                    ),
-                    BoxShadow(
-                      color: const Color(0xFF0F172A).withValues(alpha: 0.08),
-                      blurRadius: 10,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(32),
+        child: Center(
+          heightFactor: 1.0,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 500),
             child: Container(
+              margin: const EdgeInsets.only(left: 16, right: 16, bottom: 14),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(32),
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: themeConfig.isDark
-                      ? const [
-                          Color(0xFF0E2C4D),
-                          Color(0xFF07192C),
-                        ]
-                      : const [
-                          Color(0xFFFFFFFF),
-                          Color(0xFFF8FAFC),
-                        ],
-                ),
-                border: Border.all(
-                  color: themeConfig.isDark
-                      ? const Color(0xFF00E5FF).withValues(alpha: 0.40)
-                      : const Color(0xFFBAE6FD),
-                  width: 1.2,
-                ),
+                boxShadow: themeConfig.isDark
+                    ? [
+                        // Ambient ocean cyan aura
+                        BoxShadow(
+                          color: themeConfig.accentPrimary.withValues(
+                            alpha: 0.12,
+                          ),
+                          blurRadius: 24,
+                          spreadRadius: -1,
+                          offset: const Offset(0, 6),
+                        ),
+                        // Deep solid ocean lift
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.65),
+                          blurRadius: 24,
+                          offset: const Offset(0, 10),
+                        ),
+                      ]
+                    : [
+                        BoxShadow(
+                          color: const Color(
+                            0xFF0284C7,
+                          ).withValues(alpha: 0.16),
+                          blurRadius: 28,
+                          offset: const Offset(0, 8),
+                        ),
+                        BoxShadow(
+                          color: const Color(
+                            0xFF0F172A,
+                          ).withValues(alpha: 0.08),
+                          blurRadius: 10,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _buildDockItem(
-                    index: 0,
-                    icon: LucideIcons.calendarClock,
-                    label: 'coach.nav_schedule'.tr(),
-                    isSelected: selectedTab == 0,
-                    themeConfig: themeConfig,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(32),
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(32),
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: themeConfig.isDark
+                          ? const [Color(0xFF0E2C4D), Color(0xFF07192C)]
+                          : const [Color(0xFFFFFFFF), Color(0xFFF8FAFC)],
+                    ),
+                    border: Border.all(
+                      color: themeConfig.isDark
+                          ? themeConfig.accentPrimary.withValues(alpha: 0.24)
+                          : const Color(0xFFBAE6FD),
+                      width: 1.2,
+                    ),
                   ),
-                  _buildDockItem(
-                    index: 1,
-                    icon: LucideIcons.calendarDays,
-                    label: 'coach.nav_calendar'.tr(),
-                    isSelected: selectedTab == 1,
-                    themeConfig: themeConfig,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 7,
                   ),
-                  _buildDockItem(
-                    index: 2,
-                    icon: LucideIcons.users,
-                    label: 'coach.nav_swimmers'.tr(),
-                    isSelected: selectedTab == 2,
-                    themeConfig: themeConfig,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceAround,
+                    children: [
+                      _buildDockItem(
+                        index: 0,
+                        icon: LucideIcons.calendarClock,
+                        label: 'coach.nav_schedule'.tr(),
+                        isSelected: selectedTab == 0,
+                        themeConfig: themeConfig,
+                      ),
+                      _buildDockItem(
+                        index: 1,
+                        icon: LucideIcons.calendarDays,
+                        label: 'coach.nav_calendar'.tr(),
+                        isSelected: selectedTab == 1,
+                        themeConfig: themeConfig,
+                      ),
+                      _buildDockItem(
+                        index: 2,
+                        icon: LucideIcons.users,
+                        label: 'coach.nav_swimmers'.tr(),
+                        isSelected: selectedTab == 2,
+                        themeConfig: themeConfig,
+                      ),
+                      _buildDockItem(
+                        index: 3,
+                        icon: LucideIcons.userCheck,
+                        label: 'coach.nav_cabinet'.tr(),
+                        isSelected: selectedTab == 3,
+                        themeConfig: themeConfig,
+                        badgeCount: unreadCount,
+                      ),
+                    ],
                   ),
-                  _buildDockItem(
-                    index: 3,
-                    icon: LucideIcons.userCheck,
-                    label: 'coach.nav_cabinet'.tr(),
-                    isSelected: selectedTab == 3,
-                    themeConfig: themeConfig,
-                    badgeCount: unreadCount,
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -249,14 +266,8 @@ class _CoachMainState extends ConsumerState<CoachMain> {
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: themeConfig.isDark
-                      ? const [
-                          Color(0xFF00E5FF),
-                          Color(0xFF0284C7),
-                        ]
-                      : const [
-                          Color(0xFF0EA5E9),
-                          Color(0xFF0284C7),
-                        ],
+                      ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
+                      : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                 )
               : null,
           color: isSelected ? null : Colors.transparent,
@@ -264,18 +275,23 @@ class _CoachMainState extends ConsumerState<CoachMain> {
           border: Border.all(
             color: isSelected
                 ? (themeConfig.isDark
-                    ? Colors.white.withValues(alpha: 0.50)
-                    : Colors.white.withValues(alpha: 0.60))
+                      ? Colors.white.withValues(alpha: 0.50)
+                      : Colors.white.withValues(alpha: 0.60))
                 : Colors.transparent,
             width: 1.0,
           ),
           boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: (themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                        .withValues(alpha: themeConfig.isDark ? 0.45 : 0.28),
-                    blurRadius: 16,
-                    spreadRadius: themeConfig.isDark ? 0.5 : 0,
+                    color:
+                        (themeConfig.isDark
+                                ? themeConfig.accentPrimary
+                                : const Color(0xFF0284C7))
+                            .withValues(
+                              alpha: themeConfig.isDark ? 0.25 : 0.20,
+                            ),
+                    blurRadius: 12,
+                    spreadRadius: 0,
                     offset: const Offset(0, 3),
                   ),
                 ]
@@ -292,30 +308,43 @@ class _CoachMainState extends ConsumerState<CoachMain> {
                   size: 20,
                   color: isSelected
                       ? Colors.white
-                      : (themeConfig.isDark ? const Color(0xFF7DD3FC).withValues(alpha: 0.75) : const Color(0xFF64748B)),
+                      : (themeConfig.isDark
+                            ? const Color(0xFF7DD3FC).withValues(alpha: 0.75)
+                            : const Color(0xFF64748B)),
                 ),
                 if (badgeCount > 0)
                   Positioned(
                     right: -6,
                     top: -4,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1.5),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 1.5,
+                      ),
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           colors: themeConfig.isDark
-                              ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                              ? const [Color(0xFF38BDF8), Color(0xFF0284C7)]
                               : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                         ),
                         borderRadius: BorderRadius.circular(10),
                         boxShadow: [
                           BoxShadow(
-                            color: (themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                                .withValues(alpha: themeConfig.isDark ? 0.6 : 0.35),
+                            color:
+                                (themeConfig.isDark
+                                        ? const Color(0xFF38BDF8)
+                                        : const Color(0xFF0284C7))
+                                    .withValues(
+                                      alpha: themeConfig.isDark ? 0.35 : 0.35,
+                                    ),
                             blurRadius: 6,
                           ),
                         ],
                       ),
-                      constraints: const BoxConstraints(minWidth: 14, minHeight: 14),
+                      constraints: const BoxConstraints(
+                        minWidth: 14,
+                        minHeight: 14,
+                      ),
                       child: Center(
                         child: Text(
                           '$badgeCount',

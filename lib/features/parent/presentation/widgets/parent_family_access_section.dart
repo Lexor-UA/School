@@ -90,7 +90,7 @@ class ProfileStyleConfig {
           ),
           borderRadius: BorderRadius.circular(radius),
           border: Border.all(
-            color: const Color(0xFF00E5FF).withValues(alpha: 0.28),
+            color: const Color(0xFF38BDF8).withValues(alpha: 0.28),
             width: 1.2,
           ),
           boxShadow: [
@@ -119,7 +119,7 @@ class ProfileStyleConfig {
           ),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF00E5FF).withValues(alpha: 0.12),
+              color: const Color(0xFF38BDF8).withValues(alpha: 0.12),
               blurRadius: 18,
               offset: const Offset(0, 4),
             ),
@@ -146,7 +146,7 @@ class ProfileStyleConfig {
       case ProfileStyleVariant.deepSapphireGlass:
         return const Color(0xFF38BDF8);
       case ProfileStyleVariant.solidOceanicCards:
-        return const Color(0xFF00E5FF);
+        return const Color(0xFF38BDF8);
       case ProfileStyleVariant.originalClassic:
         return fallbackAccent;
     }
@@ -183,18 +183,18 @@ class ProfileStyleConfig {
         return BoxDecoration(
           gradient: LinearGradient(
             colors: [
-              const Color(0xFF00E5FF).withValues(alpha: 0.22),
+              const Color(0xFF38BDF8).withValues(alpha: 0.22),
               const Color(0xFF0284C7).withValues(alpha: 0.10),
             ],
           ),
           borderRadius: BorderRadius.circular(11),
           border: Border.all(
-            color: const Color(0xFF00E5FF).withValues(alpha: 0.65),
+            color: const Color(0xFF38BDF8).withValues(alpha: 0.65),
             width: 1.0,
           ),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF00E5FF).withValues(alpha: 0.18),
+              color: const Color(0xFF38BDF8).withValues(alpha: 0.18),
               blurRadius: 8,
             ),
           ],
@@ -387,53 +387,63 @@ class ParentFamilyAccessSection extends ConsumerWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: isCompact ? 29 : 32,
-                    height: isCompact ? 29 : 32,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF10B981), Color(0xFF059669)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      borderRadius: BorderRadius.circular(isCompact ? 8 : 9),
-                      border: isDark
-                          ? null
-                          : Border.all(
-                              color: Colors.white.withValues(alpha: 0.55),
-                              width: 1.0,
-                            ),
-                      boxShadow: isDark
-                          ? null
-                          : [
-                              BoxShadow(
-                                color: const Color(0xFF059669).withValues(alpha: 0.28),
-                                blurRadius: 8,
-                                offset: const Offset(0, 2),
+              Expanded(
+                child: Row(
+                  children: [
+                    Container(
+                      width: isCompact ? 29 : 32,
+                      height: isCompact ? 29 : 32,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF10B981), Color(0xFF059669)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(isCompact ? 8 : 9),
+                        border: isDark
+                            ? null
+                            : Border.all(
+                                color: Colors.white.withValues(alpha: 0.55),
+                                width: 1.0,
                               ),
-                            ],
-                    ),
-                    child: Center(
-                      child: Icon(
-                        LucideIcons.users,
-                        color: Colors.white,
-                        size: isCompact ? 15 : 16,
+                        boxShadow: isDark
+                            ? null
+                            : [
+                                BoxShadow(
+                                  color: const Color(0xFF059669).withValues(alpha: 0.28),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                      ),
+                      child: Center(
+                        child: Icon(
+                          LucideIcons.users,
+                          color: Colors.white,
+                          size: isCompact ? 15 : 16,
+                        ),
                       ),
                     ),
-                  ),
-                  SizedBox(width: isCompact ? 8 : 9),
-                  Text(
-                    'parent.family_and_children'.tr(),
-                    style: TextStyle(
-                      color: textColor,
-                      fontSize: isCompact ? 14.5 : 15.0,
-                      fontWeight: FontWeight.bold,
+                    SizedBox(width: isCompact ? 8 : 9),
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'parent.family_and_children'.tr(),
+                          maxLines: 1,
+                          style: TextStyle(
+                            color: textColor,
+                            fontSize: isCompact ? 14.5 : 15.0,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               Flexible(
                 child: InkWell(
                   borderRadius: BorderRadius.circular(10),
@@ -447,14 +457,14 @@ class ParentFamilyAccessSection extends ConsumerWidget {
                       color: isPaired
                           ? const Color(0xFF10B981).withValues(alpha: isDark ? 0.22 : 0.12)
                           : (isDark
-                              ? const Color(0xFF00E5FF).withValues(alpha: 0.16)
+                              ? const Color(0xFF38BDF8).withValues(alpha: 0.16)
                               : const Color(0xFF0284C7).withValues(alpha: 0.10)),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         color: isPaired
                             ? const Color(0xFF10B981).withValues(alpha: 0.45)
                             : (isDark
-                                ? const Color(0xFF00E5FF).withValues(alpha: 0.4)
+                                ? const Color(0xFF38BDF8).withValues(alpha: 0.4)
                                 : const Color(0xFF0284C7).withValues(alpha: 0.3)),
                         width: 0.9,
                       ),
@@ -467,7 +477,7 @@ class ParentFamilyAccessSection extends ConsumerWidget {
                           size: isCompact ? 12.5 : 13.5,
                           color: isPaired
                               ? const Color(0xFF10B981)
-                              : (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)),
+                              : (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)),
                         ),
                         const SizedBox(width: 4.5),
                         Flexible(
@@ -482,7 +492,7 @@ class ParentFamilyAccessSection extends ConsumerWidget {
                               style: TextStyle(
                                 color: isPaired
                                     ? (isDark ? const Color(0xFF34D399) : const Color(0xFF047857))
-                                    : (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)),
+                                    : (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)),
                                 fontSize: isCompact ? 11.0 : 11.5,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -495,7 +505,7 @@ class ParentFamilyAccessSection extends ConsumerWidget {
                           size: isCompact ? 12 : 13,
                           color: isPaired
                               ? const Color(0xFF10B981)
-                              : (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)),
+                              : (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)),
                         ),
                       ],
                     ),

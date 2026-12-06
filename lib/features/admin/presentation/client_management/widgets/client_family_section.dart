@@ -336,9 +336,11 @@ class _ClientFamilySectionState extends ConsumerState<ClientFamilySection> {
           children: [
             const Icon(LucideIcons.alertTriangle, color: Colors.redAccent, size: 22),
             const SizedBox(width: 8),
-            Text(
-              'family.unlink_title'.tr(),
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+            Expanded(
+              child: Text(
+                'family.unlink_title'.tr(),
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+              ),
             ),
           ],
         ),

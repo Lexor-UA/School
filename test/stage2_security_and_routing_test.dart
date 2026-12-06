@@ -27,15 +27,12 @@ void main() {
       // Must never grant blanket ownership to all client.*@cityswim.app accounts
       expect(rules.contains(r'^client\..*@cityswim\.app$'), isFalse);
 
-      // /payouts must not be readable or writable by non-staff parents
+      // /payouts must be strictly locked to Owner / SuperAdmin (no coaches, admins, or parents)
       final payoutsIndex = rules.indexOf('match /payouts/{payoutId}');
       expect(payoutsIndex, greaterThan(0));
-      final payoutsSlice = rules.substring(payoutsIndex, payoutsIndex + 220);
-      expect(payoutsSlice.contains('allow read: if isStaff();'), isTrue);
-      expect(
-        payoutsSlice.contains('allow create, update, delete: if isSuperAdmin() || isOwner();'),
-        isTrue,
-      );
+      final payoutsSlice = rules.substring(payoutsIndex, payoutsIndex + 160);
+      expect(payoutsSlice.contains('allow read, write: if isOwner() || isSuperAdmin();'), isTrue);
+      expect(payoutsSlice.contains('isStaff()'), isFalse);
     });
   });
 
@@ -180,8 +177,8 @@ void main() {
       );
     });
 
-    test('allows linking reception-created parent stubs and verified same-email accounts', () {
-      // Reception-created stub (no onboardingCompleted, no personal email)
+    test('blocks unverified reception stubs by phone and allows ONLY verified same-email re-linking (Variant A)', () {
+      // Unverified reception-created stub (no personal email) must NOT auto-merge on raw phone entry
       expect(
         AuthController.canAutoMergeByUnverifiedPhone(
           {
@@ -190,10 +187,10 @@ void main() {
           },
           currentUserEmail: 'new.parent@gmail.com',
         ),
-        isTrue,
+        isFalse,
       );
 
-      // Reception stub that had a synthetic client.*@cityswim.app placeholder
+      // Reception stub with synthetic client.*@cityswim.app placeholder must NOT auto-merge on raw phone entry
       expect(
         AuthController.canAutoMergeByUnverifiedPhone(
           {
@@ -203,10 +200,10 @@ void main() {
           },
           currentUserEmail: 'new.parent@gmail.com',
         ),
-        isTrue,
+        isFalse,
       );
 
-      // Same verified email re-authenticating
+      // Verified same-email account re-authenticating IS permitted
       expect(
         AuthController.canAutoMergeByUnverifiedPhone(
           {

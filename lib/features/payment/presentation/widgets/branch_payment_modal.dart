@@ -144,7 +144,7 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         border: Border.all(
           color: isDark
-              ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+              ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
               : const Color(0xFFBAE6FD),
           width: 1.2,
         ),
@@ -265,12 +265,12 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
                   color: isBankTransferBranch
-                      ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.15)
+                      ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: 0.15)
                       : const Color(0xFF10B981).withValues(alpha: isDark ? 0.18 : 0.12),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: isBankTransferBranch
-                        ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.4)
+                        ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: 0.4)
                         : const Color(0xFF10B981).withValues(alpha: 0.45),
                   ),
                 ),
@@ -280,7 +280,7 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
                     Icon(
                       isBankTransferBranch ? LucideIcons.landmark : LucideIcons.zap,
                       color: isBankTransferBranch
-                          ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                          ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                           : (isDark ? const Color(0xFF34D399) : const Color(0xFF059669)),
                       size: 14,
                     ),
@@ -294,7 +294,7 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
                           maxLines: 1,
                           style: TextStyle(
                             color: isBankTransferBranch
-                                ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                                ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                                 : (isDark ? const Color(0xFF34D399) : const Color(0xFF059669)),
                             fontSize: 11,
                             fontWeight: FontWeight.bold,
@@ -372,7 +372,7 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
             ),
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.28) : const Color(0xFFBAE6FD),
+              color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.28) : const Color(0xFFBAE6FD),
               width: 1.2,
             ),
             boxShadow: [
@@ -400,15 +400,15 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
                     ),
                   ),
                   Text(
-                    widget.package.formattedPricePretty,
+                    widget.package.formatLocalizedPrice(context.locale.languageCode),
                     style: TextStyle(
-                      color: isDark ? const Color(0xFF00E5FF) : currentTheme.accentPrimary,
+                      color: isDark ? const Color(0xFF38BDF8) : currentTheme.accentPrimary,
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
                       shadows: isDark
                           ? [
                               Shadow(
-                                color: const Color(0xFF00E5FF).withValues(alpha: 0.5),
+                                color: const Color(0xFF38BDF8).withValues(alpha: 0.5),
                                 blurRadius: 10,
                               ),
                             ]
@@ -458,7 +458,7 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: isDark
-                    ? const Color(0xFF00E5FF).withValues(alpha: 0.22)
+                    ? const Color(0xFF38BDF8).withValues(alpha: 0.22)
                     : const Color(0xFFCBD5E1),
               ),
             ),
@@ -476,7 +476,7 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
                       decoration: BoxDecoration(
                         gradient: !_preferManualIbanInKyiv
                             ? const LinearGradient(
-                                colors: [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                                colors: [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                               )
                             : null,
                         borderRadius: BorderRadius.circular(10),
@@ -513,7 +513,7 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
                       decoration: BoxDecoration(
                         gradient: _preferManualIbanInKyiv
                             ? const LinearGradient(
-                                colors: [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                                colors: [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                               )
                             : null,
                         borderRadius: BorderRadius.circular(10),
@@ -565,7 +565,7 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
               ),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
-                color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.28) : const Color(0xFFBAE6FD),
+                color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.28) : const Color(0xFFBAE6FD),
                 width: 1.2,
               ),
               boxShadow: [
@@ -585,17 +585,17 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
                       width: 34,
                       height: 34,
                       decoration: BoxDecoration(
-                        color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.15),
+                        color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: 0.15),
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.35),
+                          color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: 0.35),
                         ),
                       ),
                       child: Center(
                         child: Icon(
                           LucideIcons.landmark,
                           size: 16,
-                          color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                          color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                         ),
                       ),
                     ),
@@ -682,7 +682,7 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
                 const SizedBox(height: 8),
                 _buildRequisiteItem(
                   label: 'payment.amount_to_pay_label'.tr(),
-                  value: widget.package.formattedPricePretty,
+                  value: widget.package.formatLocalizedPrice(context.locale.languageCode),
                   icon: LucideIcons.coins,
                   isHighlight: true,
                   context: context,
@@ -708,20 +708,20 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
                     icon: Icon(
                       LucideIcons.copy,
                       size: 15,
-                      color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                      color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                     ),
                     label: Text(
                       'payment.copy_all_requisites'.tr(),
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.bold,
-                        color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                        color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                       ),
                     ),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 10),
                       side: BorderSide(
-                        color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
+                        color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
                       ),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
@@ -806,12 +806,12 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
               color: isDark ? const Color(0xFF082238) : currentTheme.accentPrimary.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.30) : currentTheme.accentPrimary.withValues(alpha: 0.25),
+                color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.30) : currentTheme.accentPrimary.withValues(alpha: 0.25),
               ),
             ),
             child: Row(
               children: [
-                Icon(LucideIcons.info, color: isDark ? const Color(0xFF00E5FF) : currentTheme.accentPrimary, size: 18),
+                Icon(LucideIcons.info, color: isDark ? const Color(0xFF38BDF8) : currentTheme.accentPrimary, size: 18),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -883,12 +883,12 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
                     : const [Color(0xFF0284C7), Color(0xFF0369A1)],
               ),
               border: Border.all(
-                color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.65) : Colors.white.withValues(alpha: 0.35),
+                color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.65) : Colors.white.withValues(alpha: 0.35),
                 width: 1.4,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.30 : 0.20),
+                  color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.30 : 0.20),
                   blurRadius: 18,
                   offset: const Offset(0, 4),
                 ),
@@ -910,7 +910,7 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
                       width: 22,
                       height: 22,
                       child: CircularProgressIndicator(
-                        color: isDark ? const Color(0xFF00E5FF) : Colors.white,
+                        color: isDark ? const Color(0xFF38BDF8) : Colors.white,
                         strokeWidth: 2.5,
                       ),
                     )
@@ -921,7 +921,7 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
                         children: [
                           Icon(
                             LucideIcons.sendHorizontal,
-                            color: isDark ? const Color(0xFF00E5FF) : Colors.white,
+                            color: isDark ? const Color(0xFF38BDF8) : Colors.white,
                             size: 20,
                           ),
                           const SizedBox(width: 8),
@@ -982,7 +982,7 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: isHighlight
-              ? (isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.45) : const Color(0xFF38BDF8))
+              ? (isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.45) : const Color(0xFF38BDF8))
               : (isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0)),
           width: isHighlight ? 1.2 : 0.8,
         ),
@@ -993,7 +993,7 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
             icon,
             size: 15,
             color: isHighlight
-                ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                 : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
           ),
           const SizedBox(width: 10),
@@ -1014,7 +1014,7 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
                   displayValue,
                   style: TextStyle(
                     color: isHighlight
-                        ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                        ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                         : (isDark ? Colors.white : currentTheme.textPrimary),
                     fontSize: 13,
                     fontWeight: FontWeight.bold,
@@ -1030,7 +1030,7 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
             icon: Icon(
               LucideIcons.copy,
               size: 15,
-              color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+              color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
             ),
             onPressed: () {
               HapticFeedback.lightImpact();
@@ -1089,7 +1089,7 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
       text.writeln('${'payment.bank_label'.tr()}: $bankName');
     }
     text
-      ..writeln('${'payment.amount_to_pay_label'.tr()}: ${widget.package.formattedPricePretty}')
+      ..writeln('${'payment.amount_to_pay_label'.tr()}: ${widget.package.formatLocalizedPrice(context.locale.languageCode)}')
       ..writeln('${'payment.payment_purpose_label'.tr()}: $purpose');
 
     Clipboard.setData(ClipboardData(text: text.toString().trim()));
@@ -1115,14 +1115,14 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
         color: isDark ? const Color(0xFF0F3152) : const Color(0xFFE0F2FE),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.25) : const Color(0xFFBAE6FD),
+          color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.25) : const Color(0xFFBAE6FD),
           width: 0.8,
         ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 12, color: isDark ? const Color(0xFF00E5FF) : currentTheme.accentPrimary),
+          Icon(icon, size: 12, color: isDark ? const Color(0xFF38BDF8) : currentTheme.accentPrimary),
           const SizedBox(width: 5),
           Text(
             text,
@@ -1167,7 +1167,7 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
             ),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.28) : const Color(0xFFE2E8F0),
+              color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.28) : const Color(0xFFE2E8F0),
               width: 1.1,
             ),
             boxShadow: [
@@ -1322,12 +1322,12 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
               color: isDark ? const Color(0xFF082238) : currentTheme.accentPrimary.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.30) : currentTheme.accentPrimary.withValues(alpha: 0.25),
+                color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.30) : currentTheme.accentPrimary.withValues(alpha: 0.25),
               ),
             ),
             child: Row(
               children: [
-                Icon(LucideIcons.lock, color: isDark ? const Color(0xFF00E5FF) : currentTheme.accentPrimary, size: 18),
+                Icon(LucideIcons.lock, color: isDark ? const Color(0xFF38BDF8) : currentTheme.accentPrimary, size: 18),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -1393,12 +1393,12 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
                   : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
             ),
             border: Border.all(
-              color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.65) : Colors.white.withValues(alpha: 0.35),
+              color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.65) : Colors.white.withValues(alpha: 0.35),
               width: 1.4,
             ),
             boxShadow: [
               BoxShadow(
-                color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.30 : 0.20),
+                color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.30 : 0.20),
                 blurRadius: 18,
                 offset: const Offset(0, 4),
               ),
@@ -1424,7 +1424,7 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
                     width: 22,
                     height: 22,
                     child: CircularProgressIndicator(
-                      color: isDark ? const Color(0xFF00E5FF) : Colors.white,
+                      color: isDark ? const Color(0xFF38BDF8) : Colors.white,
                       strokeWidth: 2.5,
                     ),
                   )
@@ -1435,7 +1435,7 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
                       children: [
                         Icon(
                           isWaitingForLiqPay ? LucideIcons.refreshCw : LucideIcons.creditCard,
-                          color: isDark ? const Color(0xFF00E5FF) : Colors.white,
+                          color: isDark ? const Color(0xFF38BDF8) : Colors.white,
                           size: 20,
                         ),
                         const SizedBox(width: 8),
@@ -1463,12 +1463,12 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
               icon: Icon(
                 LucideIcons.externalLink,
                 size: 14,
-                color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
               ),
               label: Text(
                 'payment.liqpay_reopen_btn'.tr(),
                 style: TextStyle(
-                  color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                  color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                 ),
@@ -1565,7 +1565,7 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
             ),
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.28) : const Color(0xFFBAE6FD),
+              color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.28) : const Color(0xFFBAE6FD),
               width: 1.2,
             ),
             boxShadow: [
@@ -1589,7 +1589,7 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
                       child: Text(
                         'payment.receipt_no'.tr(args: [receipt.receiptNumber]),
                         style: TextStyle(
-                          color: isDark ? const Color(0xFF00E5FF) : currentTheme.accentPrimary,
+                          color: isDark ? const Color(0xFF38BDF8) : currentTheme.accentPrimary,
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
                         ),
@@ -1620,7 +1620,7 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
               Container(
                 margin: const EdgeInsets.symmetric(vertical: 10),
                 height: 1,
-                color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.18) : const Color(0xFFE2E8F0),
+                color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.18) : const Color(0xFFE2E8F0),
               ),
               _buildReceiptRow('payment.payer'.tr(), receipt.clientName, currentTheme, isDark),
               if (receipt.childName != null)
@@ -1643,7 +1643,7 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
               Container(
                 margin: const EdgeInsets.symmetric(vertical: 10),
                 height: 1,
-                color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.18) : const Color(0xFFE2E8F0),
+                color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.18) : const Color(0xFFE2E8F0),
               ),
               // Legal summary
               Text(
@@ -1683,12 +1683,12 @@ class _BranchPaymentModalState extends ConsumerState<BranchPaymentModal>
                   : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
             ),
             border: Border.all(
-              color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.65) : Colors.white.withValues(alpha: 0.35),
+              color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.65) : Colors.white.withValues(alpha: 0.35),
               width: 1.4,
             ),
             boxShadow: [
               BoxShadow(
-                color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.30 : 0.20),
+                color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.30 : 0.20),
                 blurRadius: 16,
                 offset: const Offset(0, 4),
               ),

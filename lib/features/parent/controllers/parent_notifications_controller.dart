@@ -109,6 +109,9 @@ final parentFirestoreNotificationsStreamProvider =
           case 'calendarClock':
             iconData = LucideIcons.calendarClock;
             break;
+          case 'snowflake':
+            iconData = LucideIcons.snowflake;
+            break;
           case 'award':
             iconData = LucideIcons.award;
             break;
@@ -218,7 +221,7 @@ class ParentNotificationsController extends Notifier<ParentNotificationsState> {
                     : (isCoach ? LucideIcons.userCheck : LucideIcons.messageSquare),
                 iconColor: isReminder
                     ? const Color(0xFFF59E0B)
-                    : (isCoach ? const Color(0xFF10B981) : const Color(0xFF00E5FF)),
+                    : (isCoach ? const Color(0xFF10B981) : const Color(0xFF38BDF8)),
                 isRead: isRead,
                 actionType: isReminder ? 'subscription' : (isCoach ? 'coach_chat' : 'chat'),
                 dialogId: dialog.id,

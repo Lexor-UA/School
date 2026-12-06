@@ -433,14 +433,14 @@ class AdminNearestClassCard extends ConsumerWidget {
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           colors: isDark
-                              ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                              ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                               : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                         ),
                         borderRadius: BorderRadius.circular(7),
                         boxShadow: [
                           BoxShadow(
                             color: isDark
-                                ? const Color(0xFF00E5FF).withValues(alpha: 0.40)
+                                ? const Color(0xFF38BDF8).withValues(alpha: 0.40)
                                 : const Color(0xFF0284C7).withValues(alpha: 0.20),
                             blurRadius: 6,
                             offset: const Offset(0, 1),
@@ -483,13 +483,13 @@ class AdminNearestClassCard extends ConsumerWidget {
                     ),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: isDark ? const Color(0xFF00E5FF) : Colors.white.withValues(alpha: 0.80),
+                      color: isDark ? const Color(0xFF38BDF8) : Colors.white.withValues(alpha: 0.80),
                       width: 1.4,
                     ),
                     boxShadow: [
                       BoxShadow(
                         color: isDark
-                            ? const Color(0xFF00E5FF).withValues(alpha: 0.28)
+                            ? const Color(0xFF38BDF8).withValues(alpha: 0.28)
                             : const Color(0xFF0284C7).withValues(alpha: 0.22),
                         blurRadius: 14,
                         offset: const Offset(0, 4),
@@ -510,7 +510,7 @@ class AdminNearestClassCard extends ConsumerWidget {
                           Icon(
                             LucideIcons.calendar,
                             size: 18,
-                            color: isDark ? const Color(0xFF00E5FF) : Colors.white,
+                            color: isDark ? const Color(0xFF38BDF8) : Colors.white,
                           ),
                           const SizedBox(width: 8),
                           Text(

@@ -122,7 +122,7 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
             borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
             border: Border.all(
               color: _isDark
-                  ? const Color(0xFF00E5FF).withValues(alpha: 0.65)
+                  ? const Color(0xFF38BDF8).withValues(alpha: 0.45)
                   : _theme.cardBorder,
               width: 1.4,
             ),
@@ -134,8 +134,8 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
               ),
               if (_isDark) ...[
                 BoxShadow(
-                  color: const Color(0xFF00E5FF).withValues(alpha: 0.22),
-                  blurRadius: 26,
+                  color: const Color(0xFF38BDF8).withValues(alpha: 0.14),
+                  blurRadius: 24,
                   spreadRadius: 0,
                 ),
               ],
@@ -304,55 +304,53 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
           ),
           const SizedBox(height: 12),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(9),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: _theme.accentGradient,
-                      ),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.45),
-                        width: 1,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: _theme.accentPrimary.withValues(alpha: 0.40),
-                          blurRadius: 10,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: _theme.accentGradient,
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.45),
+                    width: 1,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: _theme.accentPrimary.withValues(alpha: 0.35),
+                      blurRadius: 10,
+                      offset: const Offset(0, 2),
                     ),
-                    child: const Icon(LucideIcons.search, color: Colors.white, size: 18),
-                  ),
-                  const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'admin.smart_search_title'.tr(),
-                        style: TextStyle(
-                          color: _isDark ? Colors.white : _theme.textPrimary,
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.2,
-                        ),
-                      ),
-                      Text(
-                        'admin.smart_search_subtitle'.tr(),
-                        style: TextStyle(
-                          color: _isDark ? const Color(0xFFBAE6FD) : _theme.textSecondary,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                  ],
+                ),
+                child: const Icon(LucideIcons.search, color: Colors.white, size: 18),
               ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'admin.smart_search_title'.tr(),
+                      style: TextStyle(
+                        color: _isDark ? Colors.white : _theme.textPrimary,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 0.2,
+                      ),
+                    ),
+                    Text(
+                      'admin.smart_search_subtitle'.tr(),
+                      style: TextStyle(
+                        color: _isDark ? const Color(0xFFBAE6FD) : _theme.textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
               Container(
                 width: 36,
                 height: 36,
@@ -416,15 +414,15 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: _isDark
-              ? const Color(0xFF00E5FF).withValues(alpha: 0.65)
+              ? const Color(0xFF38BDF8).withValues(alpha: 0.45)
               : const Color(0xFFBAE6FD),
           width: 1.4,
         ),
         boxShadow: _isDark
             ? [
                 BoxShadow(
-                  color: const Color(0xFF00E5FF).withValues(alpha: 0.20),
-                  blurRadius: 14,
+                  color: const Color(0xFF38BDF8).withValues(alpha: 0.14),
+                  blurRadius: 12,
                   offset: const Offset(0, 3),
                 ),
                 BoxShadow(
@@ -457,7 +455,7 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
           ),
           prefixIcon: Icon(
             LucideIcons.search,
-            color: _isDark ? const Color(0xFF00E5FF) : _theme.accentPrimary,
+            color: _isDark ? const Color(0xFF38BDF8) : _theme.accentPrimary,
             size: 20,
           ),
           suffixIcon: _query.isNotEmpty
@@ -487,7 +485,7 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
       child: Row(
         children: List.generate(_categories.length, (idx) {
           final isSelected = _selectedCategoryIndex == idx;
-          final activeIconColor = _isDark ? const Color(0xFF00E5FF) : Colors.white;
+          final activeIconColor = _isDark ? const Color(0xFF38BDF8) : Colors.white;
           final inactiveIconColor = _isDark ? const Color(0xFFB0D4EC) : _theme.textSecondary;
 
           return Padding(
@@ -516,14 +514,14 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                     color: isSelected
-                        ? (_isDark ? const Color(0xFF00E5FF) : const Color(0xFF38BDF8))
+                        ? (_isDark ? const Color(0xFF38BDF8) : const Color(0xFF38BDF8))
                         : (_isDark ? Colors.white.withValues(alpha: 0.16) : _theme.cardBorder),
                     width: isSelected ? 1.3 : 1.0,
                   ),
                   boxShadow: isSelected
                       ? [
                           BoxShadow(
-                            color: (_isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: _isDark ? 0.30 : 0.20),
+                            color: (_isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: _isDark ? 0.24 : 0.20),
                             blurRadius: 10,
                             offset: const Offset(0, 2),
                           ),
@@ -673,7 +671,7 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
                   child: Text(
                     'admin.all'.tr(),
                     style: TextStyle(
-                      color: _isDark ? const Color(0xFF00E5FF) : _theme.accentPrimary,
+                      color: _isDark ? const Color(0xFF38BDF8) : _theme.accentPrimary,
                       fontSize: 13,
                       fontWeight: FontWeight.bold,
                     ),
@@ -730,7 +728,7 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
         onTap: onTap,
         borderRadius: BorderRadius.circular(18),
         child: Container(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
           decoration: BoxDecoration(
             gradient: _isDark
                 ? LinearGradient(
@@ -767,7 +765,7 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
           child: Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(9),
+                padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
@@ -789,17 +787,22 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
                 ),
                 child: Icon(icon, color: Colors.white, size: 19),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        color: _isDark ? Colors.white : _theme.textPrimary,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.bold,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        style: TextStyle(
+                          color: _isDark ? Colors.white : _theme.textPrimary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -807,8 +810,9 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
                       subtitle,
                       style: TextStyle(
                         color: _isDark ? const Color(0xFFB0D4EC) : _theme.textSecondary,
-                        fontSize: 11,
+                        fontSize: 10.5,
                         fontWeight: FontWeight.w500,
+                        height: 1.25,
                       ),
                     ),
                   ],
@@ -1040,7 +1044,7 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
                   offset: const Offset(0, 3),
                 ),
                 BoxShadow(
-                  color: const Color(0xFF00E5FF).withValues(alpha: 0.08),
+                  color: const Color(0xFF38BDF8).withValues(alpha: 0.08),
                   blurRadius: 8,
                 ),
               ]
@@ -1112,7 +1116,7 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
                 TextSpan(
                   text: ' • ',
                   style: TextStyle(
-                    color: _isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.6) : _theme.textMuted,
+                    color: _isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.6) : _theme.textMuted,
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
                   ),
@@ -1265,7 +1269,7 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
                   offset: const Offset(0, 3),
                 ),
                 BoxShadow(
-                  color: const Color(0xFF00E5FF).withValues(alpha: 0.08),
+                  color: const Color(0xFF38BDF8).withValues(alpha: 0.08),
                   blurRadius: 8,
                 ),
               ]
@@ -1335,7 +1339,7 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
                 gradient: LinearGradient(
                   colors: _isDark
                       ? const [
-                          Color(0xFF00E5FF),
+                          Color(0xFF0EA5E9),
                           Color(0xFF0284C7),
                         ]
                       : const [
@@ -1350,7 +1354,7 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: (_isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: _isDark ? 0.35 : 0.22),
+                    color: (_isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: _isDark ? 0.35 : 0.22),
                     blurRadius: 6,
                     offset: const Offset(0, 2),
                   ),
@@ -1483,7 +1487,7 @@ class _AdminGlobalSearchSheetState extends ConsumerState<AdminGlobalSearchSheet>
                 TextSpan(
                   text: ' • ',
                   style: TextStyle(
-                    color: _isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.6) : _theme.textMuted,
+                    color: _isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.6) : _theme.textMuted,
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
                   ),

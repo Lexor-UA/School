@@ -328,7 +328,7 @@ class PaymentActiveSubsSection extends ConsumerWidget {
             ? const Color(0xFF475569)
             : (isExpiringSoon
                 ? const Color(0xFFFB923C)
-                : (isDark ? const Color(0xFF00E5FF) : const Color(0xFF059669))));
+                : (isDark ? const Color(0xFF38BDF8) : const Color(0xFF059669))));
 
     final bool isSubSending = sendingReminderClientIds.contains(sub.userId);
     final bool isSubSent = sentReminderClientIds.contains(sub.userId);
@@ -360,7 +360,7 @@ class PaymentActiveSubsSection extends ConsumerWidget {
             color: isExpiringSoon
                 ? const Color(0xFFF59E0B).withValues(alpha: isDark ? 0.65 : 0.75)
                 : (isDark
-                    ? const Color(0xFF00E5FF).withValues(alpha: 0.28)
+                    ? const Color(0xFF38BDF8).withValues(alpha: 0.28)
                     : const Color(0xFFBAE6FD)),
             width: isExpiringSoon ? 1.4 : 1.2,
           ),
@@ -369,7 +369,7 @@ class PaymentActiveSubsSection extends ConsumerWidget {
               color: isExpiringSoon
                   ? const Color(0xFFF59E0B).withValues(alpha: isDark ? 0.20 : 0.12)
                   : (isDark
-                      ? const Color(0xFF00E5FF).withValues(alpha: 0.08)
+                      ? const Color(0xFF38BDF8).withValues(alpha: 0.08)
                       : const Color(0xFF0284C7).withValues(alpha: 0.08)),
               blurRadius: 18,
               offset: const Offset(0, 4),
@@ -567,7 +567,7 @@ class PaymentActiveSubsSection extends ConsumerWidget {
                                   Icon(
                                     isSameName ? LucideIcons.phone : LucideIcons.user,
                                     size: 12,
-                                    color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                    color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                   ),
                                   if (!isSameName)
                                     Text(
@@ -607,7 +607,7 @@ class PaymentActiveSubsSection extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                     color: isDark
-                        ? const Color(0xFF00E5FF).withValues(alpha: 0.18)
+                        ? const Color(0xFF38BDF8).withValues(alpha: 0.18)
                         : const Color(0xFFBAE6FD),
                     width: 1.1,
                   ),
@@ -735,34 +735,43 @@ class PaymentActiveSubsSection extends ConsumerWidget {
                             ],
                           ),
                         if (sub.expiryDate != null)
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
+                          Wrap(
+                            spacing: 4,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              Icon(
-                                LucideIcons.calendarClock,
-                                size: 12,
-                                color: !isActive
-                                    ? (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))
-                                    : (isExpiringSoon
-                                        ? const Color(0xFFF59E0B)
-                                        : (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))),
-                              ),
-                              const SizedBox(width: 4.5),
-                              Text(
-                                'admin.payment_valid_until_date'.tr(namedArgs: {'date': expiryStr}),
-                                style: TextStyle(
-                                  color: !isActive
-                                      ? (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))
-                                      : (isExpiringSoon
-                                          ? const Color(0xFFF59E0B)
-                                          : (isDark ? const Color(0xFFB0D4EC) : const Color(0xFF64748B))),
-                                  fontSize: 11,
-                                  fontWeight: isExpiringSoon ? FontWeight.w800 : FontWeight.w500,
-                                ),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    LucideIcons.calendarClock,
+                                    size: 12,
+                                    color: !isActive
+                                        ? (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))
+                                        : (isExpiringSoon
+                                            ? const Color(0xFFF59E0B)
+                                            : (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))),
+                                  ),
+                                  const SizedBox(width: 4.5),
+                                  Flexible(
+                                    child: Text(
+                                      'admin.payment_valid_until_date'.tr(namedArgs: {'date': expiryStr}),
+                                      style: TextStyle(
+                                        color: !isActive
+                                            ? (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))
+                                            : (isExpiringSoon
+                                                ? const Color(0xFFF59E0B)
+                                                : (isDark ? const Color(0xFFB0D4EC) : const Color(0xFF64748B))),
+                                        fontSize: 11,
+                                        fontWeight: isExpiringSoon ? FontWeight.w800 : FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                               if (daysLeftStr.isNotEmpty) ...[
                                 Text(
-                                  ' • ',
+                                  '•',
                                   style: TextStyle(
                                     color: isDark
                                         ? const Color(0xFFCBD5E1).withValues(alpha: 0.5)
@@ -774,7 +783,7 @@ class PaymentActiveSubsSection extends ConsumerWidget {
                                   decoration: BoxDecoration(
                                     color: isExpiringSoon
                                         ? const Color(0xFFF59E0B).withValues(alpha: 0.18)
-                                        : (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                                        : (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                                             .withValues(alpha: 0.14),
                                     borderRadius: BorderRadius.circular(6),
                                   ),
@@ -786,7 +795,7 @@ class PaymentActiveSubsSection extends ConsumerWidget {
                                           : (isExpiringSoon
                                               ? const Color(0xFFF59E0B)
                                               : (isDark
-                                                  ? const Color(0xFF00E5FF)
+                                                  ? const Color(0xFF38BDF8)
                                                   : const Color(0xFF0284C7))),
                                       fontSize: 11,
                                       fontWeight: FontWeight.w900,
@@ -894,7 +903,7 @@ class PaymentActiveSubsSection extends ConsumerWidget {
                                     )
                                   : LinearGradient(
                                       colors: isDark
-                                          ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                                          ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                                           : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                                     )),
                           borderRadius: BorderRadius.circular(12),
@@ -909,7 +918,7 @@ class PaymentActiveSubsSection extends ConsumerWidget {
                                       : (isExpiringSoon
                                           ? const Color(0xFFF59E0B)
                                           : (isDark
-                                              ? const Color(0xFF00E5FF)
+                                              ? const Color(0xFF38BDF8)
                                               : const Color(0xFF0284C7))))
                                   .withValues(alpha: isDark ? 0.35 : 0.20),
                               blurRadius: 8,
@@ -1346,7 +1355,7 @@ class PaymentEmptyState extends StatelessWidget {
             borderRadius: BorderRadius.circular(24),
             border: Border.all(
               color: currentTheme.isDark
-                  ? const Color(0xFF00E5FF).withValues(alpha: 0.25)
+                  ? const Color(0xFF38BDF8).withValues(alpha: 0.25)
                   : const Color(0xFFBAE6FD),
               width: 1.2,
             ),
@@ -1362,7 +1371,7 @@ class PaymentEmptyState extends StatelessWidget {
                   gradient: LinearGradient(
                     colors: currentTheme.isDark
                         ? const [
-                            Color(0xFF00E5FF),
+                            Color(0xFF0EA5E9),
                             Color(0xFF0284C7),
                           ]
                         : const [
@@ -1378,7 +1387,7 @@ class PaymentEmptyState extends StatelessWidget {
                   boxShadow: [
                     BoxShadow(
                       color: (currentTheme.isDark
-                              ? const Color(0xFF00E5FF)
+                              ? const Color(0xFF38BDF8)
                               : const Color(0xFF0284C7))
                           .withValues(alpha: currentTheme.isDark ? 0.40 : 0.22),
                       blurRadius: 16,

@@ -46,17 +46,11 @@ class AuthAccountLinkingService {
     final isTechnicalClientPlaceholder =
         existingEmail.startsWith('client.') &&
             existingEmail.endsWith('@cityswim.app');
-    if (existingEmail.isNotEmpty &&
-        !isTechnicalClientPlaceholder &&
-        existingEmail != cleanCurrentEmail) {
+    if (existingEmail.isEmpty || isTechnicalClientPlaceholder) {
+      // Unverified reception cards without a real verified email must use Variant A credential linking
       return false;
     }
-    if (candidateData['onboardingCompleted'] == true) {
-      return existingEmail.isNotEmpty &&
-          !isTechnicalClientPlaceholder &&
-          existingEmail == cleanCurrentEmail;
-    }
-    return true;
+    return cleanCurrentEmail.isNotEmpty && existingEmail == cleanCurrentEmail;
   }
 
   static String cleanPhoneDigits(String raw) {

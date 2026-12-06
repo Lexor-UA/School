@@ -176,7 +176,7 @@ Future<void> showAddDiscountDialog({
                           LucideIcons.chevronDown,
                           size: 18,
                           color: isDark
-                              ? const Color(0xFF00E5FF)
+                              ? const Color(0xFF38BDF8)
                               : const Color(0xFF0284C7),
                         ),
                         items: [
@@ -188,7 +188,7 @@ Future<void> showAddDiscountDialog({
                                   LucideIcons.users,
                                   size: 16,
                                   color: isDark
-                                      ? const Color(0xFF00E5FF)
+                                      ? const Color(0xFF38BDF8)
                                       : const Color(0xFF0284C7),
                                 ),
                                 const SizedBox(width: 8),
@@ -431,7 +431,7 @@ Future<void> showAddDiscountDialog({
                           LucideIcons.chevronDown,
                           size: 18,
                           color: isDark
-                              ? const Color(0xFF00E5FF)
+                              ? const Color(0xFF38BDF8)
                               : const Color(0xFF0284C7),
                         ),
                         items: [
@@ -619,7 +619,7 @@ Future<void> showAddDiscountDialog({
                               '-$pct%',
                               style: TextStyle(
                                 color: isDark
-                                    ? const Color(0xFF00E5FF)
+                                    ? const Color(0xFF38BDF8)
                                     : const Color(0xFF0284C7),
                                 fontWeight: FontWeight.bold,
                                 fontSize: 11.5,
@@ -704,7 +704,7 @@ Future<void> showAddDiscountDialog({
                                   '$previewPrice $currSymbol',
                                   style: TextStyle(
                                     color: isDark
-                                        ? const Color(0xFF00E5FF)
+                                        ? const Color(0xFF38BDF8)
                                         : const Color(0xFF059669),
                                     fontSize: 16,
                                     fontWeight: FontWeight.w900,

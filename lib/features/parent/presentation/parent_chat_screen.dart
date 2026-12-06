@@ -1,5 +1,3 @@
-import 'dart:ui';
-import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
@@ -15,7 +13,11 @@ import 'package:swimming_school_app/features/auth/controllers/auth_controller.da
 import 'package:swimming_school_app/features/auth/models/app_user.dart';
 import 'package:swimming_school_app/features/chat/models/chat_message.dart';
 import 'package:swimming_school_app/features/chat/providers/chat_providers.dart';
+import 'package:swimming_school_app/features/chat/repositories/chat_repository.dart';
+import 'package:swimming_school_app/features/chat/widgets/chat_load_older_button.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
+import 'package:swimming_school_app/shared/utils/decoded_image_cache.dart';
+import 'package:swimming_school_app/shared/widgets/premium_shimmer_skeleton.dart';
 import 'package:swimming_school_app/shared/widgets/chat_date_divider.dart';
 import 'package:swimming_school_app/features/chat/utils/chat_image_helper.dart';
 
@@ -64,6 +66,7 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
   final ScrollController _scrollController = ScrollController();
   bool _isUploadingAttachment = false;
   bool _isSendingText = false;
+  String? _lastScrolledTailSignature;
 
   String _resolveEffectiveDialogId(AppUser? user, {bool watch = false}) {
     final explicitId = widget.dialogId?.trim() ?? '';
@@ -141,7 +144,7 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('chat.send_error'.tr()),
-            backgroundColor: Colors.redAccent,
+            backgroundColor: const Color(0xFFE11D48),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -165,11 +168,12 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
       if (!mounted) return;
       _showSendPreviewDialog(bytes, theme, isMedicalDoc: isMedicalDoc);
     } catch (e) {
+      debugPrint('Error opening chat photo: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('chat.photo_open_error'.tr(args: [e.toString()])),
-            backgroundColor: Colors.redAccent,
+            content: Text('parent.photo_open_error'.tr()),
+            backgroundColor: const Color(0xFFE11D48),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -199,9 +203,7 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
               ),
               child: ClipRRect(
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-                  child: Container(
+                child: Container(
                     padding: EdgeInsets.fromLTRB(20, 16, 20, MediaQuery.of(context).padding.bottom + 20),
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
@@ -209,18 +211,18 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
                         end: Alignment.bottomCenter,
                         colors: isDark
                             ? [
-                                const Color(0xFF0F2E52).withValues(alpha: 0.96),
-                                const Color(0xFF07192F).withValues(alpha: 0.98),
+                                const Color(0xFF0E2139).withValues(alpha: 0.98),
+                                const Color(0xFF071321).withValues(alpha: 0.99),
                               ]
                             : [
-                                Colors.white.withValues(alpha: 0.97),
-                                const Color(0xFFF0F9FF).withValues(alpha: 0.95),
+                                Colors.white.withValues(alpha: 0.98),
+                                const Color(0xFFF0F9FF).withValues(alpha: 0.96),
                               ],
                       ),
                       borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
                       border: Border.all(
                         color: isDark
-                            ? const Color(0xFF00E5FF).withValues(alpha: 0.40)
+                            ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
                             : const Color(0xFFBAE6FD),
                         width: 1.2,
                       ),
@@ -264,7 +266,7 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(22),
                             border: Border.all(
-                              color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
+                              color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
                               width: 1.2,
                             ),
                             boxShadow: [
@@ -343,7 +345,7 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
                                 decoration: BoxDecoration(
                                   gradient: LinearGradient(
                                     colors: isDark
-                                        ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                                        ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                                         : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                                     begin: Alignment.topLeft,
                                     end: Alignment.bottomRight,
@@ -352,8 +354,8 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
                                   boxShadow: [
                                     BoxShadow(
                                       color: isDark
-                                          ? const Color(0xFF00E5FF).withValues(alpha: 0.45)
-                                          : const Color(0xFF0284C7).withValues(alpha: 0.25),
+                                          ? const Color(0xFF38BDF8).withValues(alpha: 0.25)
+                                          : const Color(0xFF0284C7).withValues(alpha: 0.22),
                                       blurRadius: 16,
                                       offset: const Offset(0, 4),
                                     ),
@@ -405,7 +407,6 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
                     ),
                   ),
                 ),
-              ),
             );
           },
         );
@@ -422,12 +423,17 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
     setState(() => _isUploadingAttachment = true);
 
     try {
+      final effectiveDialogId = _resolveEffectiveDialogId(user);
+      final storageFolderId =
+          effectiveDialogId.isNotEmpty ? effectiveDialogId : user.id;
       String? imageUrl;
       
       // 1. Спроба завантаження у Firebase Storage
       try {
         final fileName = 'chat_${DateTime.now().millisecondsSinceEpoch}.jpg';
-        final storageRef = FirebaseStorage.instance.ref().child('chats/${user.id}/$fileName');
+        final storageRef = FirebaseStorage.instance
+            .ref()
+            .child('chats/$storageFolderId/$fileName');
         final metadata = SettableMetadata(contentType: 'image/jpeg');
         final uploadTask = await storageRef.putData(bytes, metadata);
         imageUrl = await uploadTask.ref.getDownloadURL();
@@ -437,7 +443,6 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
         imageUrl = await ChatImageHelper.toSafeDataUri(bytes);
       }
 
-      final effectiveDialogId = _resolveEffectiveDialogId(user);
       final isCoachClient = widget.type == 'coach_client';
 
       final effectiveCoachId = widget.coachId ?? (user.role == UserRole.coach ? user.id : null);
@@ -476,11 +481,12 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
         }
       });
     } catch (e) {
+      debugPrint('Error sending chat photo: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('chat.photo_send_error'.tr(args: [e.toString()])),
-            backgroundColor: Colors.redAccent,
+            content: Text('parent.photo_send_error'.tr()),
+            backgroundColor: const Color(0xFFE11D48),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -507,23 +513,11 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
                 child: InteractiveViewer(
                   minScale: 0.8,
                   maxScale: 4.5,
-                  child: imageUrl.startsWith('data:image')
-                      ? Image.memory(
-                          base64Decode(imageUrl.split(',').last),
-                          fit: BoxFit.contain,
-                        )
-                      : Image.network(
-                          imageUrl,
-                          fit: BoxFit.contain,
-                          loadingBuilder: (context, child, progress) {
-                            if (progress == null) return child;
-                            return const Center(
-                              child: CircularProgressIndicator(
-                                color: Color(0xFF00E5FF),
-                              ),
-                            );
-                          },
-                        ),
+                  child: CachedChatImage(
+                    imageUrl: imageUrl,
+                    fit: BoxFit.contain,
+                    isDark: true,
+                  ),
                 ),
               ),
               Positioned(
@@ -580,13 +574,22 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
     final theme = ref.watch(appThemeControllerProvider);
     final effectiveDialogId = _resolveEffectiveDialogId(user, watch: true);
     final messagesAsync = ref.watch(chatMessagesStreamProvider(effectiveDialogId));
+    final currentLimit = ref.watch(
+      chatMessagesLimitControllerProvider.select(
+        (limits) => limits[effectiveDialogId] ?? ChatRepository.defaultMessagePageSize,
+      ),
+    );
 
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: Stack(
         children: [
-          const AnimatedWaterBackground(),
-          const Positioned.fill(child: WaterParticles()),
+          const Positioned.fill(
+            child: RepaintBoundary(child: AnimatedWaterBackground()),
+          ),
+          const Positioned.fill(
+            child: RepaintBoundary(child: WaterParticles()),
+          ),
           SafeArea(
             child: Column(
               children: [
@@ -608,24 +611,41 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
                           ),
                         );
                       }
-                      
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (_scrollController.hasClients) {
-                          _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
-                        }
-                      });
+
+                      final tailSig = '$effectiveDialogId|${messages.last.id}|${messages.last.timestamp.microsecondsSinceEpoch}';
+                      if (_lastScrolledTailSignature != tailSig) {
+                        _lastScrolledTailSignature = tailSig;
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (_scrollController.hasClients) {
+                            _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+                          }
+                        });
+                      }
+
+                      final canLoadOlder = messages.length >= currentLimit;
 
                       return ListView.builder(
                         controller: _scrollController,
                         padding: const EdgeInsets.all(24.0),
                         physics: const BouncingScrollPhysics(),
-                        itemCount: messages.length,
+                        itemCount: messages.length + (canLoadOlder ? 1 : 0),
                         itemBuilder: (context, index) {
-                          final msg = messages[index];
+                          if (canLoadOlder && index == 0) {
+                            return ChatLoadOlderButton(
+                              isDark: theme.isDark,
+                              onPressed: () {
+                                ref
+                                    .read(chatMessagesLimitControllerProvider.notifier)
+                                    .loadMore(effectiveDialogId);
+                              },
+                            );
+                          }
+                          final msgIdx = canLoadOlder ? index - 1 : index;
+                          final msg = messages[msgIdx];
                           final isMe = !widget.isMonitoring && msg.senderId == user?.id;
                           final timeString = "${msg.timestamp.hour.toString().padLeft(2, '0')}:${msg.timestamp.minute.toString().padLeft(2, '0')}";
-                          final showDateDivider = index == 0 || !ChatDateDivider.isSameDay(messages[index - 1].timestamp, msg.timestamp);
-                          final bubble = _buildMessageBubble(msg, isMe, timeString, index, theme);
+                          final showDateDivider = msgIdx == 0 || !ChatDateDivider.isSameDay(messages[msgIdx - 1].timestamp, msg.timestamp);
+                          final bubble = _buildMessageBubble(msg, isMe, timeString, msgIdx, theme);
 
                           if (showDateDivider) {
                             return Column(
@@ -640,7 +660,11 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
                         },
                       );
                     },
-                    loading: () => const Center(child: CircularProgressIndicator(color: Colors.cyanAccent)),
+                    loading: () => PremiumListSkeleton(
+                      isDark: theme.isDark,
+                      itemCount: 5,
+                      variant: SkeletonCardVariant.chat,
+                    ),
                     error: (err, stack) => Center(
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 28.0),
@@ -649,7 +673,7 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
                           children: [
                             Icon(
                               LucideIcons.circleAlert,
-                              color: theme.isDark ? const Color(0xFF00E5FF) : theme.accentPrimary,
+                              color: theme.isDark ? const Color(0xFF38BDF8) : theme.accentPrimary,
                               size: 36,
                             ),
                             const SizedBox(height: 12),
@@ -670,7 +694,7 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
                               icon: Icon(
                                 LucideIcons.refreshCw,
                                 size: 16,
-                                color: theme.isDark ? const Color(0xFF00E5FF) : theme.accentPrimary,
+                                color: theme.isDark ? const Color(0xFF38BDF8) : theme.accentPrimary,
                               ),
                               label: Text(
                                 'chat.retry_btn'.tr(),
@@ -682,7 +706,7 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
                               style: OutlinedButton.styleFrom(
                                 side: BorderSide(
                                   color: theme.isDark
-                                      ? const Color(0xFF00E5FF).withValues(alpha: 0.45)
+                                      ? const Color(0xFF38BDF8).withValues(alpha: 0.45)
                                       : const Color(0xFF0284C7),
                                 ),
                                 shape: RoundedRectangleBorder(
@@ -729,13 +753,13 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
         ),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.45) : const Color(0xFF38BDF8),
+          color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.35) : const Color(0xFF38BDF8),
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.16 : 0.10),
-            blurRadius: 18,
+            color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.12 : 0.10),
+            blurRadius: 16,
             offset: const Offset(0, 4),
           ),
         ],
@@ -745,10 +769,10 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.18 : 0.12),
+              color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.16 : 0.12),
               shape: BoxShape.circle,
             ),
-            child: Icon(LucideIcons.eye, color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7), size: 18),
+            child: Icon(LucideIcons.eye, color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7), size: 18),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -791,7 +815,7 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
         color: isDark ? const Color(0xFF092842) : Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.40) : const Color(0xFFBAE6FD),
+          color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
           width: 1,
         ),
       ),
@@ -801,13 +825,13 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
           SizedBox(
             width: 14,
             height: 14,
-            child: CircularProgressIndicator(strokeWidth: 2, color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)),
+            child: CircularProgressIndicator(strokeWidth: 2, color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)),
           ),
           const SizedBox(width: 8),
           Text(
             'chat.sending_photo'.tr(),
             style: TextStyle(
-              color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+              color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
               fontSize: 12,
               fontWeight: FontWeight.w700,
             ),
@@ -820,9 +844,7 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
   Widget _buildHeader(BuildContext context, AppThemeConfig theme) {
     final isDark = theme.isDark;
     return ClipRRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-        child: Container(
+      child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: BoxDecoration(
             gradient: LinearGradient(
@@ -830,18 +852,18 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
               end: Alignment.bottomCenter,
               colors: isDark
                   ? [
-                      const Color(0xFF0E3D64).withValues(alpha: 0.85),
-                      const Color(0xFF092842).withValues(alpha: 0.90),
+                      const Color(0xFF0C2A47).withValues(alpha: 0.96),
+                      const Color(0xFF07192E).withValues(alpha: 0.98),
                     ]
                   : [
-                      Colors.white.withValues(alpha: 0.94),
-                      const Color(0xFFF0F9FF).withValues(alpha: 0.90),
+                      Colors.white.withValues(alpha: 0.96),
+                      const Color(0xFFF0F9FF).withValues(alpha: 0.94),
                     ],
             ),
             border: Border(
               bottom: BorderSide(
                 color: isDark
-                    ? const Color(0xFF00E5FF).withValues(alpha: 0.22)
+                    ? const Color(0xFF38BDF8).withValues(alpha: 0.22)
                     : const Color(0xFFBAE6FD),
                 width: 1.1,
               ),
@@ -849,8 +871,8 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
             boxShadow: [
               BoxShadow(
                 color: (isDark ? const Color(0xFF003B73) : const Color(0xFF0284C7))
-                    .withValues(alpha: isDark ? 0.30 : 0.08),
-                blurRadius: 16,
+                    .withValues(alpha: isDark ? 0.24 : 0.08),
+                blurRadius: 14,
                 offset: const Offset(0, 4),
               ),
             ],
@@ -865,7 +887,7 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: isDark
-                        ? const Color(0xFF00E5FF).withValues(alpha: 0.25)
+                        ? const Color(0xFF38BDF8).withValues(alpha: 0.25)
                         : const Color(0xFFBAE6FD),
                     width: 1.0,
                   ),
@@ -881,11 +903,7 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: isDark
-                        ? (widget.isMonitoring
-                            ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
-                            : (widget.type == 'coach_client'
-                                ? const [Color(0xFF38BDF8), Color(0xFF0284C7)]
-                                : const [Color(0xFF00E5FF), Color(0xFF0284C7)]))
+                        ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                         : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
@@ -894,9 +912,9 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
                   boxShadow: [
                     BoxShadow(
                       color: isDark
-                          ? const Color(0xFF00E5FF).withValues(alpha: 0.45)
-                          : const Color(0xFF0284C7).withValues(alpha: 0.25),
-                      blurRadius: 14,
+                          ? const Color(0xFF38BDF8).withValues(alpha: 0.25)
+                          : const Color(0xFF0284C7).withValues(alpha: 0.22),
+                      blurRadius: 12,
                       spreadRadius: 1,
                     ),
                   ],
@@ -930,7 +948,7 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
                           : (widget.type == 'coach_client' ? 'chat.dialog_online'.tr() : 'chat.customer_care'.tr())),
                       style: TextStyle(
                         color: isDark
-                            ? const Color(0xFF00E5FF).withValues(alpha: 0.85)
+                            ? const Color(0xFF38BDF8).withValues(alpha: 0.90)
                             : theme.textSecondary,
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -942,7 +960,6 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
             ],
           ),
         ),
-      ),
     );
   }
 
@@ -962,9 +979,7 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
             bottomLeft: Radius.circular(isMe ? 22 : 4),
             bottomRight: Radius.circular(isMe ? 4 : 22),
           ),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-            child: Container(
+          child: Container(
               padding: EdgeInsets.symmetric(
                 horizontal: hasImage ? 10 : 18,
                 vertical: hasImage ? 10 : 14,
@@ -973,16 +988,16 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
                 gradient: LinearGradient(
                   colors: isMe
                       ? (isDark
-                          ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                          ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                           : const [Color(0xFF0284C7), Color(0xFF0369A1)])
                       : (isDark
                           ? [
-                              const Color(0xFF0E3D64).withValues(alpha: 0.75),
-                              const Color(0xFF092842).withValues(alpha: 0.85),
+                              const Color(0xFF0E2C4A).withValues(alpha: 0.94),
+                              const Color(0xFF091D34).withValues(alpha: 0.96),
                             ]
                           : [
-                              Colors.white.withValues(alpha: 0.95),
-                              const Color(0xFFF0F9FF).withValues(alpha: 0.90),
+                              Colors.white.withValues(alpha: 0.96),
+                              const Color(0xFFF0F9FF).withValues(alpha: 0.94),
                             ]),
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
@@ -995,25 +1010,25 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
                 ),
                 border: Border.all(
                   color: isMe
-                      ? Colors.white.withValues(alpha: 0.35)
+                      ? Colors.white.withValues(alpha: 0.30)
                       : (isDark
-                          ? const Color(0xFF00E5FF).withValues(alpha: 0.22)
+                          ? const Color(0xFF38BDF8).withValues(alpha: 0.22)
                           : const Color(0xFFBAE6FD)),
                   width: 1.1,
                 ),
                 boxShadow: isMe
                     ? [
                         BoxShadow(
-                          color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                              .withValues(alpha: isDark ? 0.35 : 0.20),
-                          blurRadius: 14,
+                          color: (isDark ? const Color(0xFF0EA5E9) : const Color(0xFF0284C7))
+                              .withValues(alpha: isDark ? 0.24 : 0.20),
+                          blurRadius: 12,
                           offset: const Offset(0, 4),
                         ),
                       ]
                     : [
                         BoxShadow(
                           color: (isDark ? const Color(0xFF003B73) : const Color(0xFF0284C7))
-                              .withValues(alpha: isDark ? 0.30 : 0.08),
+                              .withValues(alpha: isDark ? 0.26 : 0.08),
                           blurRadius: 10,
                           offset: const Offset(0, 3),
                         ),
@@ -1028,16 +1043,10 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
                       margin: const EdgeInsets.only(bottom: 6),
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: (msg.senderRole == 'coach'
-                                ? const Color(0xFF00E5FF)
-                                : const Color(0xFF38BDF8))
-                            .withValues(alpha: 0.20),
+                        color: const Color(0xFF38BDF8).withValues(alpha: 0.18),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
-                          color: (msg.senderRole == 'coach'
-                                  ? const Color(0xFF00E5FF)
-                                  : const Color(0xFF38BDF8))
-                              .withValues(alpha: 0.50),
+                          color: const Color(0xFF38BDF8).withValues(alpha: 0.45),
                           width: 0.8,
                         ),
                       ),
@@ -1078,30 +1087,14 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
                           borderRadius: BorderRadius.circular(15),
                           child: Stack(
                             children: [
-                              msg.imageUrl!.startsWith('data:image')
-                                  ? Image.memory(
-                                      base64Decode(msg.imageUrl!.split(',').last),
-                                      fit: BoxFit.cover,
-                                      width: double.infinity,
-                                    )
-                                  : Image.network(
-                                      msg.imageUrl!,
-                                      fit: BoxFit.cover,
-                                      width: double.infinity,
-                                      loadingBuilder: (context, child, progress) {
-                                        if (progress == null) return child;
-                                        return Container(
-                                          height: 180,
-                                          color: isDark ? const Color(0xFF071B2C) : const Color(0xFFE0F2FE),
-                                          child: const Center(
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                              color: Color(0xFF00E5FF),
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                    ),
+                              CachedChatImage(
+                                imageUrl: msg.imageUrl!,
+                                fit: BoxFit.cover,
+                                width: double.infinity,
+                                cacheWidth: 720,
+                                isDark: isDark,
+                                loadingHeight: 180,
+                              ),
                               Positioned(
                                 bottom: 6,
                                 right: 6,
@@ -1145,7 +1138,7 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
                           time,
                           style: TextStyle(
                             color: isMe
-                                ? Colors.white.withValues(alpha: 0.75)
+                                ? Colors.white.withValues(alpha: 0.78)
                                 : (isDark ? Colors.white60 : theme.textSecondary),
                             fontSize: 10,
                             fontWeight: FontWeight.w600,
@@ -1165,18 +1158,15 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
                 ],
               ),
             ),
-          ),
         ),
-      ).animate().fadeIn(delay: (20 * index).ms).slideY(begin: 0.08),
+      ).animate().fadeIn(delay: (20 * (index > 8 ? 8 : index)).ms).slideY(begin: 0.08),
     );
   }
 
   Widget _buildInputArea(AppThemeConfig theme) {
     final isDark = theme.isDark;
     return ClipRRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-        child: Container(
+      child: Container(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
           decoration: BoxDecoration(
             gradient: LinearGradient(
@@ -1184,18 +1174,18 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
               end: Alignment.bottomCenter,
               colors: isDark
                   ? [
-                      const Color(0xFF0E3D64).withValues(alpha: 0.85),
-                      const Color(0xFF092842).withValues(alpha: 0.92),
+                      const Color(0xFF0C2A47).withValues(alpha: 0.96),
+                      const Color(0xFF07192E).withValues(alpha: 0.98),
                     ]
                   : [
-                      Colors.white.withValues(alpha: 0.94),
-                      const Color(0xFFF0F9FF).withValues(alpha: 0.90),
+                      Colors.white.withValues(alpha: 0.96),
+                      const Color(0xFFF0F9FF).withValues(alpha: 0.94),
                     ],
             ),
             border: Border(
               top: BorderSide(
                 color: isDark
-                    ? const Color(0xFF00E5FF).withValues(alpha: 0.20)
+                    ? const Color(0xFF38BDF8).withValues(alpha: 0.20)
                     : const Color(0xFFBAE6FD),
                 width: 1.1,
               ),
@@ -1203,8 +1193,8 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
             boxShadow: [
               BoxShadow(
                 color: (isDark ? const Color(0xFF003B73) : const Color(0xFF0284C7))
-                    .withValues(alpha: isDark ? 0.25 : 0.06),
-                blurRadius: 16,
+                    .withValues(alpha: isDark ? 0.22 : 0.06),
+                blurRadius: 14,
                 offset: const Offset(0, -3),
               ),
             ],
@@ -1214,7 +1204,7 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
               IconButton(
                 icon: Icon(
                   LucideIcons.image,
-                  color: isDark ? const Color(0xFF00E5FF) : theme.accentPrimary,
+                  color: isDark ? const Color(0xFF38BDF8) : theme.accentPrimary,
                   size: 22,
                 ),
                 tooltip: 'chat.choose_photo_tooltip'.tr(),
@@ -1253,7 +1243,7 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: isDark
-                        ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                        ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                         : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
@@ -1262,9 +1252,9 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
                   boxShadow: [
                     BoxShadow(
                       color: isDark
-                          ? const Color(0xFF00E5FF).withValues(alpha: 0.40)
+                          ? const Color(0xFF0EA5E9).withValues(alpha: 0.30)
                           : const Color(0xFF0284C7).withValues(alpha: 0.25),
-                      blurRadius: 12,
+                      blurRadius: 10,
                       offset: const Offset(0, 2),
                     ),
                   ],
@@ -1277,7 +1267,6 @@ class _ParentChatScreenState extends ConsumerState<ParentChatScreen> {
             ],
           ),
         ),
-      ),
     );
   }
 }

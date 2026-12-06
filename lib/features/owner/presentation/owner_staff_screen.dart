@@ -19,6 +19,7 @@ import 'package:swimming_school_app/features/tenancy/controllers/tenancy_control
 import 'package:swimming_school_app/features/tenancy/models/branch.dart';
 import 'package:swimming_school_app/shared/utils/password_security_helper.dart';
 import 'package:go_router/go_router.dart';
+import 'package:swimming_school_app/shared/widgets/premium_shimmer_skeleton.dart';
 
 class OwnerStaffScreen extends ConsumerStatefulWidget {
   final bool isEmbedded;
@@ -204,7 +205,7 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
           : (tabId == 'kyiv'
               ? LinearGradient(
                   colors: isDark
-                      ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                      ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                       : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                 )
               : (tabId == 'vienna'
@@ -213,7 +214,7 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
       final Color glowColor = tabId == 'all'
           ? const Color(0xFF6366F1)
           : (tabId == 'kyiv'
-              ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+              ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
               : (tabId == 'vienna' ? const Color(0xFFA855F7) : const Color(0xFF10B981)));
 
       return GestureDetector(
@@ -285,7 +286,7 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
         color: isDark ? const Color(0xFF07182C).withValues(alpha: 0.94) : Colors.white.withValues(alpha: 0.95),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.25) : const Color(0xFFBAE6FD),
+          color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.25) : const Color(0xFFBAE6FD),
           width: 1.1,
         ),
         boxShadow: [
@@ -357,7 +358,10 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
                 if (_isSearchVisible) _buildSearchBar(themeConfig),
                 Expanded(
                   child: staffAsync.isLoading && !staffAsync.hasValue
-                      ? const Center(child: CircularProgressIndicator(color: Colors.cyanAccent))
+                      ? PremiumListSkeleton(
+                          isDark: themeConfig.isDark,
+                          variant: SkeletonCardVariant.directory,
+                        )
                       : Builder(
                           builder: (context) {
                             final flagByCurrency = <String, String>{
@@ -547,9 +551,8 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
                           color: isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
                           fontSize: 11,
                           fontWeight: FontWeight.w800,
-                          letterSpacing: 1.5,
+                          letterSpacing: 1.0,
                         ),
-                        maxLines: 1,
                       ),
                       const SizedBox(height: 2),
                       Text(
@@ -586,12 +589,12 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
                   height: 38,
                   decoration: BoxDecoration(
                     color: _isSearchVisible
-                        ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.25 : 0.12)
+                        ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.25 : 0.12)
                         : (isDark ? const Color(0xFF0C2442) : Colors.white),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: _isSearchVisible
-                          ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                          ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                           : (isDark ? Colors.white.withValues(alpha: 0.15) : const Color(0xFFBAE6FD)),
                     ),
                     boxShadow: [
@@ -606,7 +609,7 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
                     child: Icon(
                       _isSearchVisible ? LucideIcons.x : LucideIcons.search,
                       color: _isSearchVisible
-                          ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                          ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                           : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                       size: 18,
                     ),
@@ -632,7 +635,7 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
           color: isDark ? const Color(0xFF081C30).withValues(alpha: 0.85) : Colors.white,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
+            color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
             width: 1.1,
           ),
           boxShadow: [
@@ -654,7 +657,7 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
               color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
               fontSize: 13,
             ),
-            prefixIcon: Icon(LucideIcons.search, color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7), size: 18),
+            prefixIcon: Icon(LucideIcons.search, color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7), size: 18),
             suffixIcon: _searchQuery.isNotEmpty
                 ? IconButton(
                     icon: Icon(LucideIcons.x, color: isDark ? Colors.white54 : Colors.black45, size: 16),
@@ -705,7 +708,7 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
           color: isDark ? const Color(0xFF081C30).withValues(alpha: 0.94) : Colors.white,
           borderRadius: BorderRadius.circular(26),
           border: Border.all(
-            color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.25) : const Color(0xFFBAE6FD),
+            color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.25) : const Color(0xFFBAE6FD),
             width: 1.1,
           ),
           boxShadow: [
@@ -728,10 +731,10 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
                         Container(
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
-                            color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.16 : 0.10),
+                            color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.16 : 0.10),
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: Icon(LucideIcons.wallet, color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7), size: 18),
+                          child: Icon(LucideIcons.wallet, color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7), size: 18),
                         ),
                         const SizedBox(width: 10),
                         Flexible(
@@ -894,7 +897,7 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
                         value: '$coachCount',
                         label: 'owner.staff.coaches'.tr(),
                         sub: _formatLessonsCount(totalConductedClasses),
-                        color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                        color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                         themeConfig: themeConfig,
                       ),
                     ),
@@ -1028,7 +1031,7 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: isDark
-                      ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                      ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                       : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
@@ -1036,7 +1039,7 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
                 borderRadius: BorderRadius.circular(16),
                 boxShadow: [
                   BoxShadow(
-                    color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.30 : 0.22),
+                    color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.24 : 0.22),
                     blurRadius: 12,
                     offset: const Offset(0, 4),
                   ),
@@ -1079,7 +1082,7 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
         color: isDark ? const Color(0xFF07182C).withValues(alpha: 0.94) : Colors.white.withValues(alpha: 0.95),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.25) : const Color(0xFFBAE6FD),
+          color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.25) : const Color(0xFFBAE6FD),
           width: 1.1,
         ),
         boxShadow: [
@@ -1128,7 +1131,7 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
                   : (index == 1
                       ? LinearGradient(
                           colors: isDark
-                              ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                              ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                               : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                         )
                       : const LinearGradient(colors: [Color(0xFFA855F7), Color(0xFF7C3AED)])))
@@ -1143,9 +1146,9 @@ class _OwnerStaffScreenState extends ConsumerState<OwnerStaffScreen> {
                     color: (index == 0
                             ? const Color(0xFF6366F1)
                             : (index == 1
-                                ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                                ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                                 : const Color(0xFFA855F7)))
-                        .withValues(alpha: isDark ? 0.38 : 0.24),
+                        .withValues(alpha: isDark ? 0.30 : 0.24),
                     blurRadius: 10,
                     offset: const Offset(0, 2),
                   ),

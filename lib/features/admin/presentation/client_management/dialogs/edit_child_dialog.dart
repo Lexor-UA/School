@@ -155,9 +155,9 @@ Future<void> showEditChildDialog({
           ElevatedButton(
             style: ElevatedButton.styleFrom(
               backgroundColor: isDark
-                  ? const Color(0xFF38BDF8)
+                  ? const Color(0xFF0EA5E9)
                   : const Color(0xFF0284C7),
-              foregroundColor: isDark ? const Color(0xFF041E3A) : Colors.white,
+              foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),

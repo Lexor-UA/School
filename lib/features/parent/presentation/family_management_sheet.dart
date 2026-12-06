@@ -109,7 +109,7 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
       SnackBar(
         content: Row(
           children: [
-            const Icon(LucideIcons.check, color: Colors.greenAccent, size: 18),
+            const Icon(LucideIcons.check, color: Color(0xFF34D399), size: 18),
             const SizedBox(width: 8),
             Expanded(child: Text('family.code_copied'.tr(args: [text]))),
           ],
@@ -161,7 +161,7 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
         SnackBar(
           content: Row(
             children: [
-              const Icon(LucideIcons.heartHandshake, color: Colors.greenAccent, size: 20),
+              const Icon(LucideIcons.heartHandshake, color: Color(0xFF34D399), size: 20),
               const SizedBox(width: 8),
               Expanded(child: Text('family.accounts_linked_success'.tr())),
             ],
@@ -194,7 +194,7 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(
           children: [
-            const Icon(LucideIcons.alertTriangle, color: Colors.redAccent, size: 22),
+            const Icon(LucideIcons.alertTriangle, color: Color(0xFFE11D48), size: 22),
             const SizedBox(width: 8),
             Expanded(child: Text('family.unlink_account_title'.tr(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18))),
           ],
@@ -210,7 +210,7 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.redAccent,
+              backgroundColor: const Color(0xFFE11D48),
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
@@ -291,7 +291,7 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
         ),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
         border: Border.all(
-          color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.35) : const Color(0xFFCBD5E1),
+          color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.35) : const Color(0xFFCBD5E1),
           width: 1.2,
         ),
         boxShadow: [
@@ -302,7 +302,7 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
           ),
           if (isDark)
             BoxShadow(
-              color: const Color(0xFF00E5FF).withValues(alpha: 0.12),
+              color: const Color(0xFF38BDF8).withValues(alpha: 0.12),
               blurRadius: 24,
               offset: const Offset(0, -2),
             ),
@@ -337,14 +337,14 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
                               colors: isDark
-                                  ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                                  ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                                   : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                             ),
                             borderRadius: BorderRadius.circular(12),
                             boxShadow: [
                               BoxShadow(
                                 color: isDark
-                                    ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                                    ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
                                     : const Color(0xFF0284C7).withValues(alpha: 0.22),
                                 blurRadius: 10,
                                 offset: const Offset(0, 2),
@@ -369,7 +369,7 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
                               Text(
                                 isPaired ? 'parent.family_joint_management'.tr() : 'parent.family_connect_partner'.tr(),
                                 style: TextStyle(
-                                  color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                  color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -430,7 +430,7 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
                               isPaired ? LucideIcons.checkCircle2 : LucideIcons.info,
                               color: isPaired
                                   ? (isDark ? const Color(0xFF10B981) : const Color(0xFF059669))
-                                  : (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)),
+                                  : (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)),
                               size: 20,
                             ),
                             const SizedBox(width: 10),
@@ -583,7 +583,7 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
             name: currentUserName,
             phone: currentUserPhone,
             roleBadge: 'family.you_badge'.tr(),
-            badgeColor: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+            badgeColor: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
             isDark: isDark,
           ),
           const SizedBox(height: 10),
@@ -701,7 +701,7 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
       children: [
         Row(
           children: [
-            Icon(LucideIcons.baby, color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7), size: 18),
+            Icon(LucideIcons.baby, color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7), size: 18),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -733,7 +733,7 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
         else
           Column(
             children: children.map((child) {
-              final rawChildColor = Color(int.tryParse(child.colorHex) ?? 0xFF00E5FF);
+              final rawChildColor = Color(int.tryParse(child.colorHex) ?? 0xFF38BDF8);
               final childColor = isDark
                   ? rawChildColor
                   : AppThemeConfig.lightAzure.adaptColorForTheme(rawChildColor);
@@ -798,7 +798,7 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
         color: Colors.white.withValues(alpha: isDark ? 0.05 : 0.65),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
+          color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
           width: 1.2,
         ),
       ),
@@ -828,13 +828,13 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
                       Icon(
                         _showQrCode ? LucideIcons.eyeOff : LucideIcons.qrCode,
                         size: 14,
-                        color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                        color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                       ),
                       const SizedBox(width: 4),
                       Text(
                         _showQrCode ? 'parent.family_hide_qr'.tr() : 'parent.family_show_qr'.tr(),
                         style: TextStyle(
-                          color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                          color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
                         ),
@@ -894,10 +894,10 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
                     alignment: Alignment.centerRight,
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                        foregroundColor: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                         side: BorderSide(
                           color: isDark
-                              ? const Color(0xFF00E5FF).withValues(alpha: 0.55)
+                              ? const Color(0xFF38BDF8).withValues(alpha: 0.55)
                               : const Color(0xFF0284C7).withValues(alpha: 0.55),
                         ),
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -921,7 +921,7 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
                 gradient: LinearGradient(
                   colors: isDark
                       ? [
-                          const Color(0xFF00E5FF).withValues(alpha: 0.16),
+                          const Color(0xFF38BDF8).withValues(alpha: 0.16),
                           const Color(0xFF0284C7).withValues(alpha: 0.10),
                         ]
                       : [
@@ -931,7 +931,7 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
                 ),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.5) : const Color(0xFF38BDF8),
+                  color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.5) : const Color(0xFF38BDF8),
                   width: 1.2,
                 ),
               ),
@@ -946,7 +946,7 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
                             child: Text(
                               inviteCode,
                               style: TextStyle(
-                                color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0369A1),
+                                color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0369A1),
                                 fontSize: 22,
                                 fontWeight: FontWeight.bold,
                                 letterSpacing: 2,
@@ -961,7 +961,7 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
                                 height: 18,
                                 child: CircularProgressIndicator(
                                   strokeWidth: 2.2,
-                                  color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0369A1),
+                                  color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0369A1),
                                 ),
                               ),
                               const SizedBox(width: 10),
@@ -994,12 +994,12 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
                                 : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                           ),
                           border: Border.all(
-                            color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.65) : Colors.white.withValues(alpha: 0.4),
+                            color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.65) : Colors.white.withValues(alpha: 0.4),
                             width: 1.2,
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.20),
+                              color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: 0.20),
                               blurRadius: 8,
                               offset: const Offset(0, 2),
                             ),
@@ -1017,7 +1017,7 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
                             elevation: 0,
                           ),
                           onPressed: hasValidCode ? () => _copyToClipboard(inviteCode) : null,
-                          icon: Icon(LucideIcons.copy, size: 15, color: isDark ? const Color(0xFF00E5FF) : Colors.white),
+                          icon: Icon(LucideIcons.copy, size: 15, color: isDark ? const Color(0xFF38BDF8) : Colors.white),
                           label: Text(
                             'parent.copy'.tr(),
                             style: const TextStyle(
@@ -1073,7 +1073,7 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
         color: Colors.white.withValues(alpha: isDark ? 0.05 : 0.65),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.25) : const Color(0xFFBAE6FD),
+          color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.25) : const Color(0xFFBAE6FD),
           width: 1.2,
         ),
       ),
@@ -1108,13 +1108,13 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
                       Icon(
                         LucideIcons.scanLine,
                         size: 14,
-                        color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                        color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                       ),
                       const SizedBox(width: 4),
                       Text(
                         'parent.family_scan_qr'.tr(),
                         style: TextStyle(
-                          color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                          color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
                         ),
@@ -1155,13 +1155,13 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
               prefixIcon: Icon(
                 LucideIcons.keyRound,
                 size: 18,
-                color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
               ),
               suffixIcon: IconButton(
                 icon: Icon(
                   LucideIcons.scanLine,
                   size: 20,
-                  color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                  color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                 ),
                 tooltip: 'parent.family_scan_qr'.tr(),
                 onPressed: () {
@@ -1181,7 +1181,7 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7), width: 1.5),
+                borderSide: BorderSide(color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7), width: 1.5),
               ),
             ),
           ),
@@ -1209,13 +1209,13 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
               ),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.65) : Colors.white.withValues(alpha: 0.40),
+                color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.65) : Colors.white.withValues(alpha: 0.40),
                 width: 1.4,
               ),
               boxShadow: [
                 BoxShadow(
                   color: isDark
-                      ? const Color(0xFF00E5FF).withValues(alpha: 0.30)
+                      ? const Color(0xFF38BDF8).withValues(alpha: 0.30)
                       : const Color(0xFF0284C7).withValues(alpha: 0.20),
                   blurRadius: 16,
                   offset: const Offset(0, 4),
@@ -1241,14 +1241,14 @@ class _FamilyManagementSheetState extends ConsumerState<FamilyManagementSheet> {
                       width: 22,
                       height: 22,
                       child: CircularProgressIndicator(
-                        color: isDark ? const Color(0xFF00E5FF) : Colors.white,
+                        color: isDark ? const Color(0xFF38BDF8) : Colors.white,
                         strokeWidth: 2.2,
                       ),
                     )
                   : Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(LucideIcons.userCheck, size: 19, color: isDark ? const Color(0xFF00E5FF) : Colors.white),
+                        Icon(LucideIcons.userCheck, size: 19, color: isDark ? const Color(0xFF38BDF8) : Colors.white),
                         const SizedBox(width: 8),
                         Text(
                           'parent.family_link_accounts'.tr(),

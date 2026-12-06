@@ -35,7 +35,7 @@ Future<void> showAddChildDialog({
         ),
         title: Row(
           children: [
-            Icon(LucideIcons.baby, color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7), size: 22),
+            Icon(LucideIcons.baby, color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7), size: 22),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -62,7 +62,7 @@ Future<void> showAddChildDialog({
                 decoration: InputDecoration(
                   labelText: 'admin.child_name'.tr(),
                   labelStyle: TextStyle(color: isDark ? Colors.white60 : const Color(0xFF64748B)),
-                  prefixIcon: Icon(LucideIcons.baby, color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7), size: 18),
+                  prefixIcon: Icon(LucideIcons.baby, color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7), size: 18),
                   filled: true,
                   fillColor: isDark ? Colors.white.withValues(alpha: 0.05) : const Color(0xFFF8FAFC),
                   border: OutlineInputBorder(
@@ -86,7 +86,7 @@ Future<void> showAddChildDialog({
                 decoration: InputDecoration(
                   labelText: 'admin.child_age'.tr(),
                   labelStyle: TextStyle(color: isDark ? Colors.white60 : const Color(0xFF64748B)),
-                  prefixIcon: Icon(LucideIcons.calendarDays, color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7), size: 18),
+                  prefixIcon: Icon(LucideIcons.calendarDays, color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7), size: 18),
                   filled: true,
                   fillColor: isDark ? Colors.white.withValues(alpha: 0.05) : const Color(0xFFF8FAFC),
                   border: OutlineInputBorder(
@@ -112,8 +112,8 @@ Future<void> showAddChildDialog({
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-              foregroundColor: isDark ? const Color(0xFF041E3A) : Colors.white,
+              backgroundColor: isDark ? const Color(0xFF0EA5E9) : const Color(0xFF0284C7),
+              foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
             onPressed: () async {

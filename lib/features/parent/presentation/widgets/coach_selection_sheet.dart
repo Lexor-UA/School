@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,6 +13,8 @@ import 'package:swimming_school_app/features/parent/controllers/family_controlle
 import 'package:swimming_school_app/features/parent/presentation/parent_chat_screen.dart';
 import 'package:swimming_school_app/features/parent/presentation/parent_main.dart';
 import 'package:swimming_school_app/features/schedule/controllers/schedule_controller.dart';
+import 'package:swimming_school_app/features/schedule/models/group_class.dart';
+import 'package:swimming_school_app/shared/widgets/premium_shimmer_skeleton.dart';
 
 void showCoachSelectionSheet(BuildContext context) {
   showModalBottomSheet(
@@ -83,8 +84,8 @@ class _CoachSelectionSheetState extends ConsumerState<CoachSelectionSheet> {
           c.coachName.isNotEmpty &&
           c.coachName != 'Тренер не призначений' &&
           !c.coachName.toLowerCase().contains('не призначен')) {
-        if (!futureCoachesMap.containsKey(c.coachId) || c.startTime.isBefore(futureCoachesMap[c.coachId]!.$3)) {
-          futureCoachesMap[c.coachId] = (c.coachName, c.title, c.startTime);
+        if (!futureCoachesMap.containsKey(c.coachId) || c.branchStartTime.isBefore(futureCoachesMap[c.coachId]!.$3)) {
+          futureCoachesMap[c.coachId] = (c.coachName, c.localizedTitle(context.locale.languageCode), c.branchStartTime);
         }
       }
     }
@@ -100,9 +101,7 @@ class _CoachSelectionSheetState extends ConsumerState<CoachSelectionSheet> {
         ),
         child: ClipRRect(
           borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-            child: Container(
+          child: Container(
               width: double.infinity,
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -124,14 +123,14 @@ class _CoachSelectionSheetState extends ConsumerState<CoachSelectionSheet> {
                 border: Border.all(
                   color: isLight
                       ? Colors.white
-                      : const Color(0xFF00E5FF).withValues(alpha: 0.35),
+                      : const Color(0xFF38BDF8).withValues(alpha: 0.24),
                   width: isLight ? 1.5 : 1.2,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
-                        .withValues(alpha: 0.20),
-                    blurRadius: 30,
+                    color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF0284C7))
+                        .withValues(alpha: isLight ? 0.16 : 0.22),
+                    blurRadius: 28,
                     offset: const Offset(0, -6),
                   ),
                 ],
@@ -169,7 +168,7 @@ class _CoachSelectionSheetState extends ConsumerState<CoachSelectionSheet> {
                               gradient: LinearGradient(
                                 colors: isLight
                                     ? const [Color(0xFF38BDF8), Color(0xFF0284C7)]
-                                    : const [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                                    : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
                               ),
@@ -182,9 +181,7 @@ class _CoachSelectionSheetState extends ConsumerState<CoachSelectionSheet> {
                                   : null,
                               boxShadow: [
                                 BoxShadow(
-                                  color: isLight
-                                      ? const Color(0xFF0284C7).withValues(alpha: 0.28)
-                                      : const Color(0xFF00E5FF).withValues(alpha: 0.35),
+                                  color: const Color(0xFF0284C7).withValues(alpha: isLight ? 0.24 : 0.22),
                                   blurRadius: 10,
                                   offset: const Offset(0, 3),
                                 ),
@@ -258,9 +255,11 @@ class _CoachSelectionSheetState extends ConsumerState<CoachSelectionSheet> {
                       // Content: Dialogs or Empty State
                       Flexible(
                         child: clientId.isEmpty
-                            ? const Padding(
-                                padding: EdgeInsets.symmetric(vertical: 32),
-                                child: Center(child: CircularProgressIndicator()),
+                            ? PremiumListSkeleton(
+                                isDark: !isLight,
+                                itemCount: 3,
+                                scrollable: false,
+                                variant: SkeletonCardVariant.directory,
                               )
                             : StreamBuilder<List<ChatDialog>>(
                                 stream: ref.watch(chatRepositoryProvider).streamClientDialogs(clientId),
@@ -352,13 +351,13 @@ class _CoachSelectionSheetState extends ConsumerState<CoachSelectionSheet> {
                             border: Border.all(
                               color: isLight
                                   ? const Color(0xFF93C5FD)
-                                  : const Color(0xFF00E5FF).withValues(alpha: 0.65),
+                                  : const Color(0xFF38BDF8).withValues(alpha: 0.40),
                               width: 1.2,
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
-                                    .withValues(alpha: isLight ? 0.10 : 0.22),
+                                color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF0284C7))
+                                    .withValues(alpha: isLight ? 0.10 : 0.18),
                                 blurRadius: 12,
                                 offset: const Offset(0, 2),
                               ),
@@ -382,7 +381,6 @@ class _CoachSelectionSheetState extends ConsumerState<CoachSelectionSheet> {
                 ),
               ),
             ),
-          ),
         ),
       ),
     );
@@ -408,8 +406,8 @@ class _CoachSelectionSheetState extends ConsumerState<CoachSelectionSheet> {
         borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
-            color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
-                .withValues(alpha: isLight ? 0.06 : 0.12),
+            color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF0284C7))
+                .withValues(alpha: isLight ? 0.06 : 0.14),
             blurRadius: 12,
             offset: const Offset(0, 3),
           ),
@@ -429,8 +427,8 @@ class _CoachSelectionSheetState extends ConsumerState<CoachSelectionSheet> {
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
               color: hasUnread
-                  ? (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
-                  : (isLight ? Colors.white : const Color(0xFF00E5FF).withValues(alpha: 0.22)),
+                  ? (isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8))
+                  : (isLight ? Colors.white : const Color(0xFF38BDF8).withValues(alpha: 0.18)),
               width: hasUnread ? 1.5 : (isLight ? 1.4 : 1.0),
             ),
           ),
@@ -470,7 +468,7 @@ class _CoachSelectionSheetState extends ConsumerState<CoachSelectionSheet> {
                         gradient: LinearGradient(
                           colors: isLight
                               ? const [Color(0xFF38BDF8), Color(0xFF0284C7)]
-                              : const [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                              : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
@@ -483,9 +481,7 @@ class _CoachSelectionSheetState extends ConsumerState<CoachSelectionSheet> {
                             : null,
                         boxShadow: [
                           BoxShadow(
-                            color: isLight
-                                ? const Color(0xFF0284C7).withValues(alpha: 0.26)
-                                : const Color(0xFF00E5FF).withValues(alpha: 0.30),
+                            color: const Color(0xFF0284C7).withValues(alpha: isLight ? 0.24 : 0.22),
                             blurRadius: 8,
                             offset: const Offset(0, 2),
                           ),
@@ -524,9 +520,9 @@ class _CoachSelectionSheetState extends ConsumerState<CoachSelectionSheet> {
                               Text(
                                 _formatTime(dialog.lastMessageTime),
                                 style: TextStyle(
-                                  color: hasUnread
-                                      ? (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
-                                      : (isLight ? const Color(0xFF94A3B8) : Colors.white54),
+                                color: hasUnread
+                                    ? (isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8))
+                                    : (isLight ? const Color(0xFF94A3B8) : Colors.white54),
                                   fontSize: 11,
                                   fontWeight: hasUnread ? FontWeight.w800 : FontWeight.w500,
                                 ),
@@ -568,16 +564,14 @@ class _CoachSelectionSheetState extends ConsumerState<CoachSelectionSheet> {
                           gradient: LinearGradient(
                             colors: isLight
                                 ? const [Color(0xFF0284C7), Color(0xFF0369A1)]
-                                : const [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                                : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                           ),
                           borderRadius: BorderRadius.circular(12),
                           boxShadow: [
                             BoxShadow(
-                              color: isLight
-                                  ? const Color(0xFF0284C7).withValues(alpha: 0.25)
-                                  : const Color(0xFF00E5FF).withValues(alpha: 0.45),
+                              color: const Color(0xFF0284C7).withValues(alpha: isLight ? 0.25 : 0.30),
                               blurRadius: 6,
                             ),
                           ],
@@ -618,8 +612,7 @@ class _CoachSelectionSheetState extends ConsumerState<CoachSelectionSheet> {
         borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
-            color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
-                .withValues(alpha: isLight ? 0.05 : 0.10),
+            color: const Color(0xFF0284C7).withValues(alpha: isLight ? 0.05 : 0.12),
             blurRadius: 10,
             offset: const Offset(0, 2),
           ),
@@ -638,7 +631,7 @@ class _CoachSelectionSheetState extends ConsumerState<CoachSelectionSheet> {
             ),
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: isLight ? const Color(0xFFBAE6FD) : const Color(0xFF00E5FF).withValues(alpha: 0.20),
+              color: isLight ? const Color(0xFFBAE6FD) : const Color(0xFF38BDF8).withValues(alpha: 0.18),
               width: 1.0,
             ),
           ),
@@ -678,7 +671,7 @@ class _CoachSelectionSheetState extends ConsumerState<CoachSelectionSheet> {
                         gradient: LinearGradient(
                           colors: isLight
                               ? const [Color(0xFF0284C7), Color(0xFF0369A1)]
-                              : const [Color(0xFF0284C7), Color(0xFF00E5FF)],
+                              : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
@@ -724,10 +717,10 @@ class _CoachSelectionSheetState extends ConsumerState<CoachSelectionSheet> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                       decoration: BoxDecoration(
-                        color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF)).withValues(alpha: 0.12),
+                        color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8)).withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
-                          color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF)).withValues(alpha: 0.35),
+                          color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8)).withValues(alpha: 0.30),
                           width: 0.9,
                         ),
                       ),
@@ -737,13 +730,13 @@ class _CoachSelectionSheetState extends ConsumerState<CoachSelectionSheet> {
                           Icon(
                             LucideIcons.messageCircle,
                             size: 13,
-                            color: isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF),
+                            color: isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8),
                           ),
                           const SizedBox(width: 4),
                           Text(
                             'parent.write_message'.tr(),
                             style: TextStyle(
-                              color: isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF),
+                              color: isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8),
                               fontSize: 11.5,
                               fontWeight: FontWeight.w800,
                             ),
@@ -773,13 +766,12 @@ class _CoachSelectionSheetState extends ConsumerState<CoachSelectionSheet> {
         border: Border.all(
           color: isLight
               ? const Color(0xFFBAE6FD)
-              : const Color(0xFF00E5FF).withValues(alpha: 0.22),
+              : const Color(0xFF38BDF8).withValues(alpha: 0.20),
           width: 1.1,
         ),
         boxShadow: [
           BoxShadow(
-            color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
-                .withValues(alpha: isLight ? 0.06 : 0.10),
+            color: const Color(0xFF0284C7).withValues(alpha: isLight ? 0.06 : 0.12),
             blurRadius: 16,
             offset: const Offset(0, 4),
           ),
@@ -804,12 +796,12 @@ class _CoachSelectionSheetState extends ConsumerState<CoachSelectionSheet> {
               ),
               shape: BoxShape.circle,
               border: Border.all(
-                color: isLight ? const Color(0xFF38BDF8) : const Color(0xFF00E5FF).withValues(alpha: 0.50),
+                color: isLight ? const Color(0xFF38BDF8) : const Color(0xFF38BDF8).withValues(alpha: 0.42),
                 width: 1.2,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF)).withValues(alpha: 0.18),
+                  color: const Color(0xFF0284C7).withValues(alpha: 0.16),
                   blurRadius: 10,
                   offset: const Offset(0, 2),
                 ),
@@ -819,7 +811,7 @@ class _CoachSelectionSheetState extends ConsumerState<CoachSelectionSheet> {
               child: Icon(
                 LucideIcons.calendarClock,
                 size: 24,
-                color: isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF),
+                color: isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8),
               ),
             ),
           ),
@@ -862,11 +854,11 @@ class _CoachSelectionSheetState extends ConsumerState<CoachSelectionSheet> {
                   end: Alignment.bottomRight,
                   colors: isLight
                       ? const [Color(0xFF0284C7), Color(0xFF0369A1)]
-                      : const [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                      : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF)).withValues(alpha: isLight ? 0.22 : 0.35),
+                    color: const Color(0xFF0284C7).withValues(alpha: isLight ? 0.20 : 0.26),
                     blurRadius: 10,
                     offset: const Offset(0, 3),
                   ),

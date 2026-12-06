@@ -105,13 +105,13 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                   : Colors.white.withValues(alpha: 0.90),
               border: Border.all(
                 color: currentTheme.isDark
-                    ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                    ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
                     : const Color(0xFFBAE6FD),
                 width: 1.2,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                  color: (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                       .withValues(alpha: currentTheme.isDark ? 0.20 : 0.10),
                   blurRadius: 10,
                   offset: const Offset(0, 2),
@@ -133,13 +133,16 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
             ),
           ),
         ),
-        title: Text(
-          'admin.cal_title'.tr(),
-          style: TextStyle(
-            color: currentTheme.textPrimary,
-            fontWeight: FontWeight.w800,
-            fontSize: 19,
-            letterSpacing: 0.3,
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            'admin.cal_title'.tr(),
+            style: TextStyle(
+              color: currentTheme.textPrimary,
+              fontWeight: FontWeight.w800,
+              fontSize: 19,
+              letterSpacing: 0.3,
+            ),
           ),
         ),
         actions: const [
@@ -260,14 +263,14 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
             borderRadius: BorderRadius.circular(24),
             border: Border.all(
               color: currentTheme.isDark
-                  ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                  ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
                   : const Color(0xFFBAE6FD),
               width: 1.2,
             ),
             boxShadow: [
               BoxShadow(
                 color: currentTheme.isDark
-                    ? const Color(0xFF00E5FF).withValues(alpha: 0.12)
+                    ? const Color(0xFF38BDF8).withValues(alpha: 0.12)
                     : const Color(0xFF0284C7).withValues(alpha: 0.08),
                 blurRadius: 26,
                 offset: const Offset(0, 8),
@@ -298,7 +301,7 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
                                 colors: currentTheme.isDark
-                                    ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                                    ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                                     : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
@@ -310,7 +313,7 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                                  color: (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                                       .withValues(alpha: currentTheme.isDark ? 0.35 : 0.22),
                                   blurRadius: 10,
                                   offset: const Offset(0, 2),
@@ -357,19 +360,19 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                                 decoration: BoxDecoration(
                                   color: currentTheme.isDark
-                                      ? const Color(0xFF00E5FF).withValues(alpha: 0.16)
+                                      ? const Color(0xFF38BDF8).withValues(alpha: 0.16)
                                       : const Color(0xFFE0F2FE),
                                   borderRadius: BorderRadius.circular(10),
                                   border: Border.all(
                                     color: currentTheme.isDark
-                                        ? const Color(0xFF00E5FF).withValues(alpha: 0.45)
+                                        ? const Color(0xFF38BDF8).withValues(alpha: 0.45)
                                         : const Color(0xFFBAE6FD),
                                     width: 1.1,
                                   ),
                                   boxShadow: currentTheme.isDark
                                       ? [
                                           BoxShadow(
-                                            color: const Color(0xFF00E5FF).withValues(alpha: 0.20),
+                                            color: const Color(0xFF38BDF8).withValues(alpha: 0.20),
                                             blurRadius: 8,
                                           ),
                                         ]
@@ -381,13 +384,13 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                                     Icon(
                                       LucideIcons.calendarDays,
                                       size: 11.5,
-                                      color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                      color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
                                       'admin.today'.tr(),
                                       style: TextStyle(
-                                        color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                        color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                         fontSize: 10.5,
                                         fontWeight: FontWeight.w800,
                                       ),
@@ -434,7 +437,7 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                         d,
                         style: TextStyle(
                           color: isWeekend
-                              ? (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                              ? (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                               : (currentTheme.isDark ? const Color(0xFFBAE6FD) : const Color(0xFF64748B)),
                           fontSize: 12.5,
                           fontWeight: isWeekend ? FontWeight.w800 : FontWeight.w700,
@@ -490,7 +493,7 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                                       gradient: isSelected
                                           ? LinearGradient(
                                               colors: currentTheme.isDark
-                                                  ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                                                  ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                                                   : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                                               begin: Alignment.topLeft,
                                               end: Alignment.bottomRight,
@@ -511,7 +514,7 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                                         color: isSelected
                                             ? Colors.white.withValues(alpha: 0.55)
                                             : (currentTheme.isDark
-                                                    ? const Color(0xFF00E5FF)
+                                                    ? const Color(0xFF38BDF8)
                                                     : const Color(0xFF0284C7))
                                                 .withValues(alpha: currentTheme.isDark ? 0.65 : 0.45),
                                         width: isSelected ? 1.4 : 1.1,
@@ -520,7 +523,7 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                                           ? [
                                               BoxShadow(
                                                 color: (currentTheme.isDark
-                                                        ? const Color(0xFF00E5FF)
+                                                        ? const Color(0xFF38BDF8)
                                                         : const Color(0xFF0284C7))
                                                     .withValues(alpha: currentTheme.isDark ? 0.45 : 0.25),
                                                 blurRadius: 12,
@@ -540,7 +543,7 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                                           ? Colors.white
                                           : (isToday
                                               ? (currentTheme.isDark
-                                                  ? const Color(0xFF00E5FF)
+                                                  ? const Color(0xFF38BDF8)
                                                   : const Color(0xFF0284C7))
                                               : (currentTheme.isDark
                                                   ? Colors.white.withValues(alpha: 0.92)
@@ -610,13 +613,13 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: currentTheme.isDark
-                  ? const Color(0xFF00E5FF).withValues(alpha: 0.30)
+                  ? const Color(0xFF38BDF8).withValues(alpha: 0.30)
                   : const Color(0xFFBAE6FD),
               width: 1.1,
             ),
             boxShadow: [
               BoxShadow(
-                color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                color: (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                     .withValues(alpha: currentTheme.isDark ? 0.15 : 0.08),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
@@ -676,7 +679,7 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                 gradient: _selectedCoachId == null
                     ? LinearGradient(
                         colors: currentTheme.isDark
-                            ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                            ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                             : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
@@ -689,13 +692,13 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                 border: Border.all(
                   color: _selectedCoachId == null
                       ? Colors.white.withValues(alpha: 0.50)
-                      : (currentTheme.isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.25) : const Color(0xFFBAE6FD)),
+                      : (currentTheme.isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.25) : const Color(0xFFBAE6FD)),
                   width: 1.1,
                 ),
                 boxShadow: _selectedCoachId == null
                     ? [
                         BoxShadow(
-                          color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                          color: (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                               .withValues(alpha: currentTheme.isDark ? 0.40 : 0.22),
                           blurRadius: 10,
                           offset: const Offset(0, 2),
@@ -703,7 +706,7 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                       ]
                     : [
                         BoxShadow(
-                          color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF003B73))
+                          color: (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF003B73))
                               .withValues(alpha: currentTheme.isDark ? 0.08 : 0.04),
                           blurRadius: 6,
                           offset: const Offset(0, 2),
@@ -763,7 +766,7 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                   gradient: isSelected
                       ? LinearGradient(
                           colors: currentTheme.isDark
-                              ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                              ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                               : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
@@ -776,13 +779,13 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                   border: Border.all(
                     color: isSelected
                         ? Colors.white.withValues(alpha: 0.50)
-                        : (currentTheme.isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.25) : const Color(0xFFBAE6FD)),
+                        : (currentTheme.isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.25) : const Color(0xFFBAE6FD)),
                     width: 1.1,
                   ),
                   boxShadow: isSelected
                       ? [
                           BoxShadow(
-                            color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                            color: (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                                 .withValues(alpha: currentTheme.isDark ? 0.40 : 0.22),
                             blurRadius: 10,
                             offset: const Offset(0, 2),
@@ -790,7 +793,7 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                         ]
                       : [
                           BoxShadow(
-                            color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF003B73))
+                            color: (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF003B73))
                                 .withValues(alpha: currentTheme.isDark ? 0.08 : 0.04),
                             blurRadius: 6,
                             offset: const Offset(0, 2),
@@ -856,14 +859,14 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
           color: currentTheme.isDark
-              ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+              ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
               : const Color(0xFFBAE6FD),
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
             color: currentTheme.isDark
-                ? const Color(0xFF00E5FF).withValues(alpha: 0.12)
+                ? const Color(0xFF38BDF8).withValues(alpha: 0.12)
                 : const Color(0xFF0284C7).withValues(alpha: 0.08),
             blurRadius: 26,
             offset: const Offset(0, 8),
@@ -898,7 +901,7 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                               decoration: BoxDecoration(
                                 gradient: LinearGradient(
                                   colors: currentTheme.isDark
-                                      ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                                      ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                                       : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
@@ -910,7 +913,7 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                                 ),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                                    color: (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                                         .withValues(alpha: currentTheme.isDark ? 0.45 : 0.22),
                                     blurRadius: 10,
                                     offset: const Offset(0, 2),
@@ -946,12 +949,12 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                     decoration: BoxDecoration(
                                       color: currentTheme.isDark
-                                          ? const Color(0xFF00E5FF).withValues(alpha: 0.18)
+                                          ? const Color(0xFF38BDF8).withValues(alpha: 0.18)
                                           : const Color(0xFFE0F2FE),
                                       borderRadius: BorderRadius.circular(10),
                                       border: Border.all(
                                         color: currentTheme.isDark
-                                            ? const Color(0xFF00E5FF).withValues(alpha: 0.45)
+                                            ? const Color(0xFF38BDF8).withValues(alpha: 0.45)
                                             : const Color(0xFFBAE6FD),
                                         width: 1.1,
                                       ),
@@ -959,7 +962,7 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                                     child: Text(
                                       '${dayClasses.length}',
                                       style: TextStyle(
-                                        color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                        color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                         fontSize: 11.5,
                                         fontWeight: FontWeight.w800,
                                       ),
@@ -995,7 +998,7 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
                                 colors: currentTheme.isDark
-                                    ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                                    ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                                     : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
@@ -1007,7 +1010,7 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                                  color: (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                                       .withValues(alpha: currentTheme.isDark ? 0.45 : 0.25),
                                   blurRadius: 10,
                                   offset: const Offset(0, 3),
@@ -1049,12 +1052,12 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                       decoration: BoxDecoration(
                         color: currentTheme.isDark
-                            ? const Color(0xFF00E5FF).withValues(alpha: 0.12)
+                            ? const Color(0xFF38BDF8).withValues(alpha: 0.12)
                             : const Color(0xFFE0F2FE),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: currentTheme.isDark
-                              ? const Color(0xFF00E5FF).withValues(alpha: 0.40)
+                              ? const Color(0xFF38BDF8).withValues(alpha: 0.40)
                               : const Color(0xFFBAE6FD),
                           width: 1.1,
                         ),
@@ -1064,7 +1067,7 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                           Icon(
                             LucideIcons.userCheck,
                             size: 14,
-                            color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                            color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
@@ -1095,7 +1098,7 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
                                   color: currentTheme.isDark
-                                      ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                                      ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
                                       : const Color(0xFFCBD5E1),
                                   width: 0.8,
                                 ),
@@ -1106,7 +1109,7 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                                   Text(
                                     'admin_chat.reset_btn'.tr(),
                                     style: TextStyle(
-                                      color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                      color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                       fontSize: 11,
                                       fontWeight: FontWeight.w800,
                                     ),
@@ -1115,7 +1118,7 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                                   Icon(
                                     LucideIcons.x,
                                     size: 11,
-                                    color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                    color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                   ),
                                 ],
                               ),
@@ -1173,9 +1176,9 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                   height: 84,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: const Color(0xFF00E5FF).withValues(alpha: currentTheme.isDark ? 0.05 : 0.03),
+                    color: const Color(0xFF38BDF8).withValues(alpha: currentTheme.isDark ? 0.05 : 0.03),
                     border: Border.all(
-                      color: const Color(0xFF00E5FF).withValues(alpha: currentTheme.isDark ? 0.18 : 0.10),
+                      color: const Color(0xFF38BDF8).withValues(alpha: currentTheme.isDark ? 0.18 : 0.10),
                       width: 1.2,
                     ),
                   ),
@@ -1186,10 +1189,10 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                   height: 68,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                    color: (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                         .withValues(alpha: currentTheme.isDark ? 0.12 : 0.08),
                     border: Border.all(
-                      color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                      color: (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                           .withValues(alpha: currentTheme.isDark ? 0.35 : 0.22),
                       width: 1.2,
                     ),
@@ -1202,7 +1205,7 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: currentTheme.isDark
-                          ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                          ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                           : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
@@ -1214,7 +1217,7 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                        color: (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                             .withValues(alpha: currentTheme.isDark ? 0.45 : 0.22),
                         blurRadius: 16,
                         offset: const Offset(0, 3),
@@ -1276,12 +1279,12 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
                     decoration: BoxDecoration(
                       color: currentTheme.isDark
-                          ? const Color(0xFF00E5FF).withValues(alpha: 0.16)
+                          ? const Color(0xFF38BDF8).withValues(alpha: 0.16)
                           : const Color(0xFFE0F2FE),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
                         color: currentTheme.isDark
-                            ? const Color(0xFF00E5FF).withValues(alpha: 0.45)
+                            ? const Color(0xFF38BDF8).withValues(alpha: 0.45)
                             : const Color(0xFFBAE6FD),
                         width: 1.2,
                       ),
@@ -1292,13 +1295,13 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                         Icon(
                           LucideIcons.users,
                           size: 14,
-                          color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                          color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                         ),
                         const SizedBox(width: 6),
                         Text(
                           'admin.cal_show_all_day_classes'.tr(),
                           style: TextStyle(
-                            color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                            color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                             fontWeight: FontWeight.w800,
                             fontSize: 12.5,
                           ),
@@ -1318,7 +1321,7 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                 Icon(
                   LucideIcons.sparkles,
                   size: 13,
-                  color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                  color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                 ),
                 const SizedBox(width: 5),
                 Flexible(
@@ -1392,7 +1395,7 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: currentTheme.isDark
-                          ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                          ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                           : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
@@ -1404,7 +1407,7 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                        color: (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                             .withValues(alpha: currentTheme.isDark ? 0.40 : 0.24),
                         blurRadius: 16,
                         offset: const Offset(0, 4),
@@ -1487,7 +1490,7 @@ class _AdminCalendarScreenState extends ConsumerState<AdminCalendarScreen> {
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: currentTheme.isDark
-                  ? const Color(0xFF00E5FF).withValues(alpha: 0.28)
+                  ? const Color(0xFF38BDF8).withValues(alpha: 0.28)
                   : const Color(0xFFBAE6FD),
               width: 1.1,
             ),

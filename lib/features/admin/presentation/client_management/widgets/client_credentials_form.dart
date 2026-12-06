@@ -59,7 +59,7 @@ class _ClientCredentialsFormState extends State<ClientCredentialsForm> {
           children: [
             const Icon(
               LucideIcons.sparkles,
-              color: Color(0xFF00E5FF),
+              color: Color(0xFF38BDF8),
               size: 18,
             ),
             const SizedBox(width: 8),
@@ -202,7 +202,7 @@ class _ClientCredentialsFormState extends State<ClientCredentialsForm> {
                       icon: LucideIcons.sparkles,
                       label: 'admin.generate_pin_btn'.tr(),
                       color: isDark
-                          ? const Color(0xFF00E5FF)
+                          ? const Color(0xFF38BDF8)
                           : const Color(0xFF0284C7),
                       onTap: _generateRandomPin,
                       isDark: isDark,

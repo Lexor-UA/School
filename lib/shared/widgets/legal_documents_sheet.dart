@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -53,74 +52,79 @@ class LegalLinksFooter extends ConsumerWidget {
       duration: const Duration(milliseconds: 180),
       transitionBuilder: (child, anim) =>
           FadeTransition(opacity: anim, child: child),
-      child: Wrap(
+      child: FittedBox(
         key: ValueKey('legal_links_${privacyLabel}_$termsLabel'),
-        alignment: WrapAlignment.center,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 6,
-        runSpacing: 0,
-        children: [
-          InkWell(
-            borderRadius: BorderRadius.circular(8),
-            onTap: () {
-              HapticFeedback.lightImpact();
-              showLegalDocumentSheet(
-                context,
-                initialType: LegalDocumentType.privacy,
-              );
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-              child: Text(
-                privacyLabel,
-                style: TextStyle(
-                  color: resolvedTextColor,
-                  fontSize: fontSize,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.1,
-                  decoration: showUnderline
-                      ? TextDecoration.underline
-                      : TextDecoration.none,
-                  decorationColor: resolvedTextColor.withValues(alpha: 0.50),
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () {
+                HapticFeedback.lightImpact();
+                showLegalDocumentSheet(
+                  context,
+                  initialType: LegalDocumentType.privacy,
+                );
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                child: Text(
+                  privacyLabel,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: resolvedTextColor,
+                    fontSize: fontSize,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.1,
+                    decoration: showUnderline
+                        ? TextDecoration.underline
+                        : TextDecoration.none,
+                    decorationColor: resolvedTextColor.withValues(alpha: 0.50),
+                  ),
                 ),
               ),
             ),
-          ),
-          Text(
-            '•',
-            style: TextStyle(
-              color: resolvedDotColor,
-              fontSize: fontSize,
-              fontWeight: FontWeight.w700,
+            const SizedBox(width: 4),
+            Text(
+              '•',
+              style: TextStyle(
+                color: resolvedDotColor,
+                fontSize: fontSize,
+                fontWeight: FontWeight.w700,
+              ),
             ),
-          ),
-          InkWell(
-            borderRadius: BorderRadius.circular(8),
-            onTap: () {
-              HapticFeedback.lightImpact();
-              showLegalDocumentSheet(
-                context,
-                initialType: LegalDocumentType.terms,
-              );
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-              child: Text(
-                termsLabel,
-                style: TextStyle(
-                  color: resolvedTextColor,
-                  fontSize: fontSize,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.1,
-                  decoration: showUnderline
-                      ? TextDecoration.underline
-                      : TextDecoration.none,
-                  decorationColor: resolvedTextColor.withValues(alpha: 0.50),
+            const SizedBox(width: 4),
+            InkWell(
+              borderRadius: BorderRadius.circular(8),
+              onTap: () {
+                HapticFeedback.lightImpact();
+                showLegalDocumentSheet(
+                  context,
+                  initialType: LegalDocumentType.terms,
+                );
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                child: Text(
+                  termsLabel,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: resolvedTextColor,
+                    fontSize: fontSize,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.1,
+                    decoration: showUnderline
+                        ? TextDecoration.underline
+                        : TextDecoration.none,
+                    decorationColor: resolvedTextColor.withValues(alpha: 0.50),
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
 
@@ -388,9 +392,7 @@ class _LegalDocumentViewState extends ConsumerState<LegalDocumentView> {
 
     return ClipRRect(
       borderRadius: borderRadius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-        child: Container(
+      child: Container(
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
@@ -403,7 +405,7 @@ class _LegalDocumentViewState extends ConsumerState<LegalDocumentView> {
             border: widget.isModal
                 ? Border.all(
                     color: isDark
-                        ? const Color(0xFF00E5FF).withValues(alpha: 0.25)
+                        ? const Color(0xFF38BDF8).withValues(alpha: 0.25)
                         : const Color(0xFFBAE6FD),
                     width: 1.2,
                   )
@@ -432,7 +434,7 @@ class _LegalDocumentViewState extends ConsumerState<LegalDocumentView> {
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
                         color: isDark
-                            ? const Color(0xFF00E5FF).withValues(alpha: 0.14)
+                            ? const Color(0xFF38BDF8).withValues(alpha: 0.14)
                             : const Color(0xFFE0F2FE),
                         borderRadius: BorderRadius.circular(14),
                       ),
@@ -442,7 +444,7 @@ class _LegalDocumentViewState extends ConsumerState<LegalDocumentView> {
                             : LucideIcons.scale,
                         size: 20,
                         color: isDark
-                            ? const Color(0xFF00E5FF)
+                            ? const Color(0xFF38BDF8)
                             : const Color(0xFF0284C7),
                       ),
                     ),
@@ -535,7 +537,12 @@ class _LegalDocumentViewState extends ConsumerState<LegalDocumentView> {
               const SizedBox(height: 12),
               Expanded(
                 child: ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    4,
+                    20,
+                    MediaQuery.paddingOf(context).bottom + 36,
+                  ),
                   itemCount: sections.length + 2,
                   separatorBuilder: (_, _) => const SizedBox(height: 12),
                   itemBuilder: (ctx, index) {
@@ -591,7 +598,7 @@ class _LegalDocumentViewState extends ConsumerState<LegalDocumentView> {
                                   section.icon,
                                   size: 17,
                                   color: isDark
-                                      ? const Color(0xFF00E5FF)
+                                      ? const Color(0xFF38BDF8)
                                       : const Color(0xFF0284C7),
                                 ),
                               ),
@@ -631,7 +638,6 @@ class _LegalDocumentViewState extends ConsumerState<LegalDocumentView> {
             ],
           ),
         ),
-      ),
     );
   }
 
@@ -653,7 +659,7 @@ class _LegalDocumentViewState extends ConsumerState<LegalDocumentView> {
         decoration: BoxDecoration(
           gradient: selected
               ? const LinearGradient(
-                  colors: [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                  colors: [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                 )
               : null,
           borderRadius: BorderRadius.circular(11),
@@ -764,7 +770,7 @@ class _LegalDocumentViewState extends ConsumerState<LegalDocumentView> {
         gradient: LinearGradient(
           colors: isDark
               ? [
-                  const Color(0xFF00E5FF).withValues(alpha: 0.12),
+                  const Color(0xFF38BDF8).withValues(alpha: 0.12),
                   const Color(0xFF0284C7).withValues(alpha: 0.08),
                 ]
               : const [Color(0xFFE0F2FE), Color(0xFFF0F9FF)],
@@ -772,7 +778,7 @@ class _LegalDocumentViewState extends ConsumerState<LegalDocumentView> {
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: isDark
-              ? const Color(0xFF00E5FF).withValues(alpha: 0.28)
+              ? const Color(0xFF38BDF8).withValues(alpha: 0.28)
               : const Color(0xFF7DD3FC),
         ),
       ),
@@ -782,7 +788,7 @@ class _LegalDocumentViewState extends ConsumerState<LegalDocumentView> {
           Text(
             'legal.controller_card_title'.tr(context: context),
             style: TextStyle(
-              color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0369A1),
+              color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0369A1),
               fontSize: 12,
               fontWeight: FontWeight.w800,
               letterSpacing: 0.4,

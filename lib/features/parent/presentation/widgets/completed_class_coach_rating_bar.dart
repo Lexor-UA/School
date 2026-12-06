@@ -94,7 +94,7 @@ class CompletedClassCoachRatingBar extends ConsumerWidget {
           color: hasRated
               ? const Color(0xFFF59E0B).withValues(alpha: isDark ? 0.50 : 0.40)
               : (isDark
-                  ? const Color(0xFF00E5FF).withValues(alpha: 0.20)
+                  ? const Color(0xFF38BDF8).withValues(alpha: 0.20)
                   : const Color(0xFFE2E8F0)),
           width: 1.1,
         ),

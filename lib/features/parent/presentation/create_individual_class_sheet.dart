@@ -212,7 +212,7 @@ class _CreateIndividualClassSheetState extends ConsumerState<CreateIndividualCla
                   child: Text(
                     'parent.buy_subscription_btn'.tr(),
                     style: TextStyle(
-                      color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                      color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -260,7 +260,7 @@ class _CreateIndividualClassSheetState extends ConsumerState<CreateIndividualCla
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.pop(context),
-                    child: Text('parent.understood_btn'.tr(), style: TextStyle(color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))),
+                    child: Text('parent.understood_btn'.tr(), style: TextStyle(color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))),
                   ),
                 ],
               ),
@@ -352,7 +352,7 @@ class _CreateIndividualClassSheetState extends ConsumerState<CreateIndividualCla
                     child: Text(
                       'parent.buy_subscription_btn'.tr(),
                       style: TextStyle(
-                        color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                        color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -415,7 +415,7 @@ class _CreateIndividualClassSheetState extends ConsumerState<CreateIndividualCla
                   actions: [
                     TextButton(
                       onPressed: () => Navigator.pop(context),
-                      child: Text('parent.understood_btn'.tr(), style: TextStyle(color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))),
+                      child: Text('parent.understood_btn'.tr(), style: TextStyle(color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))),
                     ),
                   ],
                 ),
@@ -445,7 +445,8 @@ class _CreateIndividualClassSheetState extends ConsumerState<CreateIndividualCla
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('parent.cannot_select_past_time_err'.tr()),
-          backgroundColor: Colors.redAccent,
+          backgroundColor: const Color(0xFFE11D48),
+          behavior: SnackBarBehavior.floating,
         ),
       );
       setState(() => _isLoading = false);
@@ -495,17 +496,20 @@ class _CreateIndividualClassSheetState extends ConsumerState<CreateIndividualCla
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(conflict?.message ?? 'parent.schedule_failed_fallback_err'.tr()),
-              backgroundColor: Colors.redAccent,
+              backgroundColor: const Color(0xFFE11D48),
+              behavior: SnackBarBehavior.floating,
             ),
           );
         }
       }
     } catch (e) {
+      debugPrint('Error scheduling individual class: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('common.error_with_msg'.tr(args: [e.toString()])),
-            backgroundColor: Colors.redAccent,
+            content: Text('parent.schedule_failed_fallback_err'.tr()),
+            backgroundColor: const Color(0xFFE11D48),
+            behavior: SnackBarBehavior.floating,
           ),
         );
       }
@@ -596,15 +600,15 @@ class _CreateIndividualClassSheetState extends ConsumerState<CreateIndividualCla
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: isReady
-              ? (isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.50) : const Color(0xFF0284C7).withValues(alpha: 0.4))
-              : (isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.28) : const Color(0xFFBAE6FD)),
+              ? (isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.50) : const Color(0xFF0284C7).withValues(alpha: 0.4))
+              : (isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.28) : const Color(0xFFBAE6FD)),
           width: 1.2,
         ),
         boxShadow: isDark
             ? [
                 BoxShadow(
                   color: isReady
-                      ? const Color(0xFF00E5FF).withValues(alpha: 0.15)
+                      ? const Color(0xFF38BDF8).withValues(alpha: 0.15)
                       : Colors.black.withValues(alpha: 0.25),
                   blurRadius: 14,
                   offset: const Offset(0, 3),
@@ -620,17 +624,17 @@ class _CreateIndividualClassSheetState extends ConsumerState<CreateIndividualCla
               Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.18),
+                  color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: 0.18),
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.35),
+                    color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: 0.35),
                     width: 1.0,
                   ),
                 ),
                 child: Icon(
                   LucideIcons.users,
                   size: 15,
-                  color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                  color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                 ),
               ),
               const SizedBox(width: 9),
@@ -728,15 +732,15 @@ class _CreateIndividualClassSheetState extends ConsumerState<CreateIndividualCla
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
                         color: isSelected
-                            ? (isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.85) : const Color(0xFF0284C7))
-                            : (isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.22) : const Color(0xFFCBD5E1)),
+                            ? (isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.85) : const Color(0xFF0284C7))
+                            : (isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.22) : const Color(0xFFCBD5E1)),
                         width: isSelected ? 1.4 : 1.0,
                       ),
                       boxShadow: isSelected
                           ? [
                               BoxShadow(
                                 color: isDark
-                                    ? const Color(0xFF00E5FF).withValues(alpha: 0.30)
+                                    ? const Color(0xFF38BDF8).withValues(alpha: 0.30)
                                     : const Color(0xFF0284C7).withValues(alpha: 0.16),
                                 blurRadius: 10,
                                 offset: const Offset(0, 2),
@@ -805,18 +809,18 @@ class _CreateIndividualClassSheetState extends ConsumerState<CreateIndividualCla
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: isSelected
-                                ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                                ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                                 : Colors.transparent,
                             border: Border.all(
                               color: isSelected
                                   ? Colors.transparent
-                                  : (isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.35) : const Color(0xFF94A3B8)),
+                                  : (isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.35) : const Color(0xFF94A3B8)),
                               width: 1.5,
                             ),
                             boxShadow: isSelected && isDark
                                 ? [
                                     BoxShadow(
-                                      color: const Color(0xFF00E5FF).withValues(alpha: 0.45),
+                                      color: const Color(0xFF38BDF8).withValues(alpha: 0.45),
                                       blurRadius: 6,
                                     ),
                                   ]
@@ -1003,13 +1007,13 @@ class _CreateIndividualClassSheetState extends ConsumerState<CreateIndividualCla
         ),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
         border: Border.all(
-          color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.35) : currentTheme.cardBorder,
+          color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.35) : currentTheme.cardBorder,
           width: 1.3,
         ),
         boxShadow: isDark
             ? [
                 BoxShadow(
-                  color: const Color(0xFF00E5FF).withValues(alpha: 0.10),
+                  color: const Color(0xFF38BDF8).withValues(alpha: 0.10),
                   blurRadius: 28,
                   offset: const Offset(0, -6),
                 ),
@@ -1049,13 +1053,13 @@ class _CreateIndividualClassSheetState extends ConsumerState<CreateIndividualCla
                     height: 4.5,
                     decoration: BoxDecoration(
                       color: isDark
-                          ? const Color(0xFF00E5FF).withValues(alpha: 0.50)
+                          ? const Color(0xFF38BDF8).withValues(alpha: 0.50)
                           : Colors.black.withValues(alpha: 0.18),
                       borderRadius: BorderRadius.circular(10),
                       boxShadow: isDark
                           ? [
                               BoxShadow(
-                                color: const Color(0xFF00E5FF).withValues(alpha: 0.35),
+                                color: const Color(0xFF38BDF8).withValues(alpha: 0.35),
                                 blurRadius: 8,
                               ),
                             ]
@@ -1149,7 +1153,7 @@ class _CreateIndividualClassSheetState extends ConsumerState<CreateIndividualCla
                           color: isDark ? const Color(0xFF0A243D) : const Color(0xFFF0F9FF),
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
-                            color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.35) : const Color(0xFF0284C7).withValues(alpha: 0.35),
+                            color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.35) : const Color(0xFF0284C7).withValues(alpha: 0.35),
                             width: 1.2,
                           ),
                           boxShadow: isDark
@@ -1165,14 +1169,16 @@ class _CreateIndividualClassSheetState extends ConsumerState<CreateIndividualCla
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(isUnder6 ? LucideIcons.sparkles : LucideIcons.baby, size: 15, color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)),
+                            Icon(isUnder6 ? LucideIcons.sparkles : LucideIcons.baby, size: 15, color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)),
                             const SizedBox(width: 8),
-                            Text(
-                              '${currentChild.name}${age != null ? " ($age ${'parent.years_short'.tr()})" : ""} • $ageGroup',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: isDark ? Colors.white : const Color(0xFF0284C7),
+                            Flexible(
+                              child: Text(
+                                '${currentChild.name}${age != null ? " ($age ${'parent.years_short'.tr()})" : ""} • $ageGroup',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: isDark ? Colors.white : const Color(0xFF0284C7),
+                                ),
                               ),
                             ),
                           ],
@@ -1227,10 +1233,10 @@ class _CreateIndividualClassSheetState extends ConsumerState<CreateIndividualCla
                             border: Border.all(
                               color: isSelected
                                   ? (isDark
-                                      ? const Color(0xFF00E5FF).withValues(alpha: 0.85)
+                                      ? const Color(0xFF38BDF8).withValues(alpha: 0.85)
                                       : Colors.white.withValues(alpha: 0.85))
                                   : (isDark
-                                      ? const Color(0xFF00E5FF).withValues(alpha: 0.22)
+                                      ? const Color(0xFF38BDF8).withValues(alpha: 0.22)
                                       : const Color(0xFFBAE6FD)),
                               width: isSelected ? 1.4 : 1.0,
                             ),
@@ -1238,7 +1244,7 @@ class _CreateIndividualClassSheetState extends ConsumerState<CreateIndividualCla
                                 ? [
                                     BoxShadow(
                                       color: isDark
-                                          ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                                          ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
                                           : const Color(0xFF0284C7).withValues(alpha: 0.22),
                                       blurRadius: 10,
                                       offset: const Offset(0, 2),
@@ -1246,29 +1252,36 @@ class _CreateIndividualClassSheetState extends ConsumerState<CreateIndividualCla
                                   ]
                                 : null,
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (isSelected) ...[
-                                Icon(
-                                  LucideIcons.check,
-                                  size: 15,
-                                  color: isDark ? const Color(0xFF00E5FF) : Colors.white,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: MediaQuery.sizeOf(context).width - 68,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (isSelected) ...[
+                                  Icon(
+                                    LucideIcons.check,
+                                    size: 15,
+                                    color: isDark ? const Color(0xFF38BDF8) : Colors.white,
+                                  ),
+                                  const SizedBox(width: 6),
+                                ],
+                                Flexible(
+                                  child: Text(
+                                    SubscriptionPackageCatalog.localizeServiceName(service, context.locale.languageCode),
+                                    style: TextStyle(
+                                      color: isSelected
+                                          ? (isDark ? const Color(0xFF38BDF8) : Colors.white)
+                                          : (isDark ? const Color(0xFFE2E8F0) : currentTheme.textPrimary),
+                                      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                                      fontSize: 13.5,
+                                      letterSpacing: 0.1,
+                                    ),
+                                  ),
                                 ),
-                                const SizedBox(width: 6),
                               ],
-                              Text(
-                                SubscriptionPackageCatalog.localizeServiceName(service, context.locale.languageCode),
-                                style: TextStyle(
-                                  color: isSelected
-                                      ? (isDark ? const Color(0xFF00E5FF) : Colors.white)
-                                      : (isDark ? const Color(0xFFE2E8F0) : currentTheme.textPrimary),
-                                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                                  fontSize: 13.5,
-                                  letterSpacing: 0.1,
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
                         ),
                       ),
@@ -1339,19 +1352,19 @@ class _CreateIndividualClassSheetState extends ConsumerState<CreateIndividualCla
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
                                   color: isSelected
-                                      ? (isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.90) : Colors.white.withValues(alpha: 0.90))
+                                      ? (isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.90) : Colors.white.withValues(alpha: 0.90))
                                       : isOccupied
                                           ? (isDark ? Colors.redAccent.withValues(alpha: 0.35) : const Color(0xFFFECACA))
                                           : isPastHour
                                               ? (isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.08))
-                                              : (isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.22) : const Color(0xFFBAE6FD)),
+                                              : (isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.22) : const Color(0xFFBAE6FD)),
                                   width: isSelected ? 1.4 : 1.0,
                                 ),
                                 boxShadow: isSelected
                                     ? [
                                         BoxShadow(
                                           color: isDark
-                                              ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                                              ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
                                               : const Color(0xFF0284C7).withValues(alpha: 0.22),
                                           blurRadius: 10,
                                           offset: const Offset(0, 2),
@@ -1367,7 +1380,7 @@ class _CreateIndividualClassSheetState extends ConsumerState<CreateIndividualCla
                                       : isPastHour
                                           ? (isDark ? Colors.white30 : Colors.black38)
                                           : (isSelected
-                                              ? (isDark ? const Color(0xFF00E5FF) : Colors.white)
+                                              ? (isDark ? const Color(0xFF38BDF8) : Colors.white)
                                               : (isDark ? const Color(0xFFE2E8F0) : currentTheme.textPrimary)),
                                   fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                                   fontSize: 13,
@@ -1402,15 +1415,15 @@ class _CreateIndividualClassSheetState extends ConsumerState<CreateIndividualCla
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
                       color: canSubmit
-                          ? (isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.85) : Colors.white.withValues(alpha: 0.40))
-                          : (isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.15) : const Color(0xFFCBD5E1)),
+                          ? (isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.85) : Colors.white.withValues(alpha: 0.40))
+                          : (isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.15) : const Color(0xFFCBD5E1)),
                       width: canSubmit ? 1.4 : 1.0,
                     ),
                     boxShadow: canSubmit
                         ? [
                             BoxShadow(
                               color: isDark
-                                  ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                                  ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
                                   : const Color(0xFF0284C7).withValues(alpha: 0.20),
                               blurRadius: 14,
                               offset: const Offset(0, 4),
@@ -1436,7 +1449,7 @@ class _CreateIndividualClassSheetState extends ConsumerState<CreateIndividualCla
                                 Icon(
                                   LucideIcons.calendarCheck,
                                   size: 17,
-                                  color: isDark ? const Color(0xFF00E5FF) : Colors.white,
+                                  color: isDark ? const Color(0xFF38BDF8) : Colors.white,
                                 ),
                                 const SizedBox(width: 8),
                               ],

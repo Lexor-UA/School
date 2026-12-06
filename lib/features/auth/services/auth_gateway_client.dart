@@ -222,7 +222,40 @@ class AuthGatewayClient {
     if (res['childrenSaved'] == true) {
       userMap['__childrenSaved'] = true;
     }
+    if (res['claimableProfileFound'] == true) {
+      userMap['__claimableProfileFound'] = true;
+    }
     return userMap;
+  }
+
+  /// Links an existing reception-created parent card to the caller's OAuth / Firebase Auth account
+  /// after proving ownership with the card's issued `loginId` (or phone) and `password` (Variant A).
+  static Future<Map<String, dynamic>> claimExistingClientProfile({
+    required String login,
+    required String password,
+  }) async {
+    final res = await _post({
+      'action': 'claimExistingClientProfile',
+      'login': login.trim(),
+      'password': password.trim(),
+    }, requireAuth: true);
+
+    if (Firebase.apps.isNotEmpty) {
+      await FirebaseAuth.instance.currentUser?.getIdToken(true);
+    }
+    return Map<String, dynamic>.from(res['user'] as Map? ?? const {});
+  }
+
+  /// Switches the authenticated client's active branch via `authGateway`
+  /// so `/users`, `/children`, and Firebase Custom Claims stay synchronized.
+  static Future<void> switchClientBranch(String branchId) async {
+    await _post({
+      'action': 'switchClientBranch',
+      'branchId': branchId.trim().toLowerCase(),
+    }, requireAuth: true);
+    if (Firebase.apps.isNotEmpty) {
+      await FirebaseAuth.instance.currentUser?.getIdToken(true);
+    }
   }
 
   /// Atomically allocates the next sequential `clientN` loginId via `/system_counters/client_login_seq`

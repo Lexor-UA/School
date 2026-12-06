@@ -8,6 +8,7 @@ import 'package:swimming_school_app/features/admin/controllers/admin_dashboard_c
 import 'package:swimming_school_app/features/admin/presentation/create_class_sheet.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
 import 'package:swimming_school_app/features/coach/presentation/coach_class_attendees_sheet.dart';
+import 'package:swimming_school_app/features/schedule/controllers/class_waitlist_controller.dart';
 import 'package:swimming_school_app/features/schedule/controllers/schedule_controller.dart';
 import 'package:swimming_school_app/features/schedule/models/group_class.dart';
 import 'package:swimming_school_app/features/tenancy/models/branch_config.dart';
@@ -134,6 +135,9 @@ class AdminCalendarClassCard extends ConsumerWidget {
     final conflictingLaneClass = conflictPair?.conflictingLaneClass;
     final conflictingCoachClass = conflictPair?.conflictingCoachClass;
     final hasConflict = conflictPair?.hasConflict ?? false;
+    final waitlistCount = ref.watch(
+      adminBranchWaitlistCountsProvider.select((m) => m.value?[c.id] ?? 0),
+    );
 
     return RepaintBoundary(
       child: Container(
@@ -158,7 +162,7 @@ class AdminCalendarClassCard extends ConsumerWidget {
           color: hasConflict
               ? const Color(0xFFF59E0B)
               : (currentTheme.isDark
-                  ? const Color(0xFF00E5FF).withValues(alpha: 0.25)
+                  ? const Color(0xFF38BDF8).withValues(alpha: 0.25)
                   : const Color(0xFFBAE6FD)),
           width: hasConflict ? 1.6 : 1.2,
         ),
@@ -174,7 +178,7 @@ class AdminCalendarClassCard extends ConsumerWidget {
           ),
           if (currentTheme.isDark && !hasConflict)
             BoxShadow(
-              color: const Color(0xFF00E5FF).withValues(alpha: 0.08),
+              color: const Color(0xFF38BDF8).withValues(alpha: 0.08),
               blurRadius: 16,
             ),
         ],
@@ -206,7 +210,7 @@ class AdminCalendarClassCard extends ConsumerWidget {
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
                                 colors: currentTheme.isDark
-                                    ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                                    ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                                     : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
@@ -218,7 +222,7 @@ class AdminCalendarClassCard extends ConsumerWidget {
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                                  color: (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                                       .withValues(alpha: currentTheme.isDark ? 0.35 : 0.20),
                                   blurRadius: 6,
                                   offset: const Offset(0, 1.5),
@@ -249,14 +253,14 @@ class AdminCalendarClassCard extends ConsumerWidget {
                                 color: conflictingLaneClass != null
                                     ? const Color(0xFFEF4444).withValues(alpha: currentTheme.isDark ? 0.25 : 0.12)
                                     : (currentTheme.isDark
-                                        ? const Color(0xFF00E5FF).withValues(alpha: 0.12)
+                                        ? const Color(0xFF38BDF8).withValues(alpha: 0.12)
                                         : const Color(0xFFE0F2FE)),
                                 borderRadius: BorderRadius.circular(7),
                                 border: Border.all(
                                   color: conflictingLaneClass != null
                                       ? const Color(0xFFEF4444).withValues(alpha: currentTheme.isDark ? 0.60 : 0.45)
                                       : (currentTheme.isDark
-                                          ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                                          ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
                                           : const Color(0xFFBAE6FD)),
                                   width: 1.1,
                                 ),
@@ -268,7 +272,7 @@ class AdminCalendarClassCard extends ConsumerWidget {
                                     conflictingLaneClass != null ? LucideIcons.triangleAlert : LucideIcons.waves,
                                     color: conflictingLaneClass != null
                                         ? const Color(0xFFEF4444)
-                                        : (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)),
+                                        : (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)),
                                     size: 11,
                                   ),
                                   const SizedBox(width: 4.5),
@@ -332,7 +336,7 @@ class AdminCalendarClassCard extends ConsumerWidget {
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
                             color: currentTheme.isDark
-                                ? const Color(0xFF00E5FF).withValues(alpha: 0.25)
+                                ? const Color(0xFF38BDF8).withValues(alpha: 0.25)
                                 : const Color(0xFFBAE6FD),
                             width: 1,
                           ),
@@ -348,7 +352,7 @@ class AdminCalendarClassCard extends ConsumerWidget {
                         borderRadius: BorderRadius.circular(16),
                         side: BorderSide(
                           color: currentTheme.isDark
-                              ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                              ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
                               : const Color(0xFFBAE6FD),
                           width: 1.1,
                         ),
@@ -375,7 +379,7 @@ class AdminCalendarClassCard extends ConsumerWidget {
                                 borderRadius: BorderRadius.circular(20),
                                 side: BorderSide(
                                   color: currentTheme.isDark
-                                      ? const Color(0xFF00E5FF).withValues(alpha: 0.30)
+                                      ? const Color(0xFF38BDF8).withValues(alpha: 0.30)
                                       : const Color(0xFFE2E8F0),
                                 ),
                               ),
@@ -706,12 +710,12 @@ class AdminCalendarClassCard extends ConsumerWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
                           decoration: BoxDecoration(
                             color: currentTheme.isDark
-                                ? const Color(0xFF00E5FF).withValues(alpha: 0.14)
+                                ? const Color(0xFF38BDF8).withValues(alpha: 0.14)
                                 : const Color(0xFFE0F2FE),
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
                               color: currentTheme.isDark
-                                  ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                                  ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
                                   : const Color(0xFFBAE6FD),
                               width: 1,
                             ),
@@ -721,7 +725,7 @@ class AdminCalendarClassCard extends ConsumerWidget {
                             children: [
                               Icon(
                                 LucideIcons.award,
-                                color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                 size: 12,
                               ),
                               const SizedBox(width: 5),
@@ -735,7 +739,7 @@ class AdminCalendarClassCard extends ConsumerWidget {
                                   child: Text(
                                     c.coachName.replaceFirst(ClassConflictPair.coachPrefixRegex, ''),
                                     style: TextStyle(
-                                      color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                      color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w700,
                                     ),
@@ -753,7 +757,7 @@ class AdminCalendarClassCard extends ConsumerWidget {
                         children: [
                           Icon(
                             LucideIcons.users,
-                            color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                            color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                             size: 13,
                           ),
                           const SizedBox(width: 4.5),
@@ -771,6 +775,48 @@ class AdminCalendarClassCard extends ConsumerWidget {
                           ),
                         ],
                       ),
+                      if (waitlistCount > 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF59E0B).withValues(
+                              alpha: currentTheme.isDark ? 0.18 : 0.12,
+                            ),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: const Color(0xFFF59E0B).withValues(alpha: 0.45),
+                              width: 0.9,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                LucideIcons.bellRing,
+                                size: 11.5,
+                                color: currentTheme.isDark
+                                    ? const Color(0xFFFBBF24)
+                                    : const Color(0xFFD97706),
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                'waitlist.admin_badge'.tr(
+                                  namedArgs: {'count': '$waitlistCount'},
+                                ),
+                                style: TextStyle(
+                                  color: currentTheme.isDark
+                                      ? const Color(0xFFFDE68A)
+                                      : const Color(0xFF92400E),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -799,7 +845,7 @@ class AdminCalendarClassCard extends ConsumerWidget {
                                   : progress >= 0.75
                                       ? const [Color(0xFFF59E0B), Color(0xFFD97706)]
                                       : (currentTheme.isDark
-                                          ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                                          ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                                           : const [Color(0xFF0284C7), Color(0xFF0369A1)]),
                             ),
                             boxShadow: [
@@ -808,7 +854,7 @@ class AdminCalendarClassCard extends ConsumerWidget {
                                         ? const Color(0xFFF43F5E)
                                         : (progress >= 0.75
                                             ? const Color(0xFFF59E0B)
-                                            : (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))))
+                                            : (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))))
                                     .withValues(alpha: currentTheme.isDark ? 0.45 : 0.22),
                                 blurRadius: 4,
                               ),

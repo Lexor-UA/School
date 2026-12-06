@@ -257,11 +257,6 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
         await userRef
             .set(ratePayload, SetOptions(merge: true))
             .timeout(const Duration(seconds: 15));
-        await FirebaseFirestore.instance
-            .collection('coaches')
-            .doc(widget.staffId)
-            .set(ratePayload, SetOptions(merge: true))
-            .catchError((_) {});
         await AuthGatewayClient.manageCredentials(
           targetUserId: widget.staffId,
           loginId: newLogin,
@@ -393,7 +388,7 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
           borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
           border: Border.all(
             color: isDark
-                ? (isCoach ? const Color(0xFF00E5FF) : const Color(0xFF10B981))
+                ? (isCoach ? const Color(0xFF38BDF8) : const Color(0xFF10B981))
                       .withValues(alpha: 0.35)
                 : const Color(0xFFBAE6FD),
             width: 1.2,
@@ -431,7 +426,7 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                           title: 'owner.salary_sheet.coach_rates_title'.tr(),
                           subtitle: 'owner.salary_sheet.coach_rates_subtitle'
                               .tr(),
-                          color: const Color(0xFF00E5FF),
+                          color: const Color(0xFF38BDF8),
                           isDark: isDark,
                         ),
                         const SizedBox(height: 14),
@@ -441,7 +436,7 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                           ),
                           icon: LucideIcons.users,
                           controller: _rateGroupController,
-                          color: const Color(0xFF00E5FF),
+                          color: const Color(0xFF38BDF8),
                           unit: perLessonUnit,
                           isDark: isDark,
                         ),
@@ -578,32 +573,31 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                         ),
                         child: ElevatedButton(
                           style: ElevatedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
                             backgroundColor: isDark
                                 ? (isCoach
-                                      ? const Color(0xFF00E5FF)
+                                      ? const Color(0xFF0EA5E9)
                                       : const Color(0xFF10B981))
                                 : Colors.transparent,
-                            foregroundColor: isDark
-                                ? const Color(0xFF041221)
-                                : Colors.white,
+                            foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
                             ),
-                            elevation: isDark ? 8 : 0,
+                            elevation: isDark ? 6 : 0,
                             shadowColor: isDark
                                 ? (isCoach
-                                          ? const Color(0xFF00E5FF)
+                                          ? const Color(0xFF0EA5E9)
                                           : const Color(0xFF10B981))
-                                      .withValues(alpha: 0.4)
+                                      .withValues(alpha: 0.35)
                                 : Colors.transparent,
                           ),
                           onPressed: _isLoading ? null : _submit,
                           child: _isLoading
-                              ? SizedBox(
+                              ? const SizedBox(
                                   width: 24,
                                   height: 24,
                                   child: CircularProgressIndicator(
-                                    color: isDark ? Colors.black : Colors.white,
+                                    color: Colors.white,
                                     strokeWidth: 2,
                                   ),
                                 )
@@ -660,49 +654,50 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
           ),
           const SizedBox(height: 14),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? (isCoach
-                                    ? const Color(0xFF00E5FF)
-                                    : const Color(0xFF10B981))
-                                .withValues(alpha: 0.15)
-                          : (isCoach
-                                ? const Color(0xFFE0F2FE)
-                                : const Color(0xFFDCFCE7)),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: isDark
-                            ? (isCoach
-                                      ? const Color(0xFF00E5FF)
-                                      : const Color(0xFF10B981))
-                                  .withValues(alpha: 0.35)
-                            : (isCoach
-                                  ? const Color(0xFFBAE6FD)
-                                  : const Color(0xFF86EFAC)),
-                      ),
-                    ),
-                    child: Icon(
-                      LucideIcons.badgePercent,
-                      color: isCoach
-                          ? (isDark
-                                ? const Color(0xFF00E5FF)
-                                : const Color(0xFF0284C7))
-                          : (isDark
-                                ? const Color(0xFF10B981)
-                                : const Color(0xFF059669)),
-                      size: 20,
-                    ),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? (isCoach
+                                ? const Color(0xFF38BDF8)
+                                : const Color(0xFF10B981))
+                            .withValues(alpha: 0.15)
+                      : (isCoach
+                            ? const Color(0xFFE0F2FE)
+                            : const Color(0xFFDCFCE7)),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: isDark
+                        ? (isCoach
+                                  ? const Color(0xFF38BDF8)
+                                  : const Color(0xFF10B981))
+                              .withValues(alpha: 0.35)
+                        : (isCoach
+                              ? const Color(0xFFBAE6FD)
+                              : const Color(0xFF86EFAC)),
                   ),
-                  const SizedBox(width: 12),
-                  Text(
+                ),
+                child: Icon(
+                  LucideIcons.badgePercent,
+                  color: isCoach
+                      ? (isDark
+                            ? const Color(0xFF38BDF8)
+                            : const Color(0xFF0284C7))
+                      : (isDark
+                            ? const Color(0xFF10B981)
+                            : const Color(0xFF059669)),
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
                     'owner.salary_sheet.header_title'.tr(),
+                    maxLines: 1,
                     style: TextStyle(
                       color: isDark ? Colors.white : const Color(0xFF0F172A),
                       fontSize: 18,
@@ -710,8 +705,9 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                       letterSpacing: 0.2,
                     ),
                   ),
-                ],
+                ),
               ),
+              const SizedBox(width: 8),
               GestureDetector(
                 onTap: () => Navigator.of(context).pop(),
                 child: Container(
@@ -787,7 +783,7 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
               gradient: LinearGradient(
                 colors: isCoach
                     ? (isDark
-                          ? [const Color(0xFF00E5FF), const Color(0xFF0077B6)]
+                          ? [const Color(0xFF0EA5E9), const Color(0xFF0284C7)]
                           : [const Color(0xFF06B6D4), const Color(0xFF0284C7)])
                     : (isDark
                           ? [const Color(0xFF10B981), const Color(0xFF047857)]
@@ -798,9 +794,9 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                 BoxShadow(
                   color:
                       (isCoach
-                              ? const Color(0xFF00E5FF)
+                              ? const Color(0xFF38BDF8)
                               : const Color(0xFF10B981))
-                          .withValues(alpha: 0.35),
+                          .withValues(alpha: 0.28),
                   blurRadius: 10,
                 ),
               ],
@@ -844,7 +840,7 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                         color: isCoach
                             ? (isDark
                                   ? const Color(
-                                      0xFF00E5FF,
+                                      0xFF38BDF8,
                                     ).withValues(alpha: 0.16)
                                   : const Color(0xFFE0F2FE))
                             : (isDark
@@ -857,7 +853,7 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                           color: isCoach
                               ? (isDark
                                     ? const Color(
-                                        0xFF00E5FF,
+                                        0xFF38BDF8,
                                       ).withValues(alpha: 0.4)
                                     : const Color(0xFFBAE6FD))
                               : (isDark
@@ -874,7 +870,7 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
                         style: TextStyle(
                           color: isCoach
                               ? (isDark
-                                    ? const Color(0xFF00E5FF)
+                                    ? const Color(0xFF38BDF8)
                                     : const Color(0xFF0284C7))
                               : (isDark
                                     ? const Color(0xFF10B981)
@@ -913,8 +909,8 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
     required Color color,
     required bool isDark,
   }) {
-    final effectiveColor = color == const Color(0xFF00E5FF)
-        ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+    final effectiveColor = color == const Color(0xFF38BDF8)
+        ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
         : color;
 
     return Column(
@@ -927,14 +923,14 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
               decoration: BoxDecoration(
                 color: isDark
                     ? color.withValues(alpha: 0.15)
-                    : (color == const Color(0xFF00E5FF)
+                    : (color == const Color(0xFF38BDF8)
                           ? const Color(0xFFE0F2FE)
                           : color.withValues(alpha: 0.10)),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
                   color: isDark
                       ? color.withValues(alpha: 0.3)
-                      : (color == const Color(0xFF00E5FF)
+                      : (color == const Color(0xFF38BDF8)
                             ? const Color(0xFFBAE6FD)
                             : color.withValues(alpha: 0.25)),
                 ),
@@ -972,8 +968,8 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
     required String unit,
     required bool isDark,
   }) {
-    final effectiveColor = color == const Color(0xFF00E5FF)
-        ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+    final effectiveColor = color == const Color(0xFF38BDF8)
+        ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
         : color;
 
     return Container(
@@ -1002,7 +998,7 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
             decoration: BoxDecoration(
               color: isDark
                   ? color.withValues(alpha: 0.14)
-                  : (color == const Color(0xFF00E5FF)
+                  : (color == const Color(0xFF38BDF8)
                         ? const Color(0xFFE0F2FE)
                         : color.withValues(alpha: 0.10)),
               borderRadius: BorderRadius.circular(10),
@@ -1052,14 +1048,14 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
             decoration: BoxDecoration(
               color: isDark
                   ? color.withValues(alpha: 0.15)
-                  : (color == const Color(0xFF00E5FF)
+                  : (color == const Color(0xFF38BDF8)
                         ? const Color(0xFFE0F2FE)
                         : color.withValues(alpha: 0.10)),
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
                 color: isDark
                     ? color.withValues(alpha: 0.35)
-                    : (color == const Color(0xFF00E5FF)
+                    : (color == const Color(0xFF38BDF8)
                           ? const Color(0xFFBAE6FD)
                           : color.withValues(alpha: 0.25)),
               ),
@@ -1080,7 +1076,7 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
 
   Widget _buildCredentialsSection(bool isCoach, bool isDark) {
     final accentColor = isCoach
-        ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+        ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
         : (isDark ? const Color(0xFF10B981) : const Color(0xFF059669));
 
     return Container(
@@ -1362,15 +1358,22 @@ class _OwnerEditSalarySheetState extends ConsumerState<OwnerEditSalarySheet> {
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(icon, size: 13.5, color: color),
             const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(
-                color: isDark ? Colors.white : const Color(0xFF0F172A),
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
             ),
           ],

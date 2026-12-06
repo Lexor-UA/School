@@ -43,7 +43,7 @@ class SepaGirocodeCard extends StatelessWidget {
     );
 
     final accentColor =
-        isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7);
+        isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
 
     return Container(
       padding: const EdgeInsets.all(14),

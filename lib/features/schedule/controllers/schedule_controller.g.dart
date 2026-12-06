@@ -34,7 +34,7 @@ final class ScheduleControllerProvider
 }
 
 String _$scheduleControllerHash() =>
-    r'cc180b49327576d15081c917d90bf09e775e7d5d';
+    r'3c2f47130393935c94c954d99843e444d20cda4f';
 
 abstract class _$ScheduleController extends $StreamNotifier<List<GroupClass>> {
   Stream<List<GroupClass>> build();

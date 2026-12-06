@@ -7,7 +7,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:swimming_school_app/core/theme/theme.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
-import 'dart:ui';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:swimming_school_app/features/auth/utils/auth_error_localizer.dart';
@@ -223,27 +222,27 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       horizontal: 20.0,
                       vertical: 24.0,
                     ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(30),
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 480),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(30),
                         child: Container(
                           padding: const EdgeInsets.all(26),
                           decoration: BoxDecoration(
                             color: const Color(
                               0xFF0C223C,
-                            ).withValues(alpha: 0.85),
+                            ).withValues(alpha: 0.95),
                             borderRadius: BorderRadius.circular(30),
                             border: Border.all(
                               color: const Color(
-                                0xFF00E5FF,
+                                0xFF38BDF8,
                               ).withValues(alpha: 0.3),
                               width: 1.5,
                             ),
                             boxShadow: [
                               BoxShadow(
                                 color: const Color(
-                                  0xFF00E5FF,
+                                  0xFF38BDF8,
                                 ).withValues(alpha: 0.12),
                                 blurRadius: 30,
                                 offset: const Offset(0, 10),
@@ -317,7 +316,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                               gradient: _isAdultOnly
                                                   ? const LinearGradient(
                                                       colors: [
-                                                        Color(0xFF00E5FF),
+                                                        Color(0xFF38BDF8),
                                                         Color(0xFF0072FF),
                                                       ],
                                                     )
@@ -379,7 +378,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                               gradient: !_isAdultOnly
                                                   ? const LinearGradient(
                                                       colors: [
-                                                        Color(0xFF00E5FF),
+                                                        Color(0xFF38BDF8),
                                                         Color(0xFF0072FF),
                                                       ],
                                                     )
@@ -520,7 +519,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                       borderRadius: BorderRadius.circular(18),
                                       border: Border.all(
                                         color: const Color(
-                                          0xFF00E5FF,
+                                          0xFF38BDF8,
                                         ).withValues(alpha: 0.3),
                                         width: 1.2,
                                       ),
@@ -532,12 +531,12 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                           decoration: BoxDecoration(
                                             shape: BoxShape.circle,
                                             color: const Color(
-                                              0xFF00E5FF,
+                                              0xFF38BDF8,
                                             ).withValues(alpha: 0.15),
                                           ),
                                           child: const Icon(
                                             LucideIcons.sparkles,
-                                            color: Color(0xFF00E5FF),
+                                            color: Color(0xFF38BDF8),
                                             size: 22,
                                           ),
                                         ),
@@ -576,7 +575,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                     children: [
                                       const Icon(
                                         LucideIcons.baby,
-                                        color: Color(0xFF00E5FF),
+                                        color: Color(0xFF38BDF8),
                                         size: 18,
                                       ),
                                       const SizedBox(width: 8),
@@ -603,7 +602,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                         borderRadius: BorderRadius.circular(18),
                                         border: Border.all(
                                           color: const Color(
-                                            0xFF00E5FF,
+                                            0xFF38BDF8,
                                           ).withValues(alpha: 0.25),
                                           width: 1,
                                         ),
@@ -621,7 +620,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                                   args: ['${index + 1}'],
                                                 ),
                                                 style: const TextStyle(
-                                                  color: Color(0xFF00E5FF),
+                                                  color: Color(0xFF38BDF8),
                                                   fontWeight: FontWeight.w700,
                                                   fontSize: 13.5,
                                                 ),
@@ -726,7 +725,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                           ),
                                           border: Border.all(
                                             color: const Color(
-                                              0xFF00E5FF,
+                                              0xFF38BDF8,
                                             ).withValues(alpha: 0.35),
                                             width: 1.1,
                                           ),
@@ -737,7 +736,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                           children: [
                                             const Icon(
                                               LucideIcons.plus,
-                                              color: Color(0xFF00E5FF),
+                                              color: Color(0xFF38BDF8),
                                               size: 18,
                                             ),
                                             const SizedBox(width: 8),
@@ -749,7 +748,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                                     '',
                                                   ),
                                               style: const TextStyle(
-                                                color: Color(0xFF00E5FF),
+                                                color: Color(0xFF38BDF8),
                                                 fontWeight: FontWeight.w700,
                                                 fontSize: 13.5,
                                               ),
@@ -770,7 +769,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                     borderRadius: BorderRadius.circular(16),
                                     gradient: const LinearGradient(
                                       colors: [
-                                        Color(0xFF00E5FF),
+                                        Color(0xFF38BDF8),
                                         Color(0xFF0072FF),
                                       ],
                                       begin: Alignment.centerLeft,
@@ -779,7 +778,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                     boxShadow: [
                                       BoxShadow(
                                         color: const Color(
-                                          0xFF00E5FF,
+                                          0xFF38BDF8,
                                         ).withValues(alpha: 0.4),
                                         blurRadius: 18,
                                         offset: const Offset(0, 5),
@@ -822,6 +821,36 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                                 ).animate().fadeIn(
                                   delay: 450.ms,
                                   duration: 400.ms,
+                                ),
+                                const SizedBox(height: 14),
+                                OutlinedButton.icon(
+                                  onPressed: _isLoading ? null : _showClaimExistingCardDialog,
+                                  icon: const Icon(
+                                    LucideIcons.creditCard,
+                                    size: 17,
+                                    color: Color(0xFF38BDF8),
+                                  ),
+                                  label: Text(
+                                    'onboarding.claim_card_btn'.tr(),
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: Color(0xFF7DD3FC),
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 12,
+                                    ),
+                                    side: BorderSide(
+                                      color: const Color(0xFF38BDF8).withValues(alpha: 0.45),
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),
@@ -921,7 +950,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               const Icon(
                 LucideIcons.mapPin,
                 size: 14,
-                color: Color(0xFF00E5FF),
+                color: Color(0xFF38BDF8),
               ),
               const SizedBox(width: 6),
               Expanded(
@@ -976,14 +1005,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
             color: isSelected
-                ? const Color(0xFF00E5FF)
+                ? const Color(0xFF38BDF8)
                 : Colors.white.withValues(alpha: 0.15),
             width: isSelected ? 1.6 : 1.0,
           ),
           boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: const Color(0xFF00E5FF).withValues(alpha: 0.28),
+                    color: const Color(0xFF38BDF8).withValues(alpha: 0.28),
                     blurRadius: 16,
                     offset: const Offset(0, 4),
                   ),
@@ -1027,11 +1056,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: isSelected
-                            ? const Color(0xFF00E5FF)
+                            ? const Color(0xFF38BDF8)
                             : Colors.transparent,
                         border: Border.all(
                           color: isSelected
-                              ? const Color(0xFF00E5FF)
+                              ? const Color(0xFF38BDF8)
                               : Colors.white38,
                           width: 1.5,
                         ),
@@ -1052,7 +1081,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     pool,
                     style: TextStyle(
                       color: isSelected
-                          ? const Color(0xFF00E5FF)
+                          ? const Color(0xFF38BDF8)
                           : Colors.white70,
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
@@ -1074,7 +1103,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     address,
                     style: TextStyle(
                       color: isSelected
-                          ? const Color(0xFF00E5FF)
+                          ? const Color(0xFF38BDF8)
                           : Colors.white.withValues(alpha: 0.90),
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
@@ -1100,7 +1129,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
                   color: isSelected
-                      ? const Color(0xFF00E5FF).withValues(alpha: 0.15)
+                      ? const Color(0xFF38BDF8).withValues(alpha: 0.15)
                       : Colors.white.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(6),
                 ),
@@ -1108,7 +1137,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   currencyBadge,
                   style: TextStyle(
                     color: isSelected
-                        ? const Color(0xFF00E5FF)
+                        ? const Color(0xFF38BDF8)
                         : Colors.white60,
                     fontSize: 10,
                     fontWeight: FontWeight.w700,
@@ -1120,6 +1149,188 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _showClaimExistingCardDialog() async {
+    final loginCtrl = TextEditingController();
+    final passCtrl = TextEditingController();
+    bool isClaiming = false;
+    bool obscure = true;
+    String? errMsg;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            return AlertDialog(
+              backgroundColor: const Color(0xFF0C223C),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(22),
+                side: BorderSide(
+                  color: const Color(0xFF38BDF8).withValues(alpha: 0.45),
+                ),
+              ),
+              title: Text(
+                'onboarding.claim_card_title'.tr(),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'onboarding.claim_card_subtitle'.tr(),
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.78),
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: loginCtrl,
+                      style: const TextStyle(color: Colors.white),
+                      decoration: InputDecoration(
+                        hintText: 'onboarding.claim_card_login_hint'.tr(),
+                        hintStyle: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.45),
+                        ),
+                        filled: true,
+                        fillColor: Colors.white.withValues(alpha: 0.08),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: passCtrl,
+                      obscureText: obscure,
+                      style: const TextStyle(color: Colors.white),
+                      decoration: InputDecoration(
+                        hintText: 'onboarding.claim_card_password_hint'.tr(),
+                        hintStyle: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.45),
+                        ),
+                        filled: true,
+                        fillColor: Colors.white.withValues(alpha: 0.08),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          borderSide: BorderSide.none,
+                        ),
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            obscure ? LucideIcons.eyeOff : LucideIcons.eye,
+                            color: Colors.white60,
+                            size: 18,
+                          ),
+                          onPressed: () => setDialogState(() => obscure = !obscure),
+                        ),
+                      ),
+                    ),
+                    if (errMsg != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        errMsg!,
+                        style: const TextStyle(
+                          color: Colors.redAccent,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: isClaiming ? null : () => Navigator.of(dialogCtx).pop(),
+                  child: Text(
+                    'common.cancel'.tr(),
+                    style: const TextStyle(color: Colors.white70),
+                  ),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF0284C7),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onPressed: isClaiming
+                      ? null
+                      : () async {
+                          final login = loginCtrl.text.trim();
+                          final password = passCtrl.text.trim();
+                          if (login.isEmpty || password.isEmpty) {
+                            setDialogState(() {
+                              errMsg = 'onboarding.claim_card_fill_error'.tr();
+                            });
+                            return;
+                          }
+                          setDialogState(() {
+                            isClaiming = true;
+                            errMsg = null;
+                          });
+                          try {
+                            final claimedUser = await ref
+                                .read(authControllerProvider.notifier)
+                                .claimExistingClientProfile(
+                                  login: login,
+                                  password: password,
+                                );
+                            if (claimedUser.branchId.trim().isNotEmpty) {
+                              await ref
+                                  .read(tenancyControllerProvider.notifier)
+                                  .selectBranch(claimedUser.branchId.trim());
+                            }
+                            if (dialogCtx.mounted) Navigator.of(dialogCtx).pop();
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('onboarding.claim_card_success'.tr()),
+                                  backgroundColor: const Color(0xFF10B981),
+                                ),
+                              );
+                              context.go('/parent');
+                            }
+                          } catch (e) {
+                            if (ctx.mounted) {
+                              setDialogState(() {
+                                isClaiming = false;
+                                errMsg = AuthErrorLocalizer.localize(
+                                  e,
+                                  languageCode: context.locale.languageCode,
+                                );
+                              });
+                            }
+                          }
+                        },
+                  child: isClaiming
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Text('onboarding.claim_card_submit'.tr()),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+    loginCtrl.dispose();
+    passCtrl.dispose();
   }
 
   Widget _buildTextField({

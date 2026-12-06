@@ -18,6 +18,7 @@ import 'package:swimming_school_app/features/tenancy/controllers/tenancy_control
 import 'add_coach_sheet.dart';
 import 'edit_coach_sheet.dart';
 import 'admin_calendar_screen.dart';
+import 'package:swimming_school_app/shared/widgets/premium_shimmer_skeleton.dart';
 
 class AdminCoachesScreen extends ConsumerStatefulWidget {
   const AdminCoachesScreen({super.key});
@@ -89,7 +90,9 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
               child: const Icon(LucideIcons.alertTriangle, color: Color(0xFFF43F5E), size: 20),
             ),
             const SizedBox(width: 12),
-            Text('admin.coaches_delete_title'.tr(), style: TextStyle(color: currentTheme.textPrimary, fontSize: 17, fontWeight: FontWeight.bold)),
+            Expanded(
+              child: Text('admin.coaches_delete_title'.tr(), style: TextStyle(color: currentTheme.textPrimary, fontSize: 17, fontWeight: FontWeight.bold)),
+            ),
           ],
         ),
         content: Text(
@@ -177,7 +180,7 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
           borderRadius: BorderRadius.circular(22),
           gradient: LinearGradient(
             colors: currentTheme.isDark
-                ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                 : const [Color(0xFF0284C7), Color(0xFF0369A1)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
@@ -188,7 +191,7 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
           ),
           boxShadow: [
             BoxShadow(
-              color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+              color: (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                   .withValues(alpha: currentTheme.isDark ? 0.45 : 0.28),
               blurRadius: 18,
               offset: const Offset(0, 5),
@@ -325,7 +328,10 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                     builder: (context) {
                       final coachesAsync = ref.watch(adminAllCoachDocsProvider);
                       if (coachesAsync.isLoading && !coachesAsync.hasValue) {
-                        return Center(child: CircularProgressIndicator(color: currentTheme.accentPrimary));
+                        return PremiumListSkeleton(
+                          isDark: currentTheme.isDark,
+                          variant: SkeletonCardVariant.directory,
+                        );
                       }
 
                       final tenancyState = ref.watch(tenancyControllerProvider);
@@ -434,13 +440,13 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
               shape: BoxShape.circle,
               border: Border.all(
                 color: currentTheme.isDark
-                    ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                    ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
                     : const Color(0xFFBAE6FD),
                 width: 1.1,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF00E5FF).withValues(alpha: currentTheme.isDark ? 0.15 : 0.05),
+                  color: const Color(0xFF38BDF8).withValues(alpha: currentTheme.isDark ? 0.15 : 0.05),
                   blurRadius: 10,
                   offset: const Offset(0, 2),
                 ),
@@ -485,7 +491,7 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                         gradient: LinearGradient(
                           colors: currentTheme.isDark
                               ? [
-                                  const Color(0xFF00E5FF).withValues(alpha: 0.18),
+                                  const Color(0xFF38BDF8).withValues(alpha: 0.18),
                                   const Color(0xFF0284C7).withValues(alpha: 0.12),
                                 ]
                               : [
@@ -495,7 +501,7 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                         ),
                         borderRadius: BorderRadius.circular(9),
                         border: Border.all(
-                          color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                          color: (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                               .withValues(alpha: currentTheme.isDark ? 0.40 : 0.30),
                           width: 1.1,
                         ),
@@ -503,7 +509,7 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                       child: Text(
                         'admin.coaches_team_badge'.tr().toUpperCase(),
                         style: TextStyle(
-                          color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                          color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                           fontSize: 9.5,
                           fontWeight: FontWeight.w900,
                           letterSpacing: 0.6,
@@ -519,7 +525,7 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                         borderRadius: BorderRadius.circular(9),
                         border: Border.all(
                           color: currentTheme.isDark
-                              ? const Color(0xFF00E5FF).withValues(alpha: 0.40)
+                              ? const Color(0xFF38BDF8).withValues(alpha: 0.40)
                               : const Color(0xFF0284C7).withValues(alpha: 0.35),
                           width: 1.1,
                         ),
@@ -530,7 +536,7 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                           Icon(
                             isAllLocations ? LucideIcons.globe : LucideIcons.mapPin,
                             size: 9.5,
-                            color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                            color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                           ),
                           const SizedBox(width: 3.5),
                           Text(
@@ -538,7 +544,7 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                                 ? 'branches.all_locations'.tr()
                                 : effectiveBranch.localizedName(context.locale.languageCode),
                             style: TextStyle(
-                              color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                              color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                               fontSize: 9.5,
                               fontWeight: FontWeight.w800,
                               letterSpacing: 0.3,
@@ -587,13 +593,13 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: currentTheme.isDark
-              ? const Color(0xFF00E5FF).withValues(alpha: 0.30)
+              ? const Color(0xFF38BDF8).withValues(alpha: 0.30)
               : const Color(0xFFBAE6FD),
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF00E5FF).withValues(alpha: currentTheme.isDark ? 0.08 : 0.04),
+            color: const Color(0xFF38BDF8).withValues(alpha: currentTheme.isDark ? 0.08 : 0.04),
             blurRadius: 16,
             offset: const Offset(0, 3),
           ),
@@ -621,14 +627,14 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
           ),
           prefixIcon: Icon(
             LucideIcons.search,
-            color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+            color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
             size: 18,
           ),
           suffixIcon: _searchQuery.isNotEmpty
               ? IconButton(
                   icon: Icon(
                     LucideIcons.x,
-                    color: currentTheme.isDark ? const Color(0xFF00E5FF) : currentTheme.textSecondary,
+                    color: currentTheme.isDark ? const Color(0xFF38BDF8) : currentTheme.textSecondary,
                     size: 16,
                   ),
                   onPressed: () {
@@ -647,7 +653,7 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
 
   Widget _buildBranchBadge(String? branchId, List<dynamic>? branchIds, AppThemeConfig currentTheme) {
     String label = '🇺🇦 ${'branches.city_kyiv'.tr()}';
-    Color accentColor = currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7);
+    Color accentColor = currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
 
     final ids = branchIds?.map((e) => e.toString().toLowerCase()).toList() ?? [];
     final bId = branchId?.toLowerCase() ?? 'kyiv';
@@ -724,14 +730,14 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
             borderRadius: BorderRadius.circular(22),
             border: Border.all(
               color: currentTheme.isDark
-                  ? const Color(0xFF00E5FF).withValues(alpha: 0.28)
+                  ? const Color(0xFF38BDF8).withValues(alpha: 0.28)
                   : const Color(0xFFBAE6FD),
               width: 1.2,
             ),
             boxShadow: [
               BoxShadow(
                 color: currentTheme.isDark
-                    ? const Color(0xFF00E5FF).withValues(alpha: 0.08)
+                    ? const Color(0xFF38BDF8).withValues(alpha: 0.08)
                     : const Color(0xFF0284C7).withValues(alpha: 0.08),
                 blurRadius: 18,
                 offset: const Offset(0, 4),
@@ -829,15 +835,22 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                                     Icon(
                                       LucideIcons.phone,
                                       size: 12.5,
-                                      color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                      color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                     ),
                                     const SizedBox(width: 4),
-                                    Text(
-                                      DisplayFormatters.formatPhoneDisplay(phone),
-                                      style: TextStyle(
-                                        color: currentTheme.isDark ? const Color(0xFFB0D4EC) : currentTheme.textSecondary,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
+                                    Flexible(
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        alignment: Alignment.centerLeft,
+                                        child: Text(
+                                          DisplayFormatters.formatPhoneDisplay(phone),
+                                          maxLines: 1,
+                                          style: TextStyle(
+                                            color: currentTheme.isDark ? const Color(0xFFB0D4EC) : currentTheme.textSecondary,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -862,7 +875,7 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                           gradient: LinearGradient(
                             colors: currentTheme.isDark
                                 ? [
-                                    const Color(0xFF00E5FF).withValues(alpha: 0.16),
+                                    const Color(0xFF38BDF8).withValues(alpha: 0.16),
                                     const Color(0xFF0284C7).withValues(alpha: 0.10),
                                   ]
                                 : [
@@ -875,13 +888,13 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                           borderRadius: BorderRadius.circular(11),
                           border: Border.all(
                             color: currentTheme.isDark
-                                ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                                ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
                                 : const Color(0xFFBAE6FD),
                             width: 1.2,
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF00E5FF).withValues(alpha: currentTheme.isDark ? 0.12 : 0.06),
+                              color: const Color(0xFF38BDF8).withValues(alpha: currentTheme.isDark ? 0.12 : 0.06),
                               blurRadius: 8,
                               offset: const Offset(0, 2),
                             ),
@@ -890,7 +903,7 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                         child: IconButton(
                           icon: Icon(
                             LucideIcons.pencil,
-                            color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                            color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                             size: 16,
                           ),
                           padding: EdgeInsets.zero,
@@ -980,7 +993,7 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                     color: currentTheme.isDark
-                        ? const Color(0xFF00E5FF).withValues(alpha: 0.16)
+                        ? const Color(0xFF38BDF8).withValues(alpha: 0.16)
                         : const Color(0xFFBAE6FD),
                     width: 1.1,
                   ),
@@ -992,7 +1005,7 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                         label: 'admin.coaches_rate_group_chip'.tr(),
                         amount: '$rateGroup $currencySymbol',
                         icon: LucideIcons.users,
-                        color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                        color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                         currentTheme: currentTheme,
                       ),
                     ),
@@ -1001,7 +1014,7 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                       height: 26,
                       margin: const EdgeInsets.symmetric(horizontal: 6),
                       color: currentTheme.isDark
-                          ? const Color(0xFF00E5FF).withValues(alpha: 0.15)
+                          ? const Color(0xFF38BDF8).withValues(alpha: 0.15)
                           : const Color(0xFFCBD5E1),
                     ),
                     Expanded(
@@ -1018,7 +1031,7 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                       height: 26,
                       margin: const EdgeInsets.symmetric(horizontal: 6),
                       color: currentTheme.isDark
-                          ? const Color(0xFF00E5FF).withValues(alpha: 0.15)
+                          ? const Color(0xFF38BDF8).withValues(alpha: 0.15)
                           : const Color(0xFFCBD5E1),
                     ),
                     Expanded(
@@ -1046,7 +1059,7 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                     color: currentTheme.isDark
-                        ? const Color(0xFF00E5FF).withValues(alpha: 0.18)
+                        ? const Color(0xFF38BDF8).withValues(alpha: 0.18)
                         : const Color(0xFFBAE6FD),
                     width: 1.1,
                   ),
@@ -1063,16 +1076,16 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                     Container(
                       padding: const EdgeInsets.all(5),
                       decoration: BoxDecoration(
-                        color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.12),
+                        color: (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: 0.12),
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.30),
+                          color: (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: 0.30),
                           width: 1,
                         ),
                       ),
                       child: Icon(
                         LucideIcons.keyRound,
-                        color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                        color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                         size: 13,
                       ),
                     ),
@@ -1096,17 +1109,17 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                               decoration: BoxDecoration(
-                                color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.14),
+                                color: (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: 0.14),
                                 borderRadius: BorderRadius.circular(6),
                                 border: Border.all(
-                                  color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.30),
+                                  color: (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: 0.30),
                                   width: 0.9,
                                 ),
                               ),
                               child: Text(
                                 loginId,
                                 style: TextStyle(
-                                  color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                  color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                   fontWeight: FontWeight.w900,
                                   fontSize: 12,
                                   fontFamily: 'monospace',
@@ -1169,7 +1182,7 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                                   )
                                 : LinearGradient(
                                     colors: currentTheme.isDark
-                                        ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                                        ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                                         : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                                     begin: Alignment.topLeft,
                                     end: Alignment.bottomRight,
@@ -1183,7 +1196,7 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                               BoxShadow(
                                 color: (isCopied
                                         ? const Color(0xFF10B981)
-                                        : (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)))
+                                        : (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)))
                                     .withValues(alpha: currentTheme.isDark ? 0.35 : 0.22),
                                 blurRadius: 8,
                                 offset: const Offset(0, 2),
@@ -1244,7 +1257,7 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                         gradient: LinearGradient(
                           colors: currentTheme.isDark
                               ? [
-                                  const Color(0xFF00E5FF).withValues(alpha: 0.18),
+                                  const Color(0xFF38BDF8).withValues(alpha: 0.18),
                                   const Color(0xFF0284C7).withValues(alpha: 0.08),
                                 ]
                               : [
@@ -1257,13 +1270,13 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
                           color: currentTheme.isDark
-                              ? const Color(0xFF00E5FF).withValues(alpha: 0.38)
+                              ? const Color(0xFF38BDF8).withValues(alpha: 0.38)
                               : const Color(0xFFBAE6FD),
                           width: 1.2,
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFF00E5FF).withValues(alpha: currentTheme.isDark ? 0.10 : 0.04),
+                            color: const Color(0xFF38BDF8).withValues(alpha: currentTheme.isDark ? 0.10 : 0.04),
                             blurRadius: 10,
                             offset: const Offset(0, 2),
                           ),
@@ -1275,13 +1288,13 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                           Container(
                             padding: const EdgeInsets.all(4),
                             decoration: BoxDecoration(
-                              color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.15),
+                              color: (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: 0.15),
                               shape: BoxShape.circle,
                             ),
                             child: Icon(
                               LucideIcons.calendarClock,
                               size: 15,
-                              color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                              color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                             ),
                           ),
                           const SizedBox(width: 9),
@@ -1290,7 +1303,7 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                               'admin.manage_schedule'.tr(),
                               textAlign: TextAlign.center,
                               style: TextStyle(
-                                color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                 fontSize: 13.5,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: 0.3,
@@ -1301,7 +1314,7 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                             LucideIcons.chevronRight,
                             size: 17,
                             color: currentTheme.isDark
-                                ? const Color(0xFF00E5FF).withValues(alpha: 0.8)
+                                ? const Color(0xFF38BDF8).withValues(alpha: 0.8)
                                 : const Color(0xFF0284C7).withValues(alpha: 0.8),
                           ),
                         ],
@@ -1405,7 +1418,7 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
               borderRadius: BorderRadius.circular(24),
               border: Border.all(
                 color: currentTheme.isDark
-                    ? const Color(0xFF00E5FF).withValues(alpha: 0.25)
+                    ? const Color(0xFF38BDF8).withValues(alpha: 0.25)
                     : const Color(0xFFBAE6FD),
                 width: 1.2,
               ),
@@ -1416,14 +1429,14 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.12),
+                    color: (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: 0.12),
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.35),
+                      color: (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: 0.35),
                       width: 1.2,
                     ),
                   ),
-                  child: Icon(LucideIcons.users, size: 40, color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)),
+                  child: Icon(LucideIcons.users, size: 40, color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)),
                 ),
                 const SizedBox(height: 18),
                 Text(
@@ -1508,16 +1521,17 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(branchId == 'vienna' ? 'admin.coaches_loaded_vienna_msg'.tr() : 'admin.coaches_loaded_default_msg'.tr()),
-            backgroundColor: const Color(0xFF00E5FF),
+            backgroundColor: const Color(0xFF0284C7),
           ),
         );
       }
     } catch (e) {
+      debugPrint('Error seeding branch coaches: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('${'common.error'.tr()}: $e'),
-            backgroundColor: Colors.redAccent,
+            content: Text('common.retry'.tr()),
+            backgroundColor: const Color(0xFFE11D48),
           ),
         );
       }
@@ -1544,7 +1558,7 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
               borderRadius: BorderRadius.circular(24),
               border: Border.all(
                 color: currentTheme.isDark
-                    ? const Color(0xFF00E5FF).withValues(alpha: 0.25)
+                    ? const Color(0xFF38BDF8).withValues(alpha: 0.25)
                     : const Color(0xFFBAE6FD),
                 width: 1.2,
               ),
@@ -1555,14 +1569,14 @@ class _AdminCoachesScreenState extends ConsumerState<AdminCoachesScreen> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.12),
+                    color: (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: 0.12),
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.35),
+                      color: (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: 0.35),
                       width: 1.2,
                     ),
                   ),
-                  child: Icon(LucideIcons.userX, size: 40, color: currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)),
+                  child: Icon(LucideIcons.userX, size: 40, color: currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)),
                 ),
                 const SizedBox(height: 18),
                 Text(

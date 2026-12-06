@@ -459,7 +459,7 @@ class ScheduleSeriesAndCleanupService {
             'message': notifMessage,
             'timestamp': FieldValue.serverTimestamp(),
             'icon': 'calendarClock',
-            'iconColor': 0xFF00E5FF,
+            'iconColor': 0xFF38BDF8,
             'isRead': false,
             'status': 'unread',
             'actionType': 'calendar',

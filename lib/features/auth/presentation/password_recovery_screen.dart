@@ -222,7 +222,7 @@ class _PasswordRecoveryScreenState
     // Subscribe directly to EasyLocalization and Localizations scope so route rebuilds immediately on locale changes
     final _ = (context.locale, Localizations.maybeLocaleOf(context));
     final isDark = ref.watch(appThemeControllerProvider).isDark;
-    final accentColor = isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7);
+    final accentColor = isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
     return Scaffold(
       backgroundColor: isDark ? const Color(0xFF030D1B) : const Color(0xFFF0F9FF),
       body: Stack(
@@ -264,7 +264,7 @@ class _PasswordRecoveryScreenState
         border: Border(
           bottom: BorderSide(
             color: isDark
-                ? const Color(0xFF00E5FF).withValues(alpha: 0.25)
+                ? const Color(0xFF38BDF8).withValues(alpha: 0.25)
                 : const Color(0xFFBAE6FD),
             width: 1,
           ),
@@ -313,7 +313,7 @@ class _PasswordRecoveryScreenState
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                       colors: [
-                        Color(0xFF00E5FF),
+                        Color(0xFF38BDF8),
                         Color(0xFF0288D1),
                       ],
                     ),
@@ -422,7 +422,7 @@ class _PasswordRecoveryScreenState
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isDark
-              ? const Color(0xFF00E5FF).withValues(alpha: 0.25)
+              ? const Color(0xFF38BDF8).withValues(alpha: 0.25)
               : const Color(0xFFBAE6FD),
         ),
         boxShadow: [
@@ -647,7 +647,7 @@ class _PasswordRecoveryScreenState
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
               color: isDark
-                  ? const Color(0xFF00E5FF).withValues(alpha: 0.28)
+                  ? const Color(0xFF38BDF8).withValues(alpha: 0.28)
                   : const Color(0xFFBAE6FD),
             ),
           ),
@@ -706,8 +706,8 @@ class _PasswordRecoveryScreenState
               const SizedBox(height: 16),
               FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: accentColor,
-                  foregroundColor: isDark ? const Color(0xFF04101D) : Colors.white,
+                  backgroundColor: isDark ? const Color(0xFF0EA5E9) : const Color(0xFF0284C7),
+                  foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 18,
                     vertical: 11,
@@ -793,9 +793,9 @@ class _PasswordRecoveryScreenState
           ],
           border: Border.all(
             color: isMe
-                ? const Color(0xFF00E5FF).withValues(alpha: 0.6)
+                ? const Color(0xFF38BDF8).withValues(alpha: 0.6)
                 : (isDark
-                    ? const Color(0xFF00E5FF).withValues(alpha: 0.25)
+                    ? const Color(0xFF38BDF8).withValues(alpha: 0.25)
                     : const Color(0xFFBAE6FD)),
             width: 1.1,
           ),
@@ -917,7 +917,7 @@ class _PasswordRecoveryScreenState
         border: Border(
           top: BorderSide(
             color: isDark
-                ? const Color(0xFF00E5FF).withValues(alpha: 0.2)
+                ? const Color(0xFF38BDF8).withValues(alpha: 0.2)
                 : const Color(0xFFBAE6FD),
             width: 1,
           ),
@@ -936,7 +936,7 @@ class _PasswordRecoveryScreenState
                 borderRadius: BorderRadius.circular(22),
                 border: Border.all(
                   color: isDark
-                      ? const Color(0xFF00E5FF).withValues(alpha: 0.3)
+                      ? const Color(0xFF38BDF8).withValues(alpha: 0.3)
                       : const Color(0xFFCBD5E1),
                 ),
               ),
@@ -974,7 +974,7 @@ class _PasswordRecoveryScreenState
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: const LinearGradient(
-                colors: [Color(0xFF00E5FF), Color(0xFF0072FF)],
+                colors: [Color(0xFF38BDF8), Color(0xFF0072FF)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),

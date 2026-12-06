@@ -135,13 +135,13 @@ class AdminLivePulseBar extends ConsumerWidget {
                           decoration: BoxDecoration(
                             color: isSessionActive
                                 ? const Color(0xFF10B981)
-                                : (isDark ? const Color(0xFF00E5FF) : currentTheme.accentPrimary),
+                                : (isDark ? const Color(0xFF38BDF8) : currentTheme.accentPrimary),
                             shape: BoxShape.circle,
                             boxShadow: [
                               BoxShadow(
                                 color: (isSessionActive
                                         ? const Color(0xFF10B981)
-                                        : (isDark ? const Color(0xFF00E5FF) : currentTheme.accentPrimary))
+                                        : (isDark ? const Color(0xFF38BDF8) : currentTheme.accentPrimary))
                                     .withValues(alpha: 0.85),
                                 blurRadius: 8,
                                 spreadRadius: 2,
@@ -248,9 +248,9 @@ class AdminLivePulseBar extends ConsumerWidget {
                         currentTheme: currentTheme,
                         icon: LucideIcons.calendarClock,
                         gradientColors: isDark
-                            ? const [Color(0xFF00E5FF), Color(0xFF0077B6)]
+                            ? const [Color(0xFF38BDF8), Color(0xFF0077B6)]
                             : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
-                        accentColor: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                        accentColor: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                         title: 'admin.classes_telemetry'.tr(),
                         value: '$classesValue',
                         status: 'admin.classes_status'.tr(),
@@ -266,7 +266,7 @@ class AdminLivePulseBar extends ConsumerWidget {
                             end: Alignment.bottomCenter,
                             colors: [
                               Colors.transparent,
-                              const Color(0xFF00E5FF).withValues(alpha: 0.22),
+                              const Color(0xFF38BDF8).withValues(alpha: 0.22),
                               Colors.transparent,
                             ],
                           ),
@@ -295,7 +295,7 @@ class AdminLivePulseBar extends ConsumerWidget {
                             end: Alignment.bottomCenter,
                             colors: [
                               Colors.transparent,
-                              const Color(0xFF00E5FF).withValues(alpha: 0.22),
+                              const Color(0xFF38BDF8).withValues(alpha: 0.22),
                               Colors.transparent,
                             ],
                           ),
@@ -729,7 +729,7 @@ class AdminSupportCenterCard extends ConsumerWidget {
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             colors: isDark
-                                ? const [Color(0xFF00E5FF), Color(0xFF0077B6)]
+                                ? const [Color(0xFF38BDF8), Color(0xFF0077B6)]
                                 : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                           ),
                           borderRadius: BorderRadius.circular(20),
@@ -804,7 +804,7 @@ class AdminSupportCenterCard extends ConsumerWidget {
                     child: Center(
                       child: Icon(
                         LucideIcons.chevronRight,
-                        color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                        color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                         size: 18,
                       ),
                     ),

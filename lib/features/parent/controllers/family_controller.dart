@@ -504,11 +504,9 @@ class FamilyController {
         }
       } catch (e) {
         debugPrint(
-          'AuthGateway.joinFamilyByCode unavailable, falling back to Firestore: $e',
+          'AuthGateway.joinFamilyByCode failed: $e',
         );
-        if (!_hasFirestoreBackend) {
-          return 'family.join_error'.tr(args: [e.toString()]);
-        }
+        return 'family.join_error'.tr(args: [e.toString()]);
       }
     }
 

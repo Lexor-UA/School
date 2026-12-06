@@ -35,8 +35,8 @@ class BranchInvitationQrButton extends ConsumerWidget {
               end: Alignment.bottomRight,
               colors: isDark
                   ? [
-                      const Color(0xFF00E5FF).withValues(alpha: 0.18),
-                      const Color(0xFF0072FF).withValues(alpha: 0.10),
+                      const Color(0xFF38BDF8).withValues(alpha: 0.16),
+                      const Color(0xFF0EA5E9).withValues(alpha: 0.10),
                     ]
                   : const [
                       Color(0xFFFAFDFF),
@@ -46,13 +46,13 @@ class BranchInvitationQrButton extends ConsumerWidget {
             borderRadius: BorderRadius.circular(isDark ? 14 : 18),
             border: Border.all(
               color: isDark
-                  ? const Color(0xFF00E5FF).withValues(alpha: 0.40)
+                  ? const Color(0xFF38BDF8).withValues(alpha: 0.36)
                   : Colors.white.withValues(alpha: 0.96),
               width: isDark ? 1.1 : 1.5,
             ),
             boxShadow: [
               BoxShadow(
-                color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.20 : 0.10),
+                color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.16 : 0.10),
                 blurRadius: isDark ? 8 : 12,
                 offset: Offset(0, isDark ? 2 : 3),
               ),
@@ -72,7 +72,7 @@ class BranchInvitationQrButton extends ConsumerWidget {
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
-                  color: isDark ? const Color(0xFF00E5FF) : null,
+                  color: isDark ? const Color(0xFF38BDF8) : null,
                   shape: BoxShape.circle,
                 ),
                 child: Icon(

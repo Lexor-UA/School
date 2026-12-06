@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -11,10 +10,12 @@ import 'package:swimming_school_app/features/subscription/controllers/subscripti
 import 'package:swimming_school_app/features/schedule/models/group_class.dart';
 import 'package:swimming_school_app/features/schedule/controllers/schedule_controller.dart';
 import 'package:swimming_school_app/features/coach/models/qr_check_in_result.dart';
+import 'package:swimming_school_app/features/coach/services/offline_qr_checkin_queue.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
 import 'package:swimming_school_app/features/auth/models/app_user.dart';
 import 'package:swimming_school_app/features/coach/presentation/coach_dashboard.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
+import 'package:swimming_school_app/features/tenancy/models/branch_config.dart';
 
 class QrScannerScreen extends ConsumerStatefulWidget {
   final GroupClass? targetClass;
@@ -37,6 +38,13 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
   void initState() {
     super.initState();
     _selectedClass = widget.targetClass;
+    Future.microtask(() {
+      if (mounted) {
+        ref
+            .read(offlineQrCheckInControllerProvider.notifier)
+            .refreshConnectivityAndSync();
+      }
+    });
   }
 
   @override
@@ -81,6 +89,7 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
 
     if (result.status == QrCheckInStatus.success) {
       _didAttendAny = true;
+      HapticFeedback.heavyImpact();
     }
 
     await _showResultModal(result);
@@ -135,7 +144,7 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
                     final c = classes[index];
                     final isSel = _selectedClass?.id == c.id;
                     final selAccent = isDark
-                        ? const Color(0xFF00E5FF)
+                        ? const Color(0xFF38BDF8)
                         : const Color(0xFF0284C7);
                     return ListTile(
                       dense: true,
@@ -155,7 +164,7 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
                         ),
                       ),
                       title: Text(
-                        c.title,
+                        c.localizedTitle(context.locale.languageCode),
                         style: TextStyle(
                           color: isSel
                               ? selAccent
@@ -166,7 +175,7 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
                         ),
                       ),
                       subtitle: Text(
-                        '${DateFormat('HH:mm').format(c.branchStartTime)} - ${DateFormat('HH:mm').format(c.branchEndTime)}${c.lane.isNotEmpty ? ' • ${c.lane}' : ''}',
+                        '${DateFormat('HH:mm').format(c.branchStartTime)} - ${DateFormat('HH:mm').format(c.branchEndTime)}${c.lane.isNotEmpty ? ' • ${BranchConfig.translatePoolOrLane(c.lane, context.locale.languageCode)}' : ''}',
                         style: TextStyle(
                           color: isDark
                               ? Colors.white60
@@ -236,38 +245,49 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
 
     final isDark = ref.read(appThemeControllerProvider).isDark;
     final rowAccent = isDark
-        ? const Color(0xFF00E5FF)
+        ? const Color(0xFF38BDF8)
         : const Color(0xFF0284C7);
     final labelMuted = isDark ? Colors.white60 : const Color(0xFF64748B);
     final primaryText = isDark ? Colors.white : const Color(0xFF0F172A);
 
     await showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       isDismissible: false,
       enableDrag: false,
       backgroundColor: Colors.transparent,
       builder: (sheetContext) {
-        return Container(
-          padding: const EdgeInsets.fromLTRB(24, 20, 24, 28),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF0C1D33) : Colors.white,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-            border: Border.all(
-              color: themeColor.withValues(alpha: 0.40),
-              width: 1.5,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: themeColor.withValues(alpha: isDark ? 0.25 : 0.16),
-                blurRadius: 30,
-                spreadRadius: 2,
-                offset: const Offset(0, -5),
-              ),
-            ],
+        return ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(sheetContext).size.height * 0.88,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF0C1D33) : Colors.white,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(32),
+              ),
+              border: Border.all(
+                color: themeColor.withValues(alpha: 0.40),
+                width: 1.5,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: themeColor.withValues(alpha: isDark ? 0.25 : 0.16),
+                  blurRadius: 30,
+                  spreadRadius: 2,
+                  offset: const Offset(0, -5),
+                ),
+              ],
+            ),
+            child: SafeArea(
+              top: false,
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
               // Glowing Icon Badge
               Container(
                 width: 64,
@@ -458,6 +478,44 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
                   textAlign: TextAlign.center,
                 ),
               ),
+              if (result.queuedOffline) ...[
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF59E0B).withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: const Color(0xFFF59E0B).withValues(alpha: 0.45),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        LucideIcons.wifiOff,
+                        color: Color(0xFFF59E0B),
+                        size: 14,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          'qr_checkin.saved_offline_badge'.tr(),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Color(0xFFF59E0B),
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               const SizedBox(height: 16),
 
               // Action Buttons
@@ -540,8 +598,8 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
                       });
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF00E5FF),
-                      foregroundColor: Colors.black,
+                      backgroundColor: const Color(0xFF0EA5E9),
+                      foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
@@ -555,6 +613,9 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
                 ),
               ],
             ],
+          ),
+              ),
+            ),
           ),
         );
       },
@@ -597,6 +658,8 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
         orElse: () => todayClasses.first,
       );
     }
+
+    final offlineState = ref.watch(offlineQrCheckInControllerProvider);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -669,20 +732,20 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
                           decoration: BoxDecoration(
                             color: _isTorchOn
                                 ? const Color(
-                                    0xFF00E5FF,
+                                    0xFF38BDF8,
                                   ).withValues(alpha: 0.25)
                                 : Colors.white.withValues(alpha: 0.08),
                             shape: BoxShape.circle,
                             border: Border.all(
                               color: _isTorchOn
-                                  ? const Color(0xFF00E5FF)
+                                  ? const Color(0xFF38BDF8)
                                   : Colors.white.withValues(alpha: 0.15),
                             ),
                           ),
                           child: Icon(
                             _isTorchOn ? LucideIcons.zap : LucideIcons.zapOff,
                             color: _isTorchOn
-                                ? const Color(0xFF00E5FF)
+                                ? const Color(0xFF38BDF8)
                                 : Colors.white70,
                             size: 20,
                           ),
@@ -691,6 +754,113 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
                   ],
                 ),
               ),
+
+              // Offline / Pending Sync Queue Banner
+              if (!offlineState.isOnline || offlineState.pendingCount > 0)
+                Container(
+                  margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    color: (!offlineState.isOnline
+                            ? const Color(0xFFF59E0B)
+                            : const Color(0xFF38BDF8))
+                        .withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: (!offlineState.isOnline
+                              ? const Color(0xFFF59E0B)
+                              : const Color(0xFF38BDF8))
+                          .withValues(alpha: 0.45),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        !offlineState.isOnline
+                            ? LucideIcons.wifiOff
+                            : LucideIcons.refreshCw,
+                        color: !offlineState.isOnline
+                            ? const Color(0xFFFBBF24)
+                            : const Color(0xFF38BDF8),
+                        size: 16,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          !offlineState.isOnline
+                              ? (offlineState.pendingCount > 0
+                                    ? '${'qr_checkin.offline_banner'.tr()} • ${'qr_checkin.pending_sync_count'.tr(namedArgs: {'count': '${offlineState.pendingCount}'})}'
+                                    : 'qr_checkin.offline_banner'.tr())
+                              : 'qr_checkin.pending_sync_count'.tr(
+                                  namedArgs: {
+                                    'count': '${offlineState.pendingCount}',
+                                  },
+                                ),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      if (offlineState.pendingCount > 0) ...[
+                        const SizedBox(width: 8),
+                        TextButton(
+                          onPressed: offlineState.isSyncing
+                              ? null
+                              : () async {
+                                  final messenger = ScaffoldMessenger.of(
+                                    context,
+                                  );
+                                  final synced = await ref
+                                      .read(
+                                        offlineQrCheckInControllerProvider
+                                            .notifier,
+                                      )
+                                      .refreshConnectivityAndSync();
+                                  if (!mounted) return;
+                                  if (synced > 0) {
+                                    messenger.showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'qr_checkin.synced_toast'.tr(
+                                            namedArgs: {'count': '$synced'},
+                                          ),
+                                        ),
+                                        backgroundColor: const Color(
+                                          0xFF10B981,
+                                        ),
+                                        behavior: SnackBarBehavior.floating,
+                                      ),
+                                    );
+                                  }
+                                },
+                          style: TextButton.styleFrom(
+                            foregroundColor: const Color(0xFF38BDF8),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: Text(
+                            offlineState.isSyncing
+                                ? '...'
+                                : 'qr_checkin.sync_now_btn'.tr(),
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
 
               // Selected Class Indicator Banner
               if (_selectedClass != null)
@@ -704,7 +874,7 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
                     color: const Color(0xFF0F2644),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: const Color(0xFF00E5FF).withValues(alpha: 0.35),
+                      color: const Color(0xFF38BDF8).withValues(alpha: 0.35),
                     ),
                   ),
                   child: Row(
@@ -713,13 +883,13 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
                           color: const Color(
-                            0xFF00E5FF,
+                            0xFF38BDF8,
                           ).withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: const Icon(
                           LucideIcons.calendarCheck,
-                          color: Color(0xFF00E5FF),
+                          color: Color(0xFF38BDF8),
                           size: 18,
                         ),
                       ),
@@ -729,7 +899,7 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              _selectedClass!.title,
+                              _selectedClass!.localizedTitle(context.locale.languageCode),
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontWeight: FontWeight.bold,
@@ -738,9 +908,9 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              '${DateFormat('HH:mm').format(_selectedClass!.branchStartTime)} - ${DateFormat('HH:mm').format(_selectedClass!.branchEndTime)}${_selectedClass!.lane.isNotEmpty ? ' • ${_selectedClass!.lane}' : ''}',
+                              '${DateFormat('HH:mm').format(_selectedClass!.branchStartTime)} - ${DateFormat('HH:mm').format(_selectedClass!.branchEndTime)}${_selectedClass!.lane.isNotEmpty ? ' • ${BranchConfig.translatePoolOrLane(_selectedClass!.lane, context.locale.languageCode)}' : ''}',
                               style: const TextStyle(
-                                color: Color(0xFF00E5FF),
+                                color: Color(0xFF38BDF8),
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -752,7 +922,7 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
                         TextButton(
                           onPressed: () => _showSelectClassSheet(todayClasses),
                           style: TextButton.styleFrom(
-                            foregroundColor: const Color(0xFF00E5FF),
+                            foregroundColor: const Color(0xFF38BDF8),
                             padding: const EdgeInsets.symmetric(
                               horizontal: 10,
                               vertical: 4,
@@ -811,7 +981,7 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
                           child: Text(
                             'common.select'.tr(),
                             style: const TextStyle(
-                              color: Color(0xFF00E5FF),
+                              color: Color(0xFF38BDF8),
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
                             ),
@@ -849,7 +1019,7 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
                             borderRadius: BorderRadius.circular(28),
                             border: Border.all(
                               color: const Color(
-                                0xFF00E5FF,
+                                0xFF38BDF8,
                               ).withValues(alpha: 0.3),
                             ),
                           ),
@@ -953,7 +1123,9 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
                                     // Confined Laser Sweeper
                                     ClipRRect(
                                       borderRadius: BorderRadius.circular(22),
-                                      child: _ScannerLaser(height: scanSize),
+                                      child: RepaintBoundary(
+                                        child: _ScannerLaser(height: scanSize),
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -967,63 +1139,57 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
                                 child: Center(
                                   child: ClipRRect(
                                     borderRadius: BorderRadius.circular(20),
-                                    child: BackdropFilter(
-                                      filter: ImageFilter.blur(
-                                        sigmaX: 10,
-                                        sigmaY: 10,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 8,
                                       ),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 14,
-                                          vertical: 8,
+                                      decoration: BoxDecoration(
+                                        color: const Color(
+                                          0xFF081324,
+                                        ).withValues(alpha: 0.88),
+                                        borderRadius: BorderRadius.circular(
+                                          20,
                                         ),
-                                        decoration: BoxDecoration(
+                                        border: Border.all(
                                           color: const Color(
-                                            0xFF081324,
-                                          ).withValues(alpha: 0.75),
-                                          borderRadius: BorderRadius.circular(
-                                            20,
-                                          ),
-                                          border: Border.all(
-                                            color: const Color(
-                                              0xFF00E5FF,
-                                            ).withValues(alpha: 0.3),
-                                          ),
+                                            0xFF38BDF8,
+                                          ).withValues(alpha: 0.35),
                                         ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Container(
-                                              width: 7,
-                                              height: 7,
-                                              decoration: BoxDecoration(
-                                                color: const Color(0xFF00E5FF),
-                                                shape: BoxShape.circle,
-                                                boxShadow: [
-                                                  BoxShadow(
-                                                    color: const Color(
-                                                      0xFF00E5FF,
-                                                    ).withValues(alpha: 0.8),
-                                                    blurRadius: 6,
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                            const SizedBox(width: 8),
-                                            Flexible(
-                                              child: Text(
-                                                'coach.qr_scan_hint'.tr(),
-                                                textAlign: TextAlign.center,
-                                                style: const TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.w600,
-                                                  letterSpacing: 0.3,
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Container(
+                                            width: 7,
+                                            height: 7,
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFF38BDF8),
+                                              shape: BoxShape.circle,
+                                              boxShadow: [
+                                                BoxShadow(
+                                                  color: const Color(
+                                                    0xFF38BDF8,
+                                                  ).withValues(alpha: 0.6),
+                                                  blurRadius: 6,
                                                 ),
+                                              ],
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Flexible(
+                                            child: Text(
+                                              'coach.qr_scan_hint'.tr(),
+                                              textAlign: TextAlign.center,
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                                letterSpacing: 0.3,
                                               ),
                                             ),
-                                          ],
-                                        ),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ),
@@ -1039,41 +1205,35 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
                                   height: scanSize,
                                   child: ClipRRect(
                                     borderRadius: BorderRadius.circular(22),
-                                    child: BackdropFilter(
-                                      filter: ImageFilter.blur(
-                                        sigmaX: 8,
-                                        sigmaY: 8,
-                                      ),
-                                      child: Container(
-                                        color: const Color(
-                                          0xFF09182B,
-                                        ).withValues(alpha: 0.82),
-                                        child: Center(
-                                          child: Column(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              const SizedBox(
-                                                width: 36,
-                                                height: 36,
-                                                child: CircularProgressIndicator(
-                                                  strokeWidth: 3,
-                                                  valueColor:
-                                                      AlwaysStoppedAnimation<
-                                                        Color
-                                                      >(Color(0xFF00E5FF)),
-                                                ),
+                                    child: Container(
+                                      color: const Color(
+                                        0xFF09182B,
+                                      ).withValues(alpha: 0.90),
+                                      child: Center(
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const SizedBox(
+                                              width: 36,
+                                              height: 36,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 3,
+                                                valueColor:
+                                                    AlwaysStoppedAnimation<
+                                                      Color
+                                                    >(Color(0xFF38BDF8)),
                                               ),
-                                              const SizedBox(height: 12),
-                                              Text(
-                                                'common.loading'.tr(),
-                                                style: const TextStyle(
-                                                  color: Colors.white70,
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
+                                            ),
+                                            const SizedBox(height: 12),
+                                            Text(
+                                              'common.loading'.tr(),
+                                              style: const TextStyle(
+                                                color: Colors.white70,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
                                               ),
-                                            ],
-                                          ),
+                                            ),
+                                          ],
                                         ),
                                       ),
                                     ),
@@ -1135,16 +1295,16 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
                                 hintText: 'coach.qr_manual_hint'.tr(),
                                 hintStyle: const TextStyle(
                                   color: Colors.white38,
-                                  fontSize: 13,
+                                  fontSize: 12,
                                 ),
                                 prefixIcon: const Icon(
                                   LucideIcons.keyRound,
-                                  color: Color(0xFF00E5FF),
+                                  color: Color(0xFF38BDF8),
                                   size: 18,
                                 ),
                                 border: InputBorder.none,
                                 contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
+                                  horizontal: 10,
                                   vertical: 12,
                                 ),
                               ),
@@ -1159,8 +1319,8 @@ class _QrScannerScreenState extends ConsumerState<QrScannerScreen> {
                         const SizedBox(width: 10),
                         ElevatedButton(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF00E5FF),
-                            foregroundColor: Colors.black,
+                            backgroundColor: const Color(0xFF0EA5E9),
+                            foregroundColor: Colors.white,
                             padding: const EdgeInsets.symmetric(
                               horizontal: 18,
                               vertical: 14,
@@ -1240,7 +1400,7 @@ class _ScannerReticlePainter extends CustomPainter {
 
     // Subtle outer border
     final borderPaint = Paint()
-      ..color = const Color(0xFF00E5FF).withValues(alpha: 0.22)
+      ..color = const Color(0xFF38BDF8).withValues(alpha: 0.22)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0;
     canvas.drawRRect(
@@ -1250,13 +1410,13 @@ class _ScannerReticlePainter extends CustomPainter {
 
     // Neon glowing corners (glow layer + crisp core layer)
     final glowPaint = Paint()
-      ..color = const Color(0xFF00E5FF).withValues(alpha: 0.45)
+      ..color = const Color(0xFF38BDF8).withValues(alpha: 0.45)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 5.0
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.0);
 
     final cornerPaint = Paint()
-      ..color = const Color(0xFF00E5FF)
+      ..color = const Color(0xFF38BDF8)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3.2
       ..strokeCap = StrokeCap.round;
@@ -1304,7 +1464,7 @@ class _ScannerReticlePainter extends CustomPainter {
 
     // Center Crosshair
     final crosshairPaint = Paint()
-      ..color = const Color(0xFF00E5FF).withValues(alpha: 0.35)
+      ..color = const Color(0xFF38BDF8).withValues(alpha: 0.35)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.2;
 
@@ -1406,8 +1566,8 @@ class _LaserPainter extends CustomPainter {
           begin: isMovingDown ? Alignment.topCenter : Alignment.bottomCenter,
           end: isMovingDown ? Alignment.bottomCenter : Alignment.topCenter,
           colors: [
-            const Color(0xFF00E5FF).withValues(alpha: 0.0),
-            const Color(0xFF00E5FF).withValues(alpha: 0.2),
+            const Color(0xFF38BDF8).withValues(alpha: 0.0),
+            const Color(0xFF38BDF8).withValues(alpha: 0.2),
           ],
         ).createShader(auraRect);
       canvas.drawRect(auraRect, auraPaint);
@@ -1415,7 +1575,7 @@ class _LaserPainter extends CustomPainter {
 
     // Laser Glow (Neon halo)
     final glowPaint = Paint()
-      ..color = const Color(0xFF00E5FF).withValues(alpha: 0.7)
+      ..color = const Color(0xFF38BDF8).withValues(alpha: 0.7)
       ..strokeWidth = 6.0
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.0);
     canvas.drawLine(
@@ -1429,11 +1589,11 @@ class _LaserPainter extends CustomPainter {
       ..strokeWidth = 2.5
       ..shader = const LinearGradient(
         colors: [
-          Color(0x0000E5FF),
-          Color(0xFF00E5FF),
+          Color(0x0038BDF8),
+          Color(0xFF38BDF8),
           Colors.white,
-          Color(0xFF00E5FF),
-          Color(0x0000E5FF),
+          Color(0xFF38BDF8),
+          Color(0x0038BDF8),
         ],
         stops: [0.0, 0.2, 0.5, 0.8, 1.0],
       ).createShader(Rect.fromLTWH(0, laserY - 1.25, size.width, 2.5));

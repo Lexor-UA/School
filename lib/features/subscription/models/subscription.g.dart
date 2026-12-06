@@ -24,6 +24,13 @@ _Subscription _$SubscriptionFromJson(Map<String, dynamic> json) =>
       currencySymbol: json['currencySymbol'] as String? ?? '₴',
       pendingApproval: json['pendingApproval'] as bool? ?? false,
       paymentDocId: json['paymentDocId'] as String?,
+      frozenUntil: json['frozenUntil'] == null
+          ? null
+          : DateTime.parse(json['frozenUntil'] as String),
+      freezeStartDate: json['freezeStartDate'] == null
+          ? null
+          : DateTime.parse(json['freezeStartDate'] as String),
+      freezeReason: json['freezeReason'] as String?,
     );
 
 Map<String, dynamic> _$SubscriptionToJson(_Subscription instance) =>
@@ -42,4 +49,7 @@ Map<String, dynamic> _$SubscriptionToJson(_Subscription instance) =>
       'currencySymbol': instance.currencySymbol,
       'pendingApproval': instance.pendingApproval,
       'paymentDocId': instance.paymentDocId,
+      'frozenUntil': instance.frozenUntil?.toIso8601String(),
+      'freezeStartDate': instance.freezeStartDate?.toIso8601String(),
+      'freezeReason': instance.freezeReason,
     };

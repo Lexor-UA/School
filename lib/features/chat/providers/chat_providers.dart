@@ -18,60 +18,102 @@ final adminChatDialogsStreamProvider = StreamProvider<List<ChatDialog>>((ref) {
   }
   final repo = ref.watch(chatRepositoryProvider);
   final tenancy = ref.watch(tenancyControllerProvider);
-  final branchId = tenancy.isAllLocationsSelected ? null : tenancy.effectiveBranch.id;
+  final branchId = tenancy.isAllLocationsSelected
+      ? null
+      : tenancy.effectiveBranch.id;
   return repo.streamAdminDialogs(branchId: branchId);
 });
 
-final clientChatDialogStreamProvider = StreamProvider.family<ChatDialog?, String>((ref, clientId) {
-  final authUserId = ref.watch(authControllerProvider.select((u) => u?.id));
-  final cleanId = clientId.trim();
-  if (authUserId == null || cleanId.isEmpty) {
-    return Stream.value(null);
-  }
-  final repo = ref.watch(chatRepositoryProvider);
-  return repo.streamClientDialog(cleanId);
-});
+final clientChatDialogStreamProvider =
+    StreamProvider.family<ChatDialog?, String>((ref, clientId) {
+      final authUserId = ref.watch(authControllerProvider.select((u) => u?.id));
+      final cleanId = clientId.trim();
+      if (authUserId == null || cleanId.isEmpty) {
+        return Stream.value(null);
+      }
+      final repo = ref.watch(chatRepositoryProvider);
+      return repo.streamClientDialog(cleanId);
+    });
 
-final clientAllDialogsStreamProvider = StreamProvider.family<List<ChatDialog>, String>((ref, clientId) {
-  final authUserId = ref.watch(authControllerProvider.select((u) => u?.id));
-  final cleanId = clientId.trim();
-  if (authUserId == null || cleanId.isEmpty) {
-    return Stream.value(const <ChatDialog>[]);
-  }
-  final repo = ref.watch(chatRepositoryProvider);
-  return repo.streamClientDialogs(cleanId);
-});
+final clientAllDialogsStreamProvider =
+    StreamProvider.family<List<ChatDialog>, String>((ref, clientId) {
+      final authUserId = ref.watch(authControllerProvider.select((u) => u?.id));
+      final cleanId = clientId.trim();
+      if (authUserId == null || cleanId.isEmpty) {
+        return Stream.value(const <ChatDialog>[]);
+      }
+      final repo = ref.watch(chatRepositoryProvider);
+      return repo.streamClientDialogs(cleanId);
+    });
 
-final coachAllDialogsStreamProvider = StreamProvider.family<List<ChatDialog>, String>((ref, coachId) {
-  final authUserId = ref.watch(authControllerProvider.select((u) => u?.id));
-  final cleanId = coachId.trim();
-  if (authUserId == null || cleanId.isEmpty) {
-    return Stream.value(const <ChatDialog>[]);
-  }
-  final repo = ref.watch(chatRepositoryProvider);
-  return repo.streamCoachDialogs(cleanId);
-});
+final coachAllDialogsStreamProvider =
+    StreamProvider.family<List<ChatDialog>, String>((ref, coachId) {
+      final authUserId = ref.watch(authControllerProvider.select((u) => u?.id));
+      final cleanId = coachId.trim();
+      if (authUserId == null || cleanId.isEmpty) {
+        return Stream.value(const <ChatDialog>[]);
+      }
+      final repo = ref.watch(chatRepositoryProvider);
+      return repo.streamCoachDialogs(cleanId);
+    });
 
-final chatMessagesStreamProvider = StreamProvider.family<List<ChatMessage>, String>((ref, dialogId) {
-  final cleanId = dialogId.trim();
-  if (cleanId.isEmpty) {
-    return Stream.value(const <ChatMessage>[]);
+class ChatMessagesLimitNotifier extends Notifier<Map<String, int>> {
+  @override
+  Map<String, int> build() => const <String, int>{};
+
+  int limitFor(String dialogId) =>
+      state[dialogId.trim()] ?? ChatRepository.defaultMessagePageSize;
+
+  void loadMore(String dialogId) {
+    final key = dialogId.trim();
+    if (key.isEmpty) return;
+    final current = state[key] ?? ChatRepository.defaultMessagePageSize;
+    state = <String, int>{
+      ...state,
+      key: current + ChatRepository.messagePageStep,
+    };
   }
-  final authUserId = ref.watch(authControllerProvider.select((u) => u?.id));
-  if (authUserId == null && !cleanId.startsWith('recovery_')) {
-    return Stream.value(const <ChatMessage>[]);
-  }
-  final repo = ref.watch(chatRepositoryProvider);
-  return repo.streamMessages(cleanId);
-});
+}
+
+final chatMessagesLimitControllerProvider =
+    NotifierProvider<ChatMessagesLimitNotifier, Map<String, int>>(
+      ChatMessagesLimitNotifier.new,
+    );
+
+final chatMessagesStreamProvider =
+    StreamProvider.family<List<ChatMessage>, String>((ref, dialogId) {
+      final cleanId = dialogId.trim();
+      if (cleanId.isEmpty) {
+        return Stream.value(const <ChatMessage>[]);
+      }
+      final authUserId = ref.watch(authControllerProvider.select((u) => u?.id));
+      if (authUserId == null && !cleanId.startsWith('recovery_')) {
+        return Stream.value(const <ChatMessage>[]);
+      }
+      final limit = ref.watch(
+        chatMessagesLimitControllerProvider.select(
+          (limits) => limits[cleanId] ?? ChatRepository.defaultMessagePageSize,
+        ),
+      );
+      final repo = ref.watch(chatRepositoryProvider);
+      return repo.streamMessages(cleanId, limit: limit);
+    });
 
 /// Resolves the active support dialog ID for a client (`user.id` by default,
 /// or an already-populated legacy `support_admin_{user.id}` dialog if present).
-final resolvedClientSupportDialogIdProvider = Provider.family<String, String>((ref, userId) {
+final resolvedClientSupportDialogIdProvider = Provider.family<String, String>((
+  ref,
+  userId,
+) {
   final cleanUserId = userId.trim();
   if (cleanUserId.isEmpty) return '';
-  final dialogs = ref.watch(clientAllDialogsStreamProvider(cleanUserId)).value ?? const <ChatDialog>[];
-  return ChatRepository.resolveSupportDialogId(cleanUserId, existingDialogs: dialogs);
+  final dialogs =
+      ref.watch(clientAllDialogsStreamProvider(cleanUserId)).value ??
+      const <ChatDialog>[];
+  return ChatRepository.resolveSupportDialogId(
+    cleanUserId,
+    existingDialogs: dialogs,
+  );
 });
 
 // A provider that maps userId and name to user role ('coach', 'parent', 'admin'),

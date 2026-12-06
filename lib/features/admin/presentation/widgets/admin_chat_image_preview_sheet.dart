@@ -77,7 +77,7 @@ class _AdminChatImagePreviewSheetState extends State<AdminChatImagePreviewSheet>
               borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
               border: Border.all(
                 color: isDark
-                    ? const Color(0xFF00E5FF).withValues(alpha: 0.40)
+                    ? const Color(0xFF38BDF8).withValues(alpha: 0.40)
                     : const Color(0xFFBAE6FD),
                 width: 1.2,
               ),
@@ -121,7 +121,7 @@ class _AdminChatImagePreviewSheetState extends State<AdminChatImagePreviewSheet>
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(22),
                     border: Border.all(
-                      color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
+                      color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
                       width: 1.2,
                     ),
                     boxShadow: [
@@ -198,7 +198,7 @@ class _AdminChatImagePreviewSheetState extends State<AdminChatImagePreviewSheet>
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             colors: isDark
-                                ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                                ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                                 : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
@@ -206,7 +206,7 @@ class _AdminChatImagePreviewSheetState extends State<AdminChatImagePreviewSheet>
                           borderRadius: BorderRadius.circular(18),
                           boxShadow: [
                             BoxShadow(
-                              color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.45 : 0.25),
+                              color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.45 : 0.25),
                               blurRadius: 16,
                               offset: const Offset(0, 4),
                             ),

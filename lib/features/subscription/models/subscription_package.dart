@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:collection/collection.dart';
 import 'package:swimming_school_app/shared/utils/currency_formatter.dart';
 
+const Object _packageSentinel = Object();
+
 @immutable
 class SubscriptionPackage {
   final String id;
@@ -19,6 +21,8 @@ class SubscriptionPackage {
   final Map<String, String>? localizedNames;
   final Map<String, String>? localizedDescriptions;
   final String? description;
+  final bool isActive;
+  final int? sortOrder;
 
   const SubscriptionPackage({
     required this.id,
@@ -36,6 +40,8 @@ class SubscriptionPackage {
     this.localizedNames,
     this.localizedDescriptions,
     this.description,
+    this.isActive = true,
+    this.sortOrder,
   });
 
   String get formattedPrice => '$price $currencySymbol';
@@ -45,6 +51,22 @@ class SubscriptionPackage {
     currency: currency,
     currencySymbol: currencySymbol,
   );
+
+  String localizedCurrencySymbol(String langCode) {
+    final code = langCode.trim().toLowerCase();
+    final sym = currencySymbol.trim();
+    if (currency.toUpperCase() == 'UAH' && code != 'uk' && code != 'ru') {
+      return '₴';
+    }
+    return sym.isNotEmpty ? sym : CurrencyFormatter.symbolForCode(currency);
+  }
+
+  String formatLocalizedPrice(String langCode) =>
+      CurrencyFormatter.formatPackagePrice(
+        price: price,
+        currency: currency,
+        currencySymbol: localizedCurrencySymbol(langCode),
+      );
 
   String getLocalizedName(String langCode) {
     final code = langCode.toLowerCase();
@@ -81,7 +103,87 @@ class SubscriptionPackage {
     if (localizedDescriptions != null) 'localizedDescriptions': localizedDescriptions,
     if (description != null)
       'description': langCode != null ? getLocalizedDescription(langCode) : description,
+    'isActive': isActive,
+    if (sortOrder != null) 'sortOrder': sortOrder,
   };
+
+  Map<String, dynamic> toFirestoreMap() => {
+    'id': id,
+    'name': name,
+    'branchId': branchId,
+    'price': price,
+    'priceNum': price,
+    'currency': currency,
+    'currencySymbol': currencySymbol,
+    'classes': classes,
+    'validityDays': validityDays,
+    'isAdult': isAdult,
+    'isIndividual': isIndividual,
+    'isSplit': isSplit,
+    if (ageGroup != null && ageGroup!.trim().isNotEmpty)
+      'ageGroup': ageGroup!.trim(),
+    if (localizedNames != null) 'localizedNames': localizedNames,
+    if (localizedDescriptions != null)
+      'localizedDescriptions': localizedDescriptions,
+    if (description != null && description!.trim().isNotEmpty)
+      'description': description!.trim(),
+    'isActive': isActive,
+    if (sortOrder != null) 'sortOrder': sortOrder,
+  };
+
+  factory SubscriptionPackage.fromJson(Map<String, dynamic> json) {
+    final rawPrice = json['priceNum'] ?? json['price'];
+    int parsedPrice = 0;
+    if (rawPrice is num) {
+      parsedPrice = rawPrice.toInt();
+    } else if (rawPrice is String) {
+      parsedPrice = int.tryParse(rawPrice.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+    }
+
+    final rawLocNames = json['localizedNames'];
+    Map<String, String>? locNames;
+    if (rawLocNames is Map) {
+      locNames = <String, String>{
+        for (final e in rawLocNames.entries)
+          e.key.toString(): e.value.toString(),
+      };
+    }
+
+    final rawLocDesc = json['localizedDescriptions'];
+    Map<String, String>? locDesc;
+    if (rawLocDesc is Map) {
+      locDesc = <String, String>{
+        for (final e in rawLocDesc.entries)
+          e.key.toString(): e.value.toString(),
+      };
+    }
+
+    final rawName = (json['rawName'] as String?) ?? (json['name'] as String?) ?? '';
+    final branchId = (json['branchId'] as String?) ?? 'kyiv';
+    final currency = (json['currency'] as String?) ?? (branchId == 'vienna' ? 'EUR' : 'UAH');
+    final currencySymbol =
+        (json['currencySymbol'] as String?) ?? (currency == 'EUR' ? '€' : '₴');
+
+    return SubscriptionPackage(
+      id: (json['id'] as String?) ?? '',
+      name: rawName,
+      branchId: branchId,
+      price: parsedPrice,
+      currency: currency,
+      currencySymbol: currencySymbol,
+      classes: (json['classes'] as num?)?.toInt() ?? 1,
+      validityDays: (json['validityDays'] as num?)?.toInt() ?? 30,
+      isAdult: json['isAdult'] as bool?,
+      isIndividual: json['isIndividual'] as bool? ?? false,
+      isSplit: json['isSplit'] as bool? ?? false,
+      ageGroup: json['ageGroup'] as String?,
+      localizedNames: locNames,
+      localizedDescriptions: locDesc,
+      description: json['description'] as String?,
+      isActive: json['isActive'] as bool? ?? true,
+      sortOrder: (json['sortOrder'] as num?)?.toInt(),
+    );
+  }
 
   SubscriptionPackage copyWith({
     String? id,
@@ -92,13 +194,15 @@ class SubscriptionPackage {
     String? currencySymbol,
     int? classes,
     int? validityDays,
-    bool? isAdult,
+    Object? isAdult = _packageSentinel,
     bool? isIndividual,
     bool? isSplit,
-    String? ageGroup,
+    Object? ageGroup = _packageSentinel,
     Map<String, String>? localizedNames,
     Map<String, String>? localizedDescriptions,
     String? description,
+    bool? isActive,
+    int? sortOrder,
   }) {
     return SubscriptionPackage(
       id: id ?? this.id,
@@ -109,13 +213,15 @@ class SubscriptionPackage {
       currencySymbol: currencySymbol ?? this.currencySymbol,
       classes: classes ?? this.classes,
       validityDays: validityDays ?? this.validityDays,
-      isAdult: isAdult ?? this.isAdult,
+      isAdult: identical(isAdult, _packageSentinel) ? this.isAdult : isAdult as bool?,
       isIndividual: isIndividual ?? this.isIndividual,
       isSplit: isSplit ?? this.isSplit,
-      ageGroup: ageGroup ?? this.ageGroup,
+      ageGroup: identical(ageGroup, _packageSentinel) ? this.ageGroup : ageGroup as String?,
       localizedNames: localizedNames ?? this.localizedNames,
       localizedDescriptions: localizedDescriptions ?? this.localizedDescriptions,
       description: description ?? this.description,
+      isActive: isActive ?? this.isActive,
+      sortOrder: sortOrder ?? this.sortOrder,
     );
   }
 }
@@ -125,13 +231,125 @@ class SubscriptionPackageCatalog {
   static String localizeServiceName(String rawName, String langCode) {
     final trimmed = rawName.trim();
     if (trimmed.isEmpty) return rawName;
-    final all = [...kyivPackages, ...viennaPackages, ..._customBranchPackages.values.expand((l) => l)];
+    final code = langCode.trim().toLowerCase();
+    final all = _allKnownPackages();
     for (final pkg in all) {
       if (pkg.id == trimmed ||
           pkg.name == trimmed ||
           (pkg.localizedNames?.values.any((v) => v == trimmed) ?? false)) {
         return pkg.getLocalizedName(langCode);
       }
+    }
+    final lower = trimmed.toLowerCase();
+    if (lower == 'індивідуальні тренування для дорослих' ||
+        lower == 'індивідуальне тренування для дорослих' ||
+        lower == 'персональне тренування для дорослих') {
+      switch (code) {
+        case 'en':
+          return 'Adult Individual Training';
+        case 'de':
+          return 'Einzeltraining Erwachsene';
+        case 'ru':
+          return 'Индивидуальные тренировки (взрослые)';
+        default:
+          return trimmed;
+      }
+    }
+    if (lower == 'індивідуальні тренування для дітей' ||
+        lower == 'індивідуальне тренування для дітей') {
+      switch (code) {
+        case 'en':
+          return 'Kids Individual Training';
+        case 'de':
+          return 'Einzeltraining Kinder';
+        case 'ru':
+          return 'Индивидуальные тренировки (дети)';
+        default:
+          return trimmed;
+      }
+    }
+    if (lower == 'індивідуальне тренування' ||
+        lower == 'персональне тренування') {
+      switch (code) {
+        case 'en':
+          return 'Individual Training';
+        case 'de':
+          return 'Einzeltraining';
+        case 'ru':
+          return 'Индивидуальная тренировка';
+        default:
+          return trimmed;
+      }
+    }
+    if (lower == 'спліт-тренування (2 особи)' ||
+        lower == 'спліт-тренування' ||
+        lower == 'спліт') {
+      switch (code) {
+        case 'en':
+          return 'Split Training (2 persons)';
+        case 'de':
+          return 'Split-Training (2 Personen)';
+        case 'ru':
+          return 'Сплит-тренировка (2 чел.)';
+        default:
+          return trimmed;
+      }
+    }
+    if (lower == 'плавання для дорослих' ||
+        lower == 'групові тренування для дорослих' ||
+        lower == 'доросла група') {
+      switch (code) {
+        case 'en':
+          return 'Adult Swimming';
+        case 'de':
+          return 'Erwachsenenschwimmen';
+        case 'ru':
+          return 'Плавание для взрослых';
+        default:
+          return trimmed;
+      }
+    }
+    if (lower == 'дитяча група' || lower == 'дитяче плавання') {
+      switch (code) {
+        case 'en':
+          return 'Kids Group';
+        case 'de':
+          return 'Kindergruppe';
+        case 'ru':
+          return 'Детская группа';
+        default:
+          return trimmed;
+      }
+    }
+    if (lower == 'аквааеробіка') {
+      switch (code) {
+        case 'en':
+          return 'Aqua Aerobics';
+        case 'de':
+          return 'Wassergymnastik';
+        case 'ru':
+          return 'Аквааэробика';
+        default:
+          return trimmed;
+      }
+    }
+    if (lower == 'стрибки' || lower == 'стрибки у воду') {
+      switch (code) {
+        case 'en':
+          return 'Diving';
+        case 'de':
+          return 'Wasserspringen';
+        case 'ru':
+          return 'Прыжки в воду';
+        default:
+          return trimmed;
+      }
+    }
+    if (lower == 'erwachsenenabopass (4 einheiten)') {
+      return all.firstWhereOrNull((p) => p.id == 'vienna_adult_4')?.getLocalizedName(langCode) ?? rawName;
+    }
+    if (lower == 'erwachsenenabopass (8 einheiten)') {
+      return all.firstWhereOrNull((p) => p.id == 'vienna_adult_8')?.getLocalizedName(langCode) ?? rawName;
     }
     return rawName;
   }
@@ -463,7 +681,7 @@ class SubscriptionPackageCatalog {
       localizedNames: {
         'uk': 'Абонемент на 4 тренування (Доросла група)',
         'en': 'Adult Pass (4 lessons)',
-        'de': 'Erwachsenenabopass (4 Einheiten)',
+        'de': 'Erwachsenen-Abo (4 Einheiten)',
         'ru': 'Абонемент на 4 тренировки (Взрослая группа)',
       },
     ),
@@ -480,7 +698,7 @@ class SubscriptionPackageCatalog {
       localizedNames: {
         'uk': 'Абонемент на 8 тренувань (Доросла група)',
         'en': 'Adult Pass (8 lessons)',
-        'de': 'Erwachsenenabopass (8 Einheiten)',
+        'de': 'Erwachsenen-Abo (8 Einheiten)',
         'ru': 'Абонемент на 8 тренировок (Взрослая группа)',
       },
     ),
@@ -896,7 +1114,7 @@ class SubscriptionPackageCatalog {
     ),
     SubscriptionPackage(
       id: 'vienna_adult_4',
-      name: 'Erwachsenenabopass (4 Einheiten)',
+      name: 'Erwachsenen-Abo (4 Einheiten)',
       branchId: 'vienna',
       price: 80,
       currency: 'EUR',
@@ -905,7 +1123,7 @@ class SubscriptionPackageCatalog {
       validityDays: 30,
       isAdult: true,
       localizedNames: {
-        'de': 'Erwachsenenabopass (4 Einheiten)',
+        'de': 'Erwachsenen-Abo (4 Einheiten)',
         'en': 'Adult Pass (4 lessons)',
         'uk': 'Абонемент на 4 тренування (Доросла група)',
         'ru': 'Абонемент на 4 тренировки (Взрослая группа)',
@@ -913,7 +1131,7 @@ class SubscriptionPackageCatalog {
     ),
     SubscriptionPackage(
       id: 'vienna_adult_8',
-      name: 'Erwachsenenabopass (8 Einheiten)',
+      name: 'Erwachsenen-Abo (8 Einheiten)',
       branchId: 'vienna',
       price: 140,
       currency: 'EUR',
@@ -922,7 +1140,7 @@ class SubscriptionPackageCatalog {
       validityDays: 30,
       isAdult: true,
       localizedNames: {
-        'de': 'Erwachsenenabopass (8 Einheiten)',
+        'de': 'Erwachsenen-Abo (8 Einheiten)',
         'en': 'Adult Pass (8 lessons)',
         'uk': 'Абонемент на 8 тренувань (Доросла група)',
         'ru': 'Абонемент на 8 тренировок (Взрослая группа)',
@@ -1025,6 +1243,32 @@ class SubscriptionPackageCatalog {
   ];
 
   static final Map<String, List<SubscriptionPackage>> _customBranchPackages = {};
+  static final Map<String, List<SubscriptionPackage>> _firestoreOverridesByBranch = {};
+
+  static void setFirestorePackages(Map<String, List<SubscriptionPackage>> byBranch) {
+    _firestoreOverridesByBranch
+      ..clear()
+      ..addAll({
+        for (final entry in byBranch.entries)
+          entry.key: List<SubscriptionPackage>.unmodifiable(entry.value),
+      });
+  }
+
+  static void clearFirestorePackages() {
+    _firestoreOverridesByBranch.clear();
+  }
+
+  static bool hasFirestoreOverride(String packageId, String branchId) {
+    final list = _firestoreOverridesByBranch[branchId];
+    if (list == null) return false;
+    return list.any((p) => p.id == packageId);
+  }
+
+  static List<SubscriptionPackage> _allKnownPackages() {
+    final overrideList = _firestoreOverridesByBranch.values.expand((l) => l).toList();
+    final customList = _customBranchPackages.values.expand((l) => l).toList();
+    return [...overrideList, ...kyivPackages, ...viennaPackages, ...customList];
+  }
 
   static void registerCustomPackages(String branchId, List<SubscriptionPackage> packages) {
     _customBranchPackages[branchId] = packages;
@@ -1192,7 +1436,11 @@ class SubscriptionPackageCatalog {
 
   static List<SubscriptionPackage> forBranch(String branchId) => getPackagesForBranch(branchId);
 
-  static List<SubscriptionPackage> getPackagesForBranch(String branchId, [String? currency, String? currencySymbol]) {
+  static List<SubscriptionPackage> getBuiltInPackagesForBranch(
+    String branchId, [
+    String? currency,
+    String? currencySymbol,
+  ]) {
     if (branchId == 'vienna') {
       return viennaPackages;
     }
@@ -1220,6 +1468,45 @@ class SubscriptionPackageCatalog {
     );
     _customBranchPackages[branchId] = pkgs;
     return pkgs;
+  }
+
+  static List<SubscriptionPackage> getAllPackagesForOwner(
+    String branchId, [
+    String? currency,
+    String? currencySymbol,
+  ]) {
+    final builtIn = getBuiltInPackagesForBranch(branchId, currency, currencySymbol);
+    final overrides = _firestoreOverridesByBranch[branchId];
+    if (overrides == null || overrides.isEmpty) {
+      return builtIn;
+    }
+
+    final overrideById = <String, SubscriptionPackage>{
+      for (final p in overrides) p.id: p,
+    };
+    final seenIds = <String>{};
+    final merged = <SubscriptionPackage>[];
+
+    for (final base in builtIn) {
+      final ov = overrideById[base.id];
+      merged.add(ov ?? base);
+      seenIds.add(base.id);
+    }
+
+    final extra = overrides.where((p) => !seenIds.contains(p.id)).toList()
+      ..sort((a, b) => (a.sortOrder ?? 9999).compareTo(b.sortOrder ?? 9999));
+    merged.addAll(extra);
+    return merged;
+  }
+
+  static List<SubscriptionPackage> getPackagesForBranch(String branchId, [String? currency, String? currencySymbol]) {
+    final overrides = _firestoreOverridesByBranch[branchId];
+    if (overrides != null && overrides.isNotEmpty) {
+      return getAllPackagesForOwner(branchId, currency, currencySymbol)
+          .where((p) => p.isActive)
+          .toList();
+    }
+    return getBuiltInPackagesForBranch(branchId, currency, currencySymbol);
   }
 
   static List<Map<String, dynamic>> getServicesMapForBranch(String branchId) {
@@ -1260,8 +1547,7 @@ class SubscriptionPackageCatalog {
 
   /// Знайти пакет за унікальним id
   static SubscriptionPackage? getById(String id) {
-    final customList = _customBranchPackages.values.expand((l) => l).toList();
-    return [...kyivPackages, ...viennaPackages, ...customList].firstWhereOrNull((p) => p.id == id);
+    return _allKnownPackages().firstWhereOrNull((p) => p.id == id);
   }
 
   /// Знайти усі пакети, що відповідають збереженій назві або ID (включно з локалізаціями uk/en/de/ru)
@@ -1269,8 +1555,7 @@ class SubscriptionPackageCatalog {
     final trimmed = rawName?.trim() ?? '';
     if (trimmed.isEmpty) return const [];
     final lower = trimmed.toLowerCase();
-    final customList = _customBranchPackages.values.expand((l) => l).toList();
-    final all = [...kyivPackages, ...viennaPackages, ...customList];
+    final all = _allKnownPackages();
 
     bool matchesPkg(SubscriptionPackage p) =>
         p.id.toLowerCase() == lower ||

@@ -136,7 +136,7 @@ class OwnerStaffItemCard extends StatelessWidget {
         (matchedBranch?.currencySymbol ?? (isVienna ? '€' : '₴'));
 
     final accentColor = isCoach
-        ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+        ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
         : const Color(0xFFA855F7);
 
     void triggerEdit() {
@@ -294,12 +294,12 @@ class OwnerStaffItemCard extends StatelessWidget {
                                 decoration: BoxDecoration(
                                   color: isNonKyiv
                                       ? const Color(0xFFA855F7).withValues(alpha: isDark ? 0.16 : 0.12)
-                                      : (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.16 : 0.10),
+                                      : (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.16 : 0.10),
                                   borderRadius: BorderRadius.circular(6),
                                   border: Border.all(
                                     color: isNonKyiv
                                         ? const Color(0xFFA855F7).withValues(alpha: 0.35)
-                                        : (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.35 : 0.30),
+                                        : (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.35 : 0.30),
                                     width: 0.8,
                                   ),
                                 ),
@@ -374,7 +374,7 @@ class OwnerStaffItemCard extends StatelessWidget {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      _buildRateBadge('owner.staff.rate_group'.tr(), formatMoney(rateGroup, effectiveCurrency), LucideIcons.users, isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7), isDark),
+                      _buildRateBadge('owner.staff.rate_group'.tr(), formatMoney(rateGroup, effectiveCurrency), LucideIcons.users, isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7), isDark),
                       _buildRateBadge('owner.staff.rate_indiv'.tr(), formatMoney(rateIndividual, effectiveCurrency), LucideIcons.user, isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706), isDark),
                       _buildRateBadge('owner.staff.rate_split'.tr(), formatMoney(rateSplit, effectiveCurrency), LucideIcons.userPlus, isDark ? const Color(0xFFA855F7) : const Color(0xFF7C3AED), isDark),
                     ],
@@ -449,7 +449,7 @@ class OwnerStaffItemCard extends StatelessWidget {
                               Text(
                                 '+ ${formatMoney(scheduledSum, effectiveCurrency)}',
                                 style: TextStyle(
-                                  color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                  color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                   fontSize: 13,
                                   fontWeight: FontWeight.w800,
                                 ),
@@ -639,10 +639,10 @@ class OwnerStaffItemCard extends StatelessWidget {
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: isCoach
-                          ? (isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.12) : const Color(0xFFE0F2FE))
+                          ? (isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.12) : const Color(0xFFE0F2FE))
                           : (isDark ? const Color(0xFFA855F7).withValues(alpha: 0.14) : const Color(0xFFF3E8FF)),
                       foregroundColor: isCoach
-                          ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                          ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                           : (isDark ? const Color(0xFFC084FC) : const Color(0xFF7C3AED)),
                       elevation: 0,
                       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
@@ -650,7 +650,7 @@ class OwnerStaffItemCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(14),
                         side: BorderSide(
                           color: isCoach
-                              ? (isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.35) : const Color(0xFFBAE6FD))
+                              ? (isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.35) : const Color(0xFFBAE6FD))
                               : (isDark ? const Color(0xFFA855F7).withValues(alpha: 0.35) : const Color(0xFFDDD6FE)),
                         ),
                       ),

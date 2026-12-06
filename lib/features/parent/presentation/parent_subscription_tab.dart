@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -8,6 +9,8 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
 import 'package:swimming_school_app/features/subscription/controllers/subscription_controller.dart';
+import 'package:swimming_school_app/features/subscription/controllers/subscription_freeze_controller.dart';
+import 'package:swimming_school_app/shared/utils/app_snack_bar.dart';
 import 'package:swimming_school_app/shared/widgets/subscription_flip_card.dart';
 import 'package:swimming_school_app/features/subscription/models/subscription.dart';
 import 'package:swimming_school_app/features/parent/controllers/children_controller.dart';
@@ -17,6 +20,8 @@ import 'package:swimming_school_app/shared/widgets/theme_header_button.dart';
 import 'package:swimming_school_app/features/subscription/models/subscription_discount.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:swimming_school_app/features/parent/presentation/widgets/parent_package_catalog_sheet.dart';
+import 'package:swimming_school_app/features/subscription/presentation/widgets/subscription_freeze_sheet.dart';
+import 'package:swimming_school_app/features/subscription/presentation/widgets/wallet_pass_sheet.dart';
 
 String _pluralizeClasses(int count, [String? langCode]) {
   if (langCode == 'de') {
@@ -192,6 +197,15 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
     final currentSub = activeForMember.isNotEmpty ? activeForMember.first : null;
     final bool hasActiveSubscription = currentSub != null;
     final bool isPendingSub = currentSub != null && currentSub.pendingApproval && !currentSub.isActive;
+    final bool isFrozenSub = currentSub != null && currentSub.isCurrentlyFrozen();
+    final freezeRequests =
+        ref.watch(clientFreezeRequestsProvider).value ??
+        const <SubscriptionFreezeRequest>[];
+    final pendingFreezeReq = currentSub == null
+        ? null
+        : freezeRequests.firstWhereOrNull(
+            (r) => r.subscriptionId == currentSub.id && r.status == 'pending',
+          );
     final safeRemaining = currentSub != null
         ? (currentSub.totalClasses > 0
             ? currentSub.remainingClasses.clamp(0, currentSub.totalClasses)
@@ -215,11 +229,16 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
         surfaceTintColor: Colors.transparent,
         shadowColor: Colors.transparent,
         centerTitle: true,
-        title: Text('parent.my_subscription'.tr()),
-        titleTextStyle: TextStyle(
-          color: themeConfig.textPrimary,
-          fontSize: 22,
-          fontWeight: FontWeight.bold,
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            'parent.my_subscription'.tr(),
+            style: TextStyle(
+              color: themeConfig.textPrimary,
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
         ),
         actions: const [
           Padding(
@@ -263,7 +282,7 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
                                     ? LinearGradient(
                                         colors: isDark
                                             ? [
-                                                const Color(0xFF00E5FF).withValues(alpha: 0.32),
+                                                const Color(0xFF38BDF8).withValues(alpha: 0.32),
                                                 const Color(0xFF0284C7).withValues(alpha: 0.20),
                                               ]
                                             : const [
@@ -288,7 +307,7 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
                                 borderRadius: BorderRadius.circular(20),
                                 border: Border.all(
                                   color: isSelected
-                                      ? (isDark ? const Color(0xFF00E5FF) : Colors.white.withValues(alpha: 0.70))
+                                      ? (isDark ? const Color(0xFF38BDF8) : Colors.white.withValues(alpha: 0.70))
                                       : (isDark
                                           ? Colors.white.withValues(alpha: 0.15)
                                           : Colors.white),
@@ -297,7 +316,7 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
                                 boxShadow: isSelected
                                     ? [
                                         BoxShadow(
-                                          color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.30 : 0.26),
+                                          color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.30 : 0.26),
                                           blurRadius: 12,
                                           offset: const Offset(0, 3),
                                         ),
@@ -321,7 +340,7 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
                                         : (owner['isParent'] == true ? LucideIcons.user : LucideIcons.baby),
                                     size: 15,
                                     color: isSelected
-                                        ? (isDark ? const Color(0xFF00E5FF) : Colors.white)
+                                        ? (isDark ? const Color(0xFF38BDF8) : Colors.white)
                                         : (isDark ? Colors.white70 : const Color(0xFF0284C7)),
                                   ),
                                   const SizedBox(width: 7),
@@ -387,13 +406,13 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
                           ],
                   ),
                   border: Border.all(
-                    color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.35) : Colors.white,
+                    color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.35) : Colors.white,
                     width: isDark ? 1.1 : 1.5,
                   ),
                   boxShadow: [
                     BoxShadow(
                       color: isDark
-                          ? const Color(0xFF00E5FF).withValues(alpha: 0.10)
+                          ? const Color(0xFF38BDF8).withValues(alpha: 0.10)
                           : const Color(0xFF0284C7).withValues(alpha: 0.15),
                       blurRadius: 24,
                       offset: const Offset(0, 7),
@@ -420,7 +439,7 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
                           radius: 0.9,
                           colors: isDark
                               ? [
-                                  const Color(0xFF00E5FF).withValues(alpha: 0.35),
+                                  const Color(0xFF38BDF8).withValues(alpha: 0.35),
                                   const Color(0xFF0284C7).withValues(alpha: 0.25),
                                   const Color(0xFF003B73).withValues(alpha: 0.45),
                                 ]
@@ -431,12 +450,12 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
                                 ],
                         ),
                         border: Border.all(
-                          color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.60) : Colors.white,
+                          color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.60) : Colors.white,
                           width: 1.6,
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.35 : 0.28),
+                            color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.35 : 0.28),
                             blurRadius: 18,
                             spreadRadius: 1,
                           ),
@@ -445,7 +464,7 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
                       child: Center(
                         child: Icon(
                           LucideIcons.creditCard,
-                          color: isDark ? const Color(0xFF00E5FF) : Colors.white,
+                          color: isDark ? const Color(0xFF38BDF8) : Colors.white,
                           size: 26,
                         ),
                       ),
@@ -513,13 +532,13 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
                           ],
                   ),
                   border: Border.all(
-                    color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.35) : Colors.white,
+                    color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.35) : Colors.white,
                     width: isDark ? 1.1 : 1.5,
                   ),
                   boxShadow: [
                     BoxShadow(
                       color: isDark
-                          ? const Color(0xFF00E5FF).withValues(alpha: 0.10)
+                          ? const Color(0xFF38BDF8).withValues(alpha: 0.10)
                           : const Color(0xFF0284C7).withValues(alpha: 0.15),
                       blurRadius: 24,
                       offset: const Offset(0, 7),
@@ -564,7 +583,7 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
                             TextSpan(
                               text: '$safeRemaining',
                               style: TextStyle(
-                                color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                 fontSize: 16,
                                 fontWeight: FontWeight.w900,
                               ),
@@ -582,7 +601,7 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
                       ),
                       isDark: isDark,
                       themeConfig: themeConfig,
-                      iconColor: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                      iconColor: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                     ),
 
                     _buildRowDivider(isDark),
@@ -611,25 +630,33 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
 
                     // Row 4: Статус
                     _buildDetailRow(
-                      icon: isPendingSub ? LucideIcons.clock : LucideIcons.shieldCheck,
+                      icon: isFrozenSub
+                          ? LucideIcons.snowflake
+                          : (isPendingSub ? LucideIcons.clock : LucideIcons.shieldCheck),
                       label: 'parent.status'.tr(),
                       valueWidget: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
                         decoration: BoxDecoration(
-                          color: (isPendingSub ? const Color(0xFFF59E0B) : const Color(0xFF10B981))
+                          color: (isFrozenSub
+                                  ? const Color(0xFF38BDF8)
+                                  : (isPendingSub ? const Color(0xFFF59E0B) : const Color(0xFF10B981)))
                               .withValues(alpha: isDark ? 0.16 : 0.12),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: isPendingSub
-                                ? const Color(0xFFF59E0B).withValues(alpha: 0.45)
-                                : (isDark
-                                    ? const Color(0xFF10B981).withValues(alpha: 0.45)
-                                    : const Color(0xFF059669).withValues(alpha: 0.40)),
+                            color: isFrozenSub
+                                ? const Color(0xFF38BDF8).withValues(alpha: 0.45)
+                                : (isPendingSub
+                                    ? const Color(0xFFF59E0B).withValues(alpha: 0.45)
+                                    : (isDark
+                                        ? const Color(0xFF10B981).withValues(alpha: 0.45)
+                                        : const Color(0xFF059669).withValues(alpha: 0.40))),
                             width: 0.9,
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: (isPendingSub ? const Color(0xFFF59E0B) : const Color(0xFF10B981))
+                              color: (isFrozenSub
+                                      ? const Color(0xFF38BDF8)
+                                      : (isPendingSub ? const Color(0xFFF59E0B) : const Color(0xFF10B981)))
                                   .withValues(alpha: isDark ? 0.20 : 0.08),
                               blurRadius: 8,
                               offset: const Offset(0, 1),
@@ -646,9 +673,11 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
                                 width: 6,
                                 height: 6,
                                 decoration: BoxDecoration(
-                                  color: isPendingSub
-                                      ? const Color(0xFFF59E0B)
-                                      : (isDark ? const Color(0xFF10B981) : const Color(0xFF059669)),
+                                  color: isFrozenSub
+                                      ? const Color(0xFF38BDF8)
+                                      : (isPendingSub
+                                          ? const Color(0xFFF59E0B)
+                                          : (isDark ? const Color(0xFF10B981) : const Color(0xFF059669))),
                                   shape: BoxShape.circle,
                                 ),
                               ),
@@ -656,11 +685,15 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
                             const SizedBox(width: 5.5),
                             Flexible(
                               child: Text(
-                                isPendingSub ? 'parent.pending_approval_status'.tr() : 'parent.active'.tr(),
+                                isFrozenSub
+                                    ? 'freeze.card_frozen_badge'.tr()
+                                    : (isPendingSub ? 'parent.pending_approval_status'.tr() : 'parent.active'.tr()),
                                 style: TextStyle(
-                                  color: isPendingSub
-                                      ? (isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706))
-                                      : (isDark ? const Color(0xFF34D399) : const Color(0xFF047857)),
+                                  color: isFrozenSub
+                                      ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
+                                      : (isPendingSub
+                                          ? (isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706))
+                                          : (isDark ? const Color(0xFF34D399) : const Color(0xFF047857))),
                                   fontWeight: FontWeight.w800,
                                   fontSize: 12,
                                   letterSpacing: 0.3,
@@ -674,9 +707,11 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
                       ),
                       isDark: isDark,
                       themeConfig: themeConfig,
-                      iconColor: isPendingSub
-                          ? const Color(0xFFF59E0B)
-                          : (isDark ? const Color(0xFF34D399) : const Color(0xFF059669)),
+                      iconColor: isFrozenSub
+                          ? const Color(0xFF38BDF8)
+                          : (isPendingSub
+                              ? const Color(0xFFF59E0B)
+                              : (isDark ? const Color(0xFF34D399) : const Color(0xFF059669))),
                     ),
 
                     if (family != null && family.isPaired && currentSub.userId != user?.id && !currentSub.isAdultSubscription) ...[
@@ -687,7 +722,7 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
                         valueWidget: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(LucideIcons.users, size: 14, color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)),
+                            Icon(LucideIcons.users, size: 14, color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)),
                             const SizedBox(width: 5),
                             Flexible(
                               child: FittedBox(
@@ -696,7 +731,7 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
                                   'parent.shared_from'.tr(args: [family.getOtherParentName(user?.id ?? "") ?? 'parent.partner'.tr()]),
                                   maxLines: 1,
                                   style: TextStyle(
-                                    color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                    color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                     fontSize: 13,
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -707,7 +742,7 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
                         ),
                         isDark: isDark,
                         themeConfig: themeConfig,
-                        iconColor: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                        iconColor: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                       ),
                     ],
                   ],
@@ -868,13 +903,13 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
                         : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                   ),
                   border: Border.all(
-                    color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.65) : Colors.white.withValues(alpha: 0.35),
+                    color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.65) : Colors.white.withValues(alpha: 0.35),
                     width: 1.4,
                   ),
                   boxShadow: [
                     BoxShadow(
                       color: isDark
-                          ? const Color(0xFF00E5FF).withValues(alpha: 0.32)
+                          ? const Color(0xFF38BDF8).withValues(alpha: 0.32)
                           : const Color(0xFF0284C7).withValues(alpha: 0.22),
                       blurRadius: 20,
                       offset: const Offset(0, 4),
@@ -923,7 +958,251 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
                 ),
               ),
             
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
+
+            if (hasActiveSubscription && !isPendingSub) ...[
+              if (isFrozenSub && currentSub.frozenUntil != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 11,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(
+                        0xFF38BDF8,
+                      ).withValues(alpha: isDark ? 0.14 : 0.12),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: const Color(
+                          0xFF38BDF8,
+                        ).withValues(alpha: 0.45),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          LucideIcons.snowflake,
+                          size: 18,
+                          color: isDark
+                              ? const Color(0xFF38BDF8)
+                              : const Color(0xFF0284C7),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'freeze.status_frozen_badge'.tr(
+                              namedArgs: {
+                                'date': DateFormat(
+                                  'dd.MM.yyyy',
+                                ).format(currentSub.frozenUntil!),
+                              },
+                            ),
+                            style: TextStyle(
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0C4A6E),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else if (pendingFreezeReq != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(
+                        0xFFF59E0B,
+                      ).withValues(alpha: isDark ? 0.14 : 0.12),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: const Color(
+                          0xFFF59E0B,
+                        ).withValues(alpha: 0.42),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          LucideIcons.clock,
+                          size: 17,
+                          color: isDark
+                              ? const Color(0xFFFBBF24)
+                              : const Color(0xFFD97706),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'freeze.status_pending_badge'.tr(
+                              namedArgs: {
+                                'days': '${pendingFreezeReq.requestedDays}',
+                              },
+                            ),
+                            style: TextStyle(
+                              color: themeConfig.textPrimary,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () async {
+                            HapticFeedback.lightImpact();
+                            await SubscriptionFreezeService.cancelFreezeRequest(
+                              pendingFreezeReq.id,
+                            );
+                            if (!context.mounted) return;
+                            AppSnackBar.showInfo(
+                              context,
+                              'freeze.cancelled_toast'.tr(),
+                            );
+                          },
+                          child: Text(
+                            'freeze.cancel_request_btn'.tr(),
+                            style: const TextStyle(
+                              color: Color(0xFFF43F5E),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              if (!isFrozenSub &&
+                  (safeRemaining > 0 || pendingFreezeReq == null))
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+                  child: Row(
+                    children: [
+                      if (safeRemaining > 0)
+                        Expanded(
+                          child: Material(
+                            color: Colors.transparent,
+                            child: OutlinedButton.icon(
+                              onPressed: () {
+                                HapticFeedback.lightImpact();
+                                WalletPassSheet.show(
+                                  context,
+                                  sub: currentSub,
+                                  qrData:
+                                      'SWIM_SUB:${currentSub.id}:${currentSub.userId}',
+                                );
+                              },
+                              icon: Icon(
+                                LucideIcons.wallet,
+                                size: 16,
+                                color: isDark
+                                    ? const Color(0xFF38BDF8)
+                                    : const Color(0xFF0284C7),
+                              ),
+                              label: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  'wallet.quick_pass_btn'.tr(),
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    color: themeConfig.textPrimary,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 12,
+                                ),
+                                side: BorderSide(
+                                  color: (isDark
+                                          ? const Color(0xFF38BDF8)
+                                          : const Color(0xFF0284C7))
+                                      .withValues(alpha: 0.45),
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (safeRemaining > 0 && pendingFreezeReq == null)
+                        const SizedBox(width: 10),
+                      if (pendingFreezeReq == null)
+                        Expanded(
+                          child: Material(
+                            color: Colors.transparent,
+                            child: OutlinedButton.icon(
+                              onPressed: () async {
+                                HapticFeedback.lightImpact();
+                                final ok = await SubscriptionFreezeSheet.show(
+                                  context,
+                                  sub: currentSub,
+                                  userId: user?.id ?? currentSub.userId,
+                                );
+                                if (ok == true && context.mounted) {
+                                  AppSnackBar.showSuccess(
+                                    context,
+                                    'freeze.submitted_toast'.tr(),
+                                  );
+                                }
+                              },
+                              icon: Icon(
+                                LucideIcons.snowflake,
+                                size: 16,
+                                color: isDark
+                                    ? const Color(0xFF38BDF8)
+                                    : const Color(0xFF0284C7),
+                              ),
+                              label: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  'freeze.freeze_btn'.tr(),
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    color: themeConfig.textPrimary,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 12,
+                                ),
+                                side: BorderSide(
+                                  color: (isDark
+                                          ? const Color(0xFF38BDF8)
+                                          : const Color(0xFF0284C7))
+                                      .withValues(alpha: 0.45),
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+
+            const SizedBox(height: 112),
           ],
         ),
       ),
@@ -939,7 +1218,7 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
     Color? iconColor,
     Color? iconBgColor,
   }) {
-    final effectiveIconColor = iconColor ?? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7));
+    final effectiveIconColor = iconColor ?? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7));
     final bool isEmerald = effectiveIconColor == const Color(0xFF059669) || effectiveIconColor == const Color(0xFF34D399);
     final bool isAmber = effectiveIconColor == const Color(0xFFF59E0B);
     final List<Color> lightGradientColors = isEmerald
@@ -1020,7 +1299,7 @@ class _ParentSubscriptionTabState extends ConsumerState<ParentSubscriptionTab> {
           colors: isDark
               ? [
                   Colors.transparent,
-                  const Color(0xFF00E5FF).withValues(alpha: 0.16),
+                  const Color(0xFF38BDF8).withValues(alpha: 0.16),
                   Colors.transparent,
                 ]
               : [

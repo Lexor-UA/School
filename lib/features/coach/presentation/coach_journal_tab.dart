@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -12,6 +13,7 @@ import 'package:swimming_school_app/features/coach/presentation/qr_scanner_scree
 import 'package:swimming_school_app/features/parent/models/child.dart';
 import 'package:swimming_school_app/features/schedule/controllers/schedule_controller.dart';
 import 'package:swimming_school_app/features/schedule/models/group_class.dart';
+import 'package:swimming_school_app/features/tenancy/models/branch_config.dart';
 import 'package:swimming_school_app/features/tenancy/utils/branch_timezone_helper.dart';
 
 class CoachJournalTab extends ConsumerStatefulWidget {
@@ -218,6 +220,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
       }
     }
 
+    HapticFeedback.selectionClick();
     final isAttended = gClass.attendedChildIds.contains(childId);
     final newAttended = isAttended
         ? (List<String>.from(gClass.attendedChildIds)..remove(childId))
@@ -292,9 +295,11 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'coach.attendance_save_error'.tr(namedArgs: {'error': '$e'}),
+              'coach.attendance_save_error'.tr(
+                namedArgs: {'error': 'common.retry'.tr()},
+              ),
             ),
-            backgroundColor: Colors.redAccent,
+            backgroundColor: const Color(0xFFE11D48),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -326,7 +331,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
           gradient: isSelected
               ? LinearGradient(
                   colors: themeConfig.isDark
-                      ? [const Color(0xFF00E5FF), const Color(0xFF0284C7)]
+                      ? [const Color(0xFF0EA5E9), const Color(0xFF0284C7)]
                       : [const Color(0xFF0284C7), const Color(0xFF0369A1)],
                 )
               : null,
@@ -348,7 +353,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                   BoxShadow(
                     color:
                         (themeConfig.isDark
-                                ? const Color(0xFF00E5FF)
+                                ? const Color(0xFF38BDF8)
                                 : const Color(0xFF0284C7))
                             .withValues(alpha: 0.35),
                     blurRadius: 10,
@@ -482,7 +487,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                                   border: Border.all(
                                     color: themeConfig.isDark
                                         ? const Color(
-                                            0xFF00E5FF,
+                                            0xFF38BDF8,
                                           ).withValues(alpha: 0.35)
                                         : const Color(
                                             0xFF0284C7,
@@ -492,7 +497,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                                     BoxShadow(
                                       color:
                                           (themeConfig.isDark
-                                                  ? const Color(0xFF00E5FF)
+                                                  ? const Color(0xFF38BDF8)
                                                   : const Color(0xFF003B73))
                                               .withValues(
                                                 alpha: themeConfig.isDark
@@ -541,7 +546,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                                       'coach.journal_badge'.tr(),
                                       style: TextStyle(
                                         color: themeConfig.isDark
-                                            ? const Color(0xFF00E5FF)
+                                            ? const Color(0xFF38BDF8)
                                             : const Color(0xFF0284C7),
                                         fontSize: 11,
                                         fontWeight: FontWeight.w800,
@@ -605,7 +610,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                                     data: Theme.of(context).copyWith(
                                       colorScheme: themeConfig.isDark
                                           ? const ColorScheme.dark(
-                                              primary: Color(0xFF00E5FF),
+                                              primary: Color(0xFF38BDF8),
                                               surface: Color(0xFF0B1E36),
                                             )
                                           : const ColorScheme.light(
@@ -642,7 +647,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                                     ? LinearGradient(
                                         colors: themeConfig.isDark
                                             ? [
-                                                const Color(0xFF00E5FF),
+                                                const Color(0xFF0EA5E9),
                                                 const Color(0xFF0284C7),
                                               ]
                                             : [
@@ -680,7 +685,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                                         BoxShadow(
                                           color:
                                               (themeConfig.isDark
-                                                      ? const Color(0xFF00E5FF)
+                                                      ? const Color(0xFF38BDF8)
                                                       : const Color(0xFF0284C7))
                                                   .withValues(alpha: 0.35),
                                           blurRadius: 10,
@@ -754,7 +759,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                                 color: _onlyMyClasses
                                     ? (themeConfig.isDark
                                           ? const Color(
-                                              0xFF00E5FF,
+                                              0xFF38BDF8,
                                             ).withValues(alpha: 0.20)
                                           : const Color(0xFFE0F2FE))
                                     : (themeConfig.isDark
@@ -764,7 +769,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                                 border: Border.all(
                                   color: _onlyMyClasses
                                       ? (themeConfig.isDark
-                                            ? const Color(0xFF00E5FF)
+                                            ? const Color(0xFF38BDF8)
                                             : const Color(0xFFBAE6FD))
                                       : (themeConfig.isDark
                                             ? Colors.white.withValues(
@@ -778,7 +783,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                                 style: TextStyle(
                                   color: _onlyMyClasses
                                       ? (themeConfig.isDark
-                                            ? const Color(0xFF00E5FF)
+                                            ? const Color(0xFF38BDF8)
                                             : const Color(0xFF0284C7))
                                       : (themeConfig.isDark
                                             ? themeConfig.textSecondary
@@ -804,7 +809,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                                 color: !_onlyMyClasses
                                     ? (themeConfig.isDark
                                           ? const Color(
-                                              0xFF00E5FF,
+                                              0xFF38BDF8,
                                             ).withValues(alpha: 0.20)
                                           : const Color(0xFFE0F2FE))
                                     : (themeConfig.isDark
@@ -814,7 +819,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                                 border: Border.all(
                                   color: !_onlyMyClasses
                                       ? (themeConfig.isDark
-                                            ? const Color(0xFF00E5FF)
+                                            ? const Color(0xFF38BDF8)
                                             : const Color(0xFFBAE6FD))
                                       : (themeConfig.isDark
                                             ? Colors.white.withValues(
@@ -830,7 +835,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                                 style: TextStyle(
                                   color: !_onlyMyClasses
                                       ? (themeConfig.isDark
-                                            ? const Color(0xFF00E5FF)
+                                            ? const Color(0xFF38BDF8)
                                             : const Color(0xFF0284C7))
                                       : (themeConfig.isDark
                                             ? themeConfig.textSecondary
@@ -881,7 +886,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                                 LucideIcons.calendarX,
                                 size: 36,
                                 color: themeConfig.isDark
-                                    ? const Color(0xFF00E5FF)
+                                    ? const Color(0xFF38BDF8)
                                     : const Color(0xFF0284C7),
                               ),
                               const SizedBox(height: 10),
@@ -913,11 +918,11 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                                   ),
                                   style: OutlinedButton.styleFrom(
                                     foregroundColor: themeConfig.isDark
-                                        ? const Color(0xFF00E5FF)
+                                        ? const Color(0xFF38BDF8)
                                         : const Color(0xFF0284C7),
                                     side: BorderSide(
                                       color: themeConfig.isDark
-                                          ? const Color(0xFF00E5FF)
+                                          ? const Color(0xFF38BDF8)
                                           : const Color(0xFF0284C7),
                                     ),
                                     shape: RoundedRectangleBorder(
@@ -970,7 +975,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                                             colors: themeConfig.isDark
                                                 ? [
                                                     const Color(
-                                                      0xFF00E5FF,
+                                                      0xFF38BDF8,
                                                     ).withValues(alpha: 0.32),
                                                     const Color(
                                                       0xFF0284C7,
@@ -995,7 +1000,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                                     border: Border.all(
                                       color: isSel
                                           ? (themeConfig.isDark
-                                                ? const Color(0xFF00E5FF)
+                                                ? const Color(0xFF38BDF8)
                                                 : const Color(0xFF0284C7))
                                           : (themeConfig.isDark
                                                 ? Colors.white.withValues(
@@ -1010,7 +1015,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                                               color:
                                                   (themeConfig.isDark
                                                           ? const Color(
-                                                              0xFF00E5FF,
+                                                              0xFF38BDF8,
                                                             )
                                                           : const Color(
                                                               0xFF0284C7,
@@ -1057,7 +1062,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                                               color: isSel
                                                   ? (themeConfig.isDark
                                                         ? const Color(
-                                                            0xFF00E5FF,
+                                                            0xFF38BDF8,
                                                           )
                                                         : const Color(
                                                             0xFF0284C7,
@@ -1075,7 +1080,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                                               height: 8,
                                               decoration: BoxDecoration(
                                                 color: themeConfig.isDark
-                                                    ? const Color(0xFF00E5FF)
+                                                    ? const Color(0xFF38BDF8)
                                                     : const Color(0xFF0284C7),
                                                 shape: BoxShape.circle,
                                                 boxShadow: [
@@ -1083,7 +1088,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                                                     color:
                                                         (themeConfig.isDark
                                                                 ? const Color(
-                                                                    0xFF00E5FF,
+                                                                    0xFF38BDF8,
                                                                   )
                                                                 : const Color(
                                                                     0xFF0284C7,
@@ -1102,7 +1107,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                                       const SizedBox(height: 8),
                                       // Class title without truncation
                                       Text(
-                                        c.title,
+                                        c.localizedTitle(context.locale.languageCode),
                                         style: TextStyle(
                                           color: isSel
                                               ? (themeConfig.isDark
@@ -1123,7 +1128,10 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                                           if (c.lane.isNotEmpty) ...[
                                             Flexible(
                                               child: Text(
-                                                c.lane,
+                                                BranchConfig.translatePoolOrLane(
+                                                  c.lane,
+                                                  context.locale.languageCode,
+                                                ),
                                                 style: TextStyle(
                                                   color: isSel
                                                       ? (themeConfig.isDark
@@ -1150,7 +1158,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                                               color: isSel
                                                   ? (themeConfig.isDark
                                                         ? const Color(
-                                                            0xFF00E5FF,
+                                                            0xFF38BDF8,
                                                           ).withValues(
                                                             alpha: 0.22,
                                                           )
@@ -1171,7 +1179,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                                                 color: isSel
                                                     ? (themeConfig.isDark
                                                           ? const Color(
-                                                              0xFF00E5FF,
+                                                              0xFF38BDF8,
                                                             ).withValues(
                                                               alpha: 0.35,
                                                             )
@@ -1197,7 +1205,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                                                   color: isSel
                                                       ? (themeConfig.isDark
                                                             ? const Color(
-                                                                0xFF00E5FF,
+                                                                0xFF38BDF8,
                                                               )
                                                             : const Color(
                                                                 0xFF0284C7,
@@ -1212,7 +1220,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                                                     color: isSel
                                                         ? (themeConfig.isDark
                                                               ? const Color(
-                                                                  0xFF00E5FF,
+                                                                  0xFF38BDF8,
                                                                 )
                                                               : const Color(
                                                                   0xFF0284C7,
@@ -1329,7 +1337,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                                           ]
                                         : (themeConfig.isDark
                                               ? const [
-                                                  Color(0xFF00E5FF),
+                                                  Color(0xFF0EA5E9),
                                                   Color(0xFF0284C7),
                                                 ]
                                               : const [
@@ -1347,14 +1355,14 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                                                   ? Colors.black
                                                   : (themeConfig.isDark
                                                         ? const Color(
-                                                            0xFF00E5FF,
+                                                            0xFF38BDF8,
                                                           )
                                                         : const Color(
                                                             0xFF0284C7,
                                                           )))
                                               .withValues(
                                                 alpha: themeConfig.isDark
-                                                    ? 0.35
+                                                    ? 0.26
                                                     : 0.30,
                                               ),
                                       blurRadius: 18,
@@ -1623,7 +1631,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                                 shape: BoxShape.circle,
                                 color:
                                     (themeConfig.isDark
-                                            ? const Color(0xFF00E5FF)
+                                            ? const Color(0xFF38BDF8)
                                             : const Color(0xFF0284C7))
                                         .withValues(
                                           alpha: themeConfig.isDark
@@ -1633,7 +1641,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                                 border: Border.all(
                                   color:
                                       (themeConfig.isDark
-                                              ? const Color(0xFF00E5FF)
+                                              ? const Color(0xFF38BDF8)
                                               : const Color(0xFF0284C7))
                                           .withValues(
                                             alpha: themeConfig.isDark
@@ -1646,7 +1654,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                                 child: Icon(
                                   LucideIcons.users,
                                   color: themeConfig.isDark
-                                      ? const Color(0xFF00E5FF)
+                                      ? const Color(0xFF38BDF8)
                                       : const Color(0xFF0284C7),
                                   size: 28,
                                 ),
@@ -1708,9 +1716,9 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
         loading: () => Center(
           child: CircularProgressIndicator(color: themeConfig.accentPrimary),
         ),
-        error: (e, _) => Center(
+        error: (_, _) => Center(
           child: Text(
-            'coach.load_error'.tr(args: ['$e']),
+            'coach.load_error'.tr(args: ['common.retry'.tr()]),
             style: TextStyle(color: themeConfig.textPrimary),
           ),
         ),
@@ -1773,7 +1781,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                   colors: isPresent
                       ? [const Color(0xFF10B981), const Color(0xFF047857)]
                       : (themeConfig.isDark
-                            ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                            ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                             : const [Color(0xFF0284C7), Color(0xFF0369A1)]),
                 ),
                 boxShadow: [
@@ -1782,7 +1790,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                         (isPresent
                                 ? const Color(0xFF10B981)
                                 : (themeConfig.isDark
-                                      ? const Color(0xFF00E5FF)
+                                      ? const Color(0xFF38BDF8)
                                       : const Color(0xFF0284C7)))
                             .withValues(alpha: 0.3),
                     blurRadius: 10,
@@ -1840,7 +1848,7 @@ class _CoachJournalTabState extends ConsumerState<CoachJournalTab> {
                             '${child.currentAge ?? child.age} ${'common.years_short'.tr()}',
                             style: TextStyle(
                               color: themeConfig.isDark
-                                  ? const Color(0xFF00E5FF)
+                                  ? const Color(0xFF38BDF8)
                                   : const Color(0xFF0284C7),
                               fontSize: 11,
                               fontWeight: FontWeight.w700,

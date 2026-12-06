@@ -64,9 +64,13 @@ class ParentProfileTab extends ConsumerWidget {
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
-        title: Text(
-          'parent.my_profile'.tr(),
-          style: TextStyle(color: textColor, fontWeight: FontWeight.bold, fontSize: 21),
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            'parent.my_profile'.tr(),
+            style: TextStyle(color: textColor, fontWeight: FontWeight.bold, fontSize: 21),
+          ),
         ),
         automaticallyImplyLeading: false,
         backgroundColor: Colors.transparent,
@@ -93,7 +97,7 @@ class ParentProfileTab extends ConsumerWidget {
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: isDark
-                        ? const Color(0xFF00E5FF).withValues(alpha: 0.45)
+                        ? const Color(0xFF38BDF8).withValues(alpha: 0.45)
                         : Colors.white,
                     width: isDark ? 1.1 : 1.4,
                   ),
@@ -111,7 +115,7 @@ class ParentProfileTab extends ConsumerWidget {
                   padding: EdgeInsets.zero,
                   icon: Icon(
                     LucideIcons.bell,
-                    color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                    color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                     size: 18,
                   ),
                   onPressed: () => ParentNotificationsSheet.show(context),
@@ -294,7 +298,7 @@ class ParentProfileTab extends ConsumerWidget {
                   shape: BoxShape.circle,
                   gradient: LinearGradient(
                     colors: isDark
-                        ? [accentColor, Colors.blueAccent, Colors.cyanAccent]
+                        ? [accentColor, Colors.blueAccent, const Color(0xFF38BDF8)]
                         : [accentColor, const Color(0xFF0369A1), const Color(0xFF38BDF8)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
@@ -430,7 +434,7 @@ class ParentProfileTab extends ConsumerWidget {
                 gradient: LinearGradient(
                   colors: [
                     Colors.transparent,
-                    const Color(0xFF00E5FF).withValues(alpha: 0.20),
+                    const Color(0xFF38BDF8).withValues(alpha: 0.20),
                     Colors.transparent,
                   ],
                 ),
@@ -468,7 +472,7 @@ class ParentProfileTab extends ConsumerWidget {
                       end: Alignment.bottomCenter,
                       colors: [
                         Colors.transparent,
-                        const Color(0xFF00E5FF).withValues(alpha: 0.25),
+                        const Color(0xFF38BDF8).withValues(alpha: 0.25),
                         Colors.transparent,
                       ],
                     ),
@@ -482,7 +486,7 @@ class ParentProfileTab extends ConsumerWidget {
                   value: '+28',
                   unit: '°C',
                   label: 'parent.pool_water'.tr(),
-                  color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                  color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                   isDark: isDark,
                   textColor: textColor,
                   subColor: subColor,
@@ -497,7 +501,7 @@ class ParentProfileTab extends ConsumerWidget {
                           children: [
                             Icon(
                               LucideIcons.droplets,
-                              color: isDark ? const Color(0xFF00E5FF) : const Color(0xFFE0F2FE),
+                              color: isDark ? const Color(0xFF38BDF8) : const Color(0xFFE0F2FE),
                               size: 18,
                             ),
                             const SizedBox(width: 10),

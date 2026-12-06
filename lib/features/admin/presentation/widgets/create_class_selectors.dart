@@ -81,7 +81,7 @@ class CreateClassCoachDropdown extends StatelessWidget {
                       const Icon(LucideIcons.alertCircle, size: 15, color: Color(0xFFD97706)),
                       const SizedBox(width: 6),
                     ] else ...[
-                      Icon(LucideIcons.user, size: 14, color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)),
+                      Icon(LucideIcons.user, size: 14, color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)),
                       const SizedBox(width: 6),
                     ],
                     Flexible(
@@ -116,7 +116,7 @@ class CreateClassCoachDropdown extends StatelessWidget {
                     const Icon(LucideIcons.alertCircle, size: 16, color: Color(0xFFD97706)),
                     const SizedBox(width: 8),
                   ] else ...[
-                    Icon(LucideIcons.user, size: 15, color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)),
+                    Icon(LucideIcons.user, size: 15, color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)),
                     const SizedBox(width: 8),
                   ],
                   Expanded(
@@ -197,14 +197,14 @@ class CreateClassModeSelector extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                   border: isRecurring
                       ? Border.all(
-                          color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF38BDF8),
+                          color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF38BDF8),
                           width: 1.3,
                         )
                       : Border.all(color: Colors.transparent, width: 1.3),
                   boxShadow: isRecurring
                       ? [
                           BoxShadow(
-                            color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                            color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                                 .withValues(alpha: isDark ? 0.28 : 0.22),
                             blurRadius: 10,
                           ),
@@ -218,8 +218,8 @@ class CreateClassModeSelector extends StatelessWidget {
                       LucideIcons.users,
                       size: 15,
                       color: isRecurring
-                          ? (isDark ? const Color(0xFF00E5FF) : Colors.white)
-                          : (isDark ? const Color(0xFF00E5FF) : const Color(0xFF64748B)),
+                          ? (isDark ? const Color(0xFF38BDF8) : Colors.white)
+                          : (isDark ? const Color(0xFF38BDF8) : const Color(0xFF64748B)),
                     ),
                     const SizedBox(width: 6),
                     Text(
@@ -259,14 +259,14 @@ class CreateClassModeSelector extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                   border: !isRecurring
                       ? Border.all(
-                          color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF38BDF8),
+                          color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF38BDF8),
                           width: 1.3,
                         )
                       : Border.all(color: Colors.transparent, width: 1.3),
                   boxShadow: !isRecurring
                       ? [
                           BoxShadow(
-                            color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                            color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                                 .withValues(alpha: isDark ? 0.28 : 0.22),
                             blurRadius: 10,
                           ),
@@ -280,8 +280,8 @@ class CreateClassModeSelector extends StatelessWidget {
                       LucideIcons.calendar,
                       size: 15,
                       color: !isRecurring
-                          ? (isDark ? const Color(0xFF00E5FF) : Colors.white)
-                          : (isDark ? const Color(0xFF00E5FF) : const Color(0xFF64748B)),
+                          ? (isDark ? const Color(0xFF38BDF8) : Colors.white)
+                          : (isDark ? const Color(0xFF38BDF8) : const Color(0xFF64748B)),
                     ),
                     const SizedBox(width: 6),
                     Text(
@@ -350,7 +350,7 @@ class CreateClassWeekdaysSelector extends StatelessWidget {
             Text(
               '${'admin.selected_label'.tr()}: ${selectedWeekdays.length}',
               style: TextStyle(
-                color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
               ),
@@ -390,14 +390,14 @@ class CreateClassWeekdaysSelector extends StatelessWidget {
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: isSelected
-                            ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF38BDF8))
+                            ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF38BDF8))
                             : (isDark ? Colors.white.withValues(alpha: 0.16) : const Color(0xFFCBD5E1)),
                         width: isSelected ? 1.3 : 1,
                       ),
                       boxShadow: isSelected
                           ? [
                               BoxShadow(
-                                color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                                color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                                     .withValues(alpha: isDark ? 0.28 : 0.22),
                                 blurRadius: 8,
                                 offset: const Offset(0, 2),
@@ -497,14 +497,14 @@ class CreateClassDurationSelector extends StatelessWidget {
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
                         color: isSelected
-                            ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF38BDF8))
+                            ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF38BDF8))
                             : (isDark ? Colors.white.withValues(alpha: 0.16) : const Color(0xFFCBD5E1)),
                         width: isSelected ? 1.3 : 1,
                       ),
                       boxShadow: isSelected
                           ? [
                               BoxShadow(
-                                color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                                color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                                     .withValues(alpha: isDark ? 0.28 : 0.22),
                                 blurRadius: 8,
                                 offset: const Offset(0, 2),
@@ -535,7 +535,7 @@ class CreateClassDurationSelector extends StatelessWidget {
                           sub,
                           style: TextStyle(
                             color: isSelected
-                                ? (isDark ? const Color(0xFF00E5FF) : Colors.white.withValues(alpha: 0.90))
+                                ? (isDark ? const Color(0xFF38BDF8) : Colors.white.withValues(alpha: 0.90))
                                 : (isDark ? const Color(0xFFB0D4EC) : const Color(0xFF475569)),
                             fontSize: 10,
                             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
@@ -584,7 +584,7 @@ class CreateClassRecurringBanner extends StatelessWidget {
           colors: isDark
               ? [
                   Colors.white.withValues(alpha: 0.14),
-                  const Color(0xFF00E5FF).withValues(alpha: 0.15),
+                  const Color(0xFF38BDF8).withValues(alpha: 0.15),
                   const Color(0xFF0284C7).withValues(alpha: 0.20),
                 ]
               : [
@@ -596,13 +596,13 @@ class CreateClassRecurringBanner extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: isDark
-              ? const Color(0xFF00E5FF).withValues(alpha: 0.50)
+              ? const Color(0xFF38BDF8).withValues(alpha: 0.50)
               : const Color(0xFF38BDF8).withValues(alpha: 0.60),
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF00E5FF).withValues(alpha: isDark ? 0.18 : 0.10),
+            color: const Color(0xFF38BDF8).withValues(alpha: isDark ? 0.18 : 0.10),
             blurRadius: 16,
           ),
         ],
@@ -615,13 +615,13 @@ class CreateClassRecurringBanner extends StatelessWidget {
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: isDark
-                    ? const [Color(0xFF00E5FF), Color(0xFF0077B6)]
+                    ? const [Color(0xFF38BDF8), Color(0xFF0077B6)]
                     : const [Color(0xFF0284C7), Color(0xFF0369A1)],
               ),
               borderRadius: BorderRadius.circular(10),
               boxShadow: [
                 BoxShadow(
-                  color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                  color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                       .withValues(alpha: isDark ? 0.40 : 0.22),
                   blurRadius: 8,
                 ),
@@ -652,19 +652,19 @@ class CreateClassRecurringBanner extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
                         color: isDark
-                            ? const Color(0xFF00E5FF).withValues(alpha: 0.22)
+                            ? const Color(0xFF38BDF8).withValues(alpha: 0.22)
                             : const Color(0xFFBAE6FD).withValues(alpha: 0.50),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
                           color: isDark
-                              ? const Color(0xFF00E5FF).withValues(alpha: 0.5)
+                              ? const Color(0xFF38BDF8).withValues(alpha: 0.5)
                               : const Color(0xFF0284C7).withValues(alpha: 0.4),
                         ),
                       ),
                       child: Text(
                         countFormatted,
                         style: TextStyle(
-                          color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                          color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                           fontSize: 11.5,
                           fontWeight: FontWeight.w800,
                         ),
@@ -684,12 +684,12 @@ class CreateClassRecurringBanner extends StatelessWidget {
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
                             color: isDark
-                                ? const Color(0xFF00E5FF).withValues(alpha: 0.16)
+                                ? const Color(0xFF38BDF8).withValues(alpha: 0.16)
                                 : const Color(0xFFE0F2FE),
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
                               color: isDark
-                                  ? const Color(0xFF00E5FF).withValues(alpha: 0.40)
+                                  ? const Color(0xFF38BDF8).withValues(alpha: 0.40)
                                   : const Color(0xFF7DD3FC),
                             ),
                           ),
@@ -699,7 +699,7 @@ class CreateClassRecurringBanner extends StatelessWidget {
                               Icon(
                                 LucideIcons.clock,
                                 size: 11.5,
-                                color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                               ),
                               const SizedBox(width: 4),
                               Text(

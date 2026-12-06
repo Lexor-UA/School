@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -80,9 +79,7 @@ class _FamilyQrScannerDialogState extends State<FamilyQrScannerDialog> {
         color: Colors.transparent,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(28),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-            child: Container(
+          child: Container(
               width: size.width * 0.90,
               height: size.height * 0.70,
               constraints: const BoxConstraints(
@@ -90,17 +87,17 @@ class _FamilyQrScannerDialogState extends State<FamilyQrScannerDialog> {
                 maxHeight: 560,
               ),
               decoration: BoxDecoration(
-                color: const Color(0xFF0F1E32).withValues(alpha: 0.95),
+                color: const Color(0xFF0F1E32).withValues(alpha: 0.98),
                 borderRadius: BorderRadius.circular(28),
                 border: Border.all(
-                  color: const Color(0xFF00E5FF).withValues(alpha: 0.35),
+                  color: const Color(0xFF38BDF8).withValues(alpha: 0.35),
                   width: 1.5,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF00E5FF).withValues(alpha: 0.20),
-                    blurRadius: 24,
-                    spreadRadius: 2,
+                    color: const Color(0xFF38BDF8).withValues(alpha: 0.16),
+                    blurRadius: 20,
+                    spreadRadius: 1,
                   ),
                 ],
               ),
@@ -118,7 +115,7 @@ class _FamilyQrScannerDialogState extends State<FamilyQrScannerDialog> {
                               padding: const EdgeInsets.all(8),
                               decoration: BoxDecoration(
                                 gradient: const LinearGradient(
-                                  colors: [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                                  colors: [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                                 ),
                                 borderRadius: BorderRadius.circular(12),
                               ),
@@ -139,7 +136,7 @@ class _FamilyQrScannerDialogState extends State<FamilyQrScannerDialog> {
                                 Text(
                                   'family.connect_to_family'.tr(),
                                   style: const TextStyle(
-                                    color: Color(0xFF00E5FF),
+                                    color: Color(0xFF38BDF8),
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -154,7 +151,7 @@ class _FamilyQrScannerDialogState extends State<FamilyQrScannerDialog> {
                               IconButton(
                                 icon: Icon(
                                   _isTorchOn ? LucideIcons.zap : LucideIcons.zapOff,
-                                  color: _isTorchOn ? const Color(0xFF00E5FF) : Colors.white60,
+                                  color: _isTorchOn ? const Color(0xFF38BDF8) : Colors.white60,
                                   size: 20,
                                 ),
                                 onPressed: () {
@@ -214,7 +211,7 @@ class _FamilyQrScannerDialogState extends State<FamilyQrScannerDialog> {
                         ),
 
                         // Animated Target Reticle
-                        const _ScannerTargetReticle(),
+                        const RepaintBoundary(child: _ScannerTargetReticle()),
                       ],
                     ),
                   ),
@@ -225,7 +222,7 @@ class _FamilyQrScannerDialogState extends State<FamilyQrScannerDialog> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(LucideIcons.info, color: Color(0xFF00E5FF), size: 16),
+                        const Icon(LucideIcons.info, color: Color(0xFF38BDF8), size: 16),
                         const SizedBox(width: 8),
                         Flexible(
                           child: Text(
@@ -244,7 +241,6 @@ class _FamilyQrScannerDialogState extends State<FamilyQrScannerDialog> {
                 ],
               ),
             ),
-          ),
         ),
       ),
     );
@@ -313,16 +309,16 @@ class _ScannerTargetReticleState extends State<_ScannerTargetReticle> with Singl
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
                       colors: [
-                        Color(0x0000E5FF),
-                        Color(0xFF00E5FF),
+                        Color(0x0038BDF8),
+                        Color(0xFF38BDF8),
                         Color(0xFF10B981),
-                        Color(0xFF00E5FF),
-                        Color(0x0000E5FF),
+                        Color(0xFF38BDF8),
+                        Color(0x0038BDF8),
                       ],
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF00E5FF).withValues(alpha: 0.6),
+                        color: const Color(0xFF38BDF8).withValues(alpha: 0.5),
                         blurRadius: 8,
                         spreadRadius: 1,
                       ),
@@ -342,7 +338,7 @@ class _ReticleCornersPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = const Color(0xFF00E5FF)
+      ..color = const Color(0xFF38BDF8)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3.5
       ..strokeCap = StrokeCap.round;

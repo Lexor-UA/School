@@ -10,6 +10,7 @@ import 'package:swimming_school_app/features/auth/controllers/auth_controller.da
 import '../../controllers/coach_portal_providers.dart';
 import '../coach_dashboard.dart';
 import '../widgets/coach_swimmer_card.dart';
+import 'package:swimming_school_app/shared/widgets/premium_shimmer_skeleton.dart';
 
 class CoachSwimmersTab extends ConsumerStatefulWidget {
   const CoachSwimmersTab({super.key});
@@ -76,7 +77,7 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
                 ? LinearGradient(
                     colors: _isLight
                         ? const [Color(0xFF0284C7), Color(0xFF0369A1)]
-                        : const [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                        : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   )
@@ -91,8 +92,8 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
             boxShadow: isSelected
                 ? [
                     BoxShadow(
-                      color: (_isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
-                          .withValues(alpha: _isLight ? 0.24 : 0.45),
+                      color: (_isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8))
+                          .withValues(alpha: _isLight ? 0.24 : 0.28),
                       blurRadius: 14,
                       offset: const Offset(0, 2),
                     ),
@@ -147,7 +148,7 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
               ? LinearGradient(
                   colors: _isLight
                       ? const [Color(0xFF0284C7), Color(0xFF0369A1)]
-                      : const [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                      : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 )
@@ -165,8 +166,8 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
           boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: (_isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
-                        .withValues(alpha: _isLight ? 0.24 : 0.40),
+                    color: (_isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8))
+                        .withValues(alpha: _isLight ? 0.24 : 0.28),
                     blurRadius: 12,
                     offset: const Offset(0, 2),
                   ),
@@ -227,7 +228,7 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
                           gradient: LinearGradient(
                             colors: _isLight
                                 ? const [Color(0xFF0284C7), Color(0xFF0369A1)]
-                                : const [Color(0xFF00E5FF), Color(0xFF0077B6)],
+                                : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                           ),
@@ -238,8 +239,8 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: (_isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
-                                  .withValues(alpha: _isLight ? 0.24 : 0.40),
+                              color: (_isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8))
+                                  .withValues(alpha: _isLight ? 0.24 : 0.28),
                               blurRadius: 14,
                               offset: const Offset(0, 3),
                             ),
@@ -350,7 +351,7 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
                         isDense: true,
                         prefixIcon: Icon(
                           LucideIcons.search,
-                          color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF),
+                          color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8),
                           size: 18,
                         ),
                         prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 40),
@@ -358,7 +359,7 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
                             ? IconButton(
                                 icon: Icon(
                                   LucideIcons.x,
-                                  color: _isLight ? const Color(0xFF64748B) : const Color(0xFF00E5FF),
+                                  color: _isLight ? const Color(0xFF64748B) : const Color(0xFF38BDF8),
                                   size: 16,
                                 ),
                                 onPressed: () {
@@ -422,10 +423,12 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
 
     if (scheduleAsync.isLoading && allClasses.isEmpty) {
       return SliverFillRemaining(
-        child: Center(
-          child: CircularProgressIndicator(
-            color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF),
-          ),
+        hasScrollBody: false,
+        child: PremiumListSkeleton(
+          isDark: !_isLight,
+          itemCount: 4,
+          scrollable: false,
+          variant: SkeletonCardVariant.directory,
         ),
       );
     }
@@ -473,10 +476,12 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
     final directory = ref.watch(coachSwimmerDirectoryProvider);
     if (directory.isLoading && directory.allSwimmers.isEmpty) {
       return SliverFillRemaining(
-        child: Center(
-          child: CircularProgressIndicator(
-            color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF),
-          ),
+        hasScrollBody: false,
+        child: PremiumListSkeleton(
+          isDark: !_isLight,
+          itemCount: 4,
+          scrollable: false,
+          variant: SkeletonCardVariant.directory,
         ),
       );
     }
@@ -592,7 +597,7 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
                         gradient: LinearGradient(
                           colors: _isLight
                               ? const [Color(0xFF0284C7), Color(0xFF0369A1)]
-                              : const [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                              : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
@@ -602,8 +607,8 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: (_isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
-                                .withValues(alpha: _isLight ? 0.24 : 0.40),
+                            color: (_isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8))
+                                .withValues(alpha: _isLight ? 0.24 : 0.28),
                             blurRadius: 22,
                             offset: const Offset(0, 4),
                           ),
@@ -651,7 +656,7 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
                             gradient: LinearGradient(
                               colors: _isLight
                                   ? const [Color(0xFF0284C7), Color(0xFF0369A1)]
-                                  : const [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                                  : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
@@ -662,8 +667,8 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: (_isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
-                                    .withValues(alpha: _isLight ? 0.24 : 0.40),
+                                color: (_isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8))
+                                    .withValues(alpha: _isLight ? 0.24 : 0.28),
                                 blurRadius: 16,
                                 offset: const Offset(0, 3),
                               ),
@@ -702,7 +707,7 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
                         border: Border.all(
                           color: _isLight
                               ? const Color(0xFFBAE6FD)
-                              : const Color(0xFF00E5FF).withValues(alpha: 0.28),
+                              : const Color(0xFF38BDF8).withValues(alpha: 0.28),
                           width: 1.1,
                         ),
                         boxShadow: _isLight
@@ -720,7 +725,7 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
                           Icon(
                             LucideIcons.info,
                             size: 15,
-                            color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF),
+                            color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -753,10 +758,12 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
 
     if (scheduleAsync.isLoading && allClasses.isEmpty) {
       return SliverFillRemaining(
-        child: Center(
-          child: CircularProgressIndicator(
-            color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF),
-          ),
+        hasScrollBody: false,
+        child: PremiumListSkeleton(
+          isDark: !_isLight,
+          itemCount: 4,
+          scrollable: false,
+          variant: SkeletonCardVariant.directory,
         ),
       );
     }
@@ -857,10 +864,12 @@ class _CoachSwimmersTabState extends ConsumerState<CoachSwimmersTab> {
     final directory = ref.watch(coachSwimmerDirectoryProvider);
     if (directory.isLoading && directory.allSwimmers.isEmpty) {
       return SliverFillRemaining(
-        child: Center(
-          child: CircularProgressIndicator(
-            color: _isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF),
-          ),
+        hasScrollBody: false,
+        child: PremiumListSkeleton(
+          isDark: !_isLight,
+          itemCount: 4,
+          scrollable: false,
+          variant: SkeletonCardVariant.directory,
         ),
       );
     }

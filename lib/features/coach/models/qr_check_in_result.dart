@@ -16,6 +16,8 @@ class QrCheckInResult {
   final String? classTitle;
   final int? remainingClasses;
   final String? subId;
+  final bool queuedOffline;
+  final String? idempotencyKey;
 
   const QrCheckInResult({
     required this.status,
@@ -26,6 +28,8 @@ class QrCheckInResult {
     this.classTitle,
     this.remainingClasses,
     this.subId,
+    this.queuedOffline = false,
+    this.idempotencyKey,
   });
 
   String? get effectiveServiceName => subServiceName ?? serviceName;

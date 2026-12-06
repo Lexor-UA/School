@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -76,7 +75,7 @@ class SubscriptionFrontCard extends ConsumerWidget {
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
           color: isDark
-              ? const Color(0xFF00E5FF).withValues(alpha: 0.28)
+              ? const Color(0xFF38BDF8).withValues(alpha: 0.28)
               : Colors.white.withValues(alpha: 0.85),
           width: isDark ? 1.2 : 1.2,
         ),
@@ -93,7 +92,7 @@ class SubscriptionFrontCard extends ConsumerWidget {
                 BoxShadow(
                   color:
                       (isDark
-                              ? const Color(0xFF00E5FF)
+                              ? const Color(0xFF38BDF8)
                               : const Color(0xFF0EA5E9))
                           .withValues(alpha: isDark ? 0.10 : 0.05),
                   blurRadius: 16,
@@ -132,23 +131,16 @@ class SubscriptionFrontCard extends ConsumerWidget {
                           gradient: LinearGradient(
                             colors: [
                               Colors.white.withValues(alpha: 0.0),
-                              Colors.white.withValues(alpha: 0.0),
-                              Colors.white.withValues(alpha: 0.1),
-                              Colors.white.withValues(alpha: 0.0),
+                              Colors.white.withValues(alpha: 0.03),
+                              Colors.white.withValues(alpha: 0.09),
+                              Colors.white.withValues(alpha: 0.03),
                               Colors.white.withValues(alpha: 0.0),
                             ],
-                            stops: const [0.0, 0.4, 0.5, 0.6, 1.0],
+                            stops: const [0.0, 0.35, 0.5, 0.65, 1.0],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                           ),
                         ),
-                      )
-                      .animate(onPlay: (c) => c.repeat(reverse: true))
-                      .slide(
-                        begin: const Offset(-1.2, -1.2),
-                        end: const Offset(1.2, 1.2),
-                        duration: 3.seconds,
-                        curve: Curves.easeInOutSine,
                       ),
             ),
           ),
@@ -165,65 +157,83 @@ class SubscriptionFrontCard extends ConsumerWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: currentSub?.pendingApproval == true
-                              ? [
-                                  const Color(0xFFD97706),
-                                  const Color(0xFFF59E0B),
-                                ]
-                              : [Colors.cyan.shade600, Colors.cyan.shade400],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(12),
-                        boxShadow: [
-                          BoxShadow(
-                            color:
-                                (currentSub?.pendingApproval == true
-                                        ? Colors.amber
-                                        : Colors.cyan)
-                                    .withValues(alpha: 0.3),
-                            blurRadius: 12,
-                            offset: const Offset(0, 4),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
                           ),
-                        ],
-                      ),
-                      child: Text(
-                        currentSub == null
-                            ? 'subscription.inactive_badge'.tr().toUpperCase()
-                            : (currentSub?.pendingApproval == true
-                                  ? 'parent.payment_under_review_short'
-                                        .tr()
-                                        .toUpperCase()
-                                  : 'PREMIUM PASS'),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          letterSpacing: 2.0,
-                          fontWeight: FontWeight.w900,
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: currentSub?.pendingApproval == true
+                                  ? [
+                                      const Color(0xFFD97706),
+                                      const Color(0xFFF59E0B),
+                                    ]
+                                  : (currentSub?.isCurrentlyFrozen() == true
+                                        ? const [
+                                            Color(0xFF0284C7),
+                                            Color(0xFF38BDF8),
+                                          ]
+                                        : [Colors.cyan.shade600, Colors.cyan.shade400]),
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: [
+                              BoxShadow(
+                                color:
+                                    (currentSub?.pendingApproval == true
+                                            ? Colors.amber
+                                            : (currentSub?.isCurrentlyFrozen() == true
+                                                  ? const Color(0xFF38BDF8)
+                                                  : Colors.cyan))
+                                        .withValues(alpha: 0.3),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: Text(
+                            currentSub == null
+                                ? 'subscription.inactive_badge'.tr().toUpperCase()
+                                : (currentSub?.pendingApproval == true
+                                      ? 'parent.payment_under_review_short'
+                                            .tr()
+                                            .toUpperCase()
+                                      : (currentSub?.isCurrentlyFrozen() == true
+                                            ? 'freeze.card_frozen_badge'
+                                                  .tr()
+                                                  .toUpperCase()
+                                            : 'subscription.active_pass_badge'
+                                                  .tr()
+                                                  .toUpperCase())),
+                            maxLines: 1,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              letterSpacing: 2.0,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
                         ),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: Colors.white.withValues(alpha: 0.1),
                       ),
-                      child:
-                          const Icon(
-                                LucideIcons.radio,
-                                color: Colors.white70,
-                                size: 20,
-                              )
-                              .animate(onPlay: (c) => c.repeat(reverse: true))
-                              .fade(begin: 0.5, end: 1.0, duration: 1.seconds),
+                      child: const Icon(
+                        LucideIcons.radio,
+                        color: Colors.white70,
+                        size: 20,
+                      ),
                     ),
                   ],
                 ),
@@ -259,13 +269,13 @@ class SubscriptionFrontCard extends ConsumerWidget {
                                 borderRadius: BorderRadius.circular(20),
                                 gradient: const LinearGradient(
                                   colors: [
-                                    Color(0xFF00E5FF),
+                                    Color(0xFF0EA5E9),
                                     Color(0xFF0284C7),
                                   ],
                                 ),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: const Color(0xFF00E5FF)
+                                    color: const Color(0xFF38BDF8)
                                         .withValues(alpha: 0.35),
                                     blurRadius: 10,
                                     offset: const Offset(0, 2),

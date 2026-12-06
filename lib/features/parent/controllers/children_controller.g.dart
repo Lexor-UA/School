@@ -34,7 +34,7 @@ final class ChildrenControllerProvider
 }
 
 String _$childrenControllerHash() =>
-    r'6e309a5b17d6f035a0c3e1d4c060c09f63c574c5';
+    r'6855278ea5148160d7bba4443ef9f8ad2af93a2f';
 
 abstract class _$ChildrenController extends $StreamNotifier<List<Child>> {
   Stream<List<Child>> build();

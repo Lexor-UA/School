@@ -7,14 +7,35 @@ const {
 const crypto = require("crypto");
 
 const REGION = "europe-west1";
+const CORS_ALLOWLIST = [
+  "https://cityswim.app",
+  "https://www.cityswim.app",
+  "https://city-swim.web.app",
+  "https://city-swim.firebaseapp.com",
+  /^https?:\/\/localhost(:\d+)?$/,
+  /^https?:\/\/127\.0\.0\.1(:\d+)?$/,
+];
 const LEGACY_PASSWORD_SALT = "city_swim_salt_2026_x9";
 const PASSWORD_HASH_PREFIX = "sha256$";
+const SCRYPT_HASH_PREFIX = "scrypt$";
+const SCRYPT_PARAMS = { N: 16384, r: 8, p: 1, keylen: 64 };
+const MIN_PASSWORD_LENGTH = 8;
 const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
 const RATE_LIMIT_MAX_FAILURES = 10;
+const ACCOUNT_LOCKOUT_WINDOW_MS = 15 * 60 * 1000;
+const ACCOUNT_LOCKOUT_MAX_FAILURES = 12;
 
 function generateSaltHex(byteLength = 16) {
   return crypto.randomBytes(byteLength).toString("hex");
+}
+
+function generateSecureTemporaryPassword(length = 10) {
+  return crypto
+    .randomBytes(Math.max(8, length))
+    .toString("base64url")
+    .replace(/[^A-Za-z0-9]/g, "A")
+    .slice(0, Math.max(8, length));
 }
 
 function computeSaltedDigest(salt, cleanPassword) {
@@ -22,6 +43,21 @@ function computeSaltedDigest(salt, cleanPassword) {
     .createHash("sha256")
     .update(`${salt}:${cleanPassword}`, "utf8")
     .digest("hex");
+}
+
+function deriveScryptHex(
+  cleanPassword,
+  salt,
+  {
+    N = SCRYPT_PARAMS.N,
+    r = SCRYPT_PARAMS.r,
+    p = SCRYPT_PARAMS.p,
+    keylen = SCRYPT_PARAMS.keylen,
+  } = {}
+) {
+  return crypto
+    .scryptSync(cleanPassword, salt, keylen, { N, r, p })
+    .toString("hex");
 }
 
 function hashPassword(password, explicitSalt) {
@@ -33,8 +69,8 @@ function hashPassword(password, explicitSalt) {
     typeof explicitSalt === "string" && explicitSalt.trim().length > 0
       ? explicitSalt.trim()
       : generateSaltHex(16);
-  const digest = computeSaltedDigest(salt, clean);
-  return `${PASSWORD_HASH_PREFIX}${salt}$${digest}`;
+  const derivedHex = deriveScryptHex(clean, salt, SCRYPT_PARAMS);
+  return `${SCRYPT_HASH_PREFIX}${SCRYPT_PARAMS.N}$${SCRYPT_PARAMS.r}$${SCRYPT_PARAMS.p}$${salt}$${derivedHex}`;
 }
 
 function isLegacyHexHash(value) {
@@ -49,6 +85,29 @@ function isModernSaltedHash(value) {
   return parts.length === 3 && parts[1].length > 0 && isLegacyHexHash(parts[2]);
 }
 
+function isScryptHash(value) {
+  if (typeof value !== "string" || !value.startsWith(SCRYPT_HASH_PREFIX)) {
+    return false;
+  }
+  const parts = value.split("$");
+  if (parts.length !== 6) return false;
+  const n = Number(parts[1]);
+  const r = Number(parts[2]);
+  const p = Number(parts[3]);
+  const salt = parts[4];
+  const digest = parts[5];
+  return (
+    Number.isInteger(n) &&
+    n >= 1024 &&
+    Number.isInteger(r) &&
+    r >= 1 &&
+    Number.isInteger(p) &&
+    p >= 1 &&
+    salt.length >= 8 &&
+    /^[0-9a-fA-F]{64,}$/.test(digest)
+  );
+}
+
 function constantTimeStringEqual(a, b) {
   if (typeof a !== "string" || typeof b !== "string") return false;
   const bufA = Buffer.from(a, "utf8");
@@ -61,6 +120,25 @@ function verifyPassword(inputPassword, storedCredential) {
   const cleanInput = String(inputPassword || "").trim();
   const cleanStored = String(storedCredential || "").trim();
   if (!cleanInput || !cleanStored) return false;
+
+  if (isScryptHash(cleanStored)) {
+    if (cleanInput === cleanStored) return false;
+    const parts = cleanStored.split("$");
+    const N = Number(parts[1]);
+    const r = Number(parts[2]);
+    const p = Number(parts[3]);
+    const salt = parts[4];
+    const expectedDigest = parts[5].toLowerCase();
+    const keylen = Math.floor(expectedDigest.length / 2);
+    if (keylen < 32) return false;
+    const actualDigest = deriveScryptHex(cleanInput, salt, {
+      N,
+      r,
+      p,
+      keylen,
+    }).toLowerCase();
+    return constantTimeStringEqual(actualDigest, expectedDigest);
+  }
 
   if (isModernSaltedHash(cleanStored)) {
     if (cleanInput === cleanStored) return false;
@@ -80,12 +158,12 @@ function verifyPassword(inputPassword, storedCredential) {
     return constantTimeStringEqual(actualLegacy, cleanStored.toLowerCase());
   }
 
-  return constantTimeStringEqual(cleanInput, cleanStored);
+  return false;
 }
 
 function needsPasswordRehash(storedCredential) {
   if (!storedCredential || typeof storedCredential !== "string") return true;
-  return !isModernSaltedHash(storedCredential.trim());
+  return !isScryptHash(storedCredential.trim());
 }
 
 function generateBase32Secret(length = 32) {
@@ -139,30 +217,31 @@ function generateHotpCode(base32Secret, counter, digits = 6) {
   return String(binary % mod).padStart(digits, "0");
 }
 
-function verifyTotpCode(
+function findMatchedTotpStep(
   inputCode,
   base32Secret,
   { nowMs = Date.now(), window = 1, periodSeconds = 30, digits = 6 } = {}
 ) {
   const cleanCode = String(inputCode || "").replace(/\D/g, "");
-  if (cleanCode.length !== digits) return false;
+  if (cleanCode.length !== digits) return null;
   const cleanSecret = String(base32Secret || "")
     .replace(/[^A-Za-z2-7]/g, "")
     .toUpperCase();
-  if (!cleanSecret) return false;
+  if (!cleanSecret) return null;
 
   const currentCounter = Math.floor(nowMs / 1000 / periodSeconds);
   for (let offset = -window; offset <= window; offset++) {
-    const candidate = generateHotpCode(
-      cleanSecret,
-      currentCounter + offset,
-      digits
-    );
+    const step = currentCounter + offset;
+    const candidate = generateHotpCode(cleanSecret, step, digits);
     if (candidate && constantTimeStringEqual(cleanCode, candidate)) {
-      return true;
+      return step;
     }
   }
-  return false;
+  return null;
+}
+
+function verifyTotpCode(inputCode, base32Secret, options = {}) {
+  return findMatchedTotpStep(inputCode, base32Secret, options) !== null;
 }
 
 function buildOtpAuthUri({
@@ -563,10 +642,12 @@ function canAutoMergeByUnverifiedPhone(candidateData, currentUserEmail) {
   const normalizedCurrentEmail = String(currentUserEmail || "")
     .trim()
     .toLowerCase();
-  if (existingEmail.length > 0 && existingEmail !== normalizedCurrentEmail) {
+  const isTechnicalPlaceholder =
+    existingEmail.startsWith("client.") && existingEmail.endsWith("@cityswim.app");
+  if (!existingEmail || isTechnicalPlaceholder) {
     return false;
   }
-  return true;
+  return normalizedCurrentEmail.length > 0 && existingEmail === normalizedCurrentEmail;
 }
 
 function isTrustedVerifiedTokenForEmailMerge(decodedToken) {
@@ -576,25 +657,67 @@ function isTrustedVerifiedTokenForEmailMerge(decodedToken) {
   return provider === "google.com" || provider === "apple.com";
 }
 
+function isPrivateOrLoopbackIp(ipStr) {
+  const clean = String(ipStr || "").trim().toLowerCase();
+  return (
+    !clean ||
+    clean === "::1" ||
+    clean.startsWith("127.") ||
+    clean.startsWith("10.") ||
+    clean.startsWith("192.168.") ||
+    clean.startsWith("fc") ||
+    clean.startsWith("fd") ||
+    clean === "unknown"
+  );
+}
+
 function extractClientIp(req) {
+  // Prefer req.ip (when proxy-aware) or the rightmost non-internal XFF hop appended by Cloud Run / GFE,
+  // avoiding client-spoofed leftmost entries in X-Forwarded-For.
   const xff = String(req.headers?.["x-forwarded-for"] || "");
   if (xff) {
-    return xff.split(",")[0].trim();
+    const parts = xff
+      .split(",")
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0 && s.length <= 64);
+    for (let i = parts.length - 1; i >= 0; i--) {
+      if (!isPrivateOrLoopbackIp(parts[i])) {
+        return parts[i];
+      }
+    }
+    if (parts.length > 0) {
+      return parts[parts.length - 1];
+    }
   }
-  return String(req.ip || "unknown");
+  const directIp = String(req.ip || req.socket?.remoteAddress || "").trim();
+  return directIp || "unknown";
+}
+
+function rateLimitDocId(prefix, rawKey) {
+  return crypto
+    .createHash("sha256")
+    .update(`${prefix}:${String(rawKey || "").toLowerCase()}`, "utf8")
+    .digest("hex")
+    .slice(0, 40);
 }
 
 async function checkRateLimit(db, ip, loginKey) {
-  const bucketHash = crypto
-    .createHash("sha256")
-    .update(`${ip}:${String(loginKey || "").toLowerCase()}`, "utf8")
-    .digest("hex")
-    .slice(0, 40);
-  const ref = db.collection("auth_rate_limits").doc(bucketHash);
-  const snap = await ref.get();
+  const cleanLogin = String(loginKey || "").trim().toLowerCase();
+  const ipRef = db
+    .collection("auth_rate_limits")
+    .doc(rateLimitDocId("ip", `${ip}:${cleanLogin}`));
+  const acctRef = cleanLogin
+    ? db.collection("auth_rate_limits").doc(rateLimitDocId("acct", cleanLogin))
+    : null;
+
   const now = Date.now();
-  if (snap.exists) {
-    const data = snap.data() || {};
+  const [ipSnap, acctSnap] = await Promise.all([
+    ipRef.get(),
+    acctRef ? acctRef.get() : Promise.resolve(null),
+  ]);
+
+  if (ipSnap.exists) {
+    const data = ipSnap.data() || {};
     const windowStart = Number(data.windowStartMs || 0);
     const failures = Number(data.failures || 0);
     if (now - windowStart < RATE_LIMIT_WINDOW_MS && failures >= RATE_LIMIT_MAX_FAILURES) {
@@ -605,10 +728,27 @@ async function checkRateLimit(db, ip, loginKey) {
       throw err;
     }
   }
-  return ref;
+
+  if (acctSnap && acctSnap.exists) {
+    const data = acctSnap.data() || {};
+    const windowStart = Number(data.windowStartMs || 0);
+    const failures = Number(data.failures || 0);
+    if (
+      now - windowStart < ACCOUNT_LOCKOUT_WINDOW_MS &&
+      failures >= ACCOUNT_LOCKOUT_MAX_FAILURES
+    ) {
+      const err = new Error(
+        "Акаунт тимчасово заблоковано через перевищення ліміту невдалих спроб. Спробуйте пізніше."
+      );
+      err.statusCode = 429;
+      throw err;
+    }
+  }
+
+  return { ipRef, acctRef };
 }
 
-async function recordAuthFailure(rateRef) {
+async function incrementRateBucket(rateRef, windowMs) {
   if (!rateRef) return;
   const db = rateRef.firestore;
   const now = Date.now();
@@ -624,7 +764,7 @@ async function recordAuthFailure(rateRef) {
     }
     const data = snap.data() || {};
     const windowStart = Number(data.windowStartMs || 0);
-    if (now - windowStart >= RATE_LIMIT_WINDOW_MS) {
+    if (now - windowStart >= windowMs) {
       tx.set(rateRef, {
         failures: 1,
         windowStartMs: now,
@@ -639,9 +779,28 @@ async function recordAuthFailure(rateRef) {
   });
 }
 
-async function clearAuthFailures(rateRef) {
-  if (!rateRef) return;
-  await rateRef.delete().catch(() => {});
+async function recordAuthFailure(rateRefs) {
+  if (!rateRefs) return;
+  if (rateRefs.ipRef || rateRefs.acctRef) {
+    await Promise.all([
+      incrementRateBucket(rateRefs.ipRef, RATE_LIMIT_WINDOW_MS),
+      incrementRateBucket(rateRefs.acctRef, ACCOUNT_LOCKOUT_WINDOW_MS),
+    ]);
+    return;
+  }
+  await incrementRateBucket(rateRefs, RATE_LIMIT_WINDOW_MS);
+}
+
+async function clearAuthFailures(rateRefs) {
+  if (!rateRefs) return;
+  if (rateRefs.ipRef || rateRefs.acctRef) {
+    await Promise.all([
+      rateRefs.ipRef ? rateRefs.ipRef.delete().catch(() => {}) : Promise.resolve(),
+      rateRefs.acctRef ? rateRefs.acctRef.delete().catch(() => {}) : Promise.resolve(),
+    ]);
+    return;
+  }
+  await rateRefs.delete().catch(() => {});
 }
 
 async function loadAndMigrateSecret(db, userId, userDocData, coachDocData) {
@@ -677,11 +836,13 @@ async function loadAndMigrateSecret(db, userId, userDocData, coachDocData) {
 
   let needsMigrationWrite = false;
   if (!passwordHash && legacyPassword) {
-    passwordHash = isModernSaltedHash(legacyPassword)
+    passwordHash = isScryptHash(legacyPassword)
       ? legacyPassword
-      : isLegacyHexHash(legacyPassword)
+      : isModernSaltedHash(legacyPassword)
         ? legacyPassword
-        : hashPassword(legacyPassword);
+        : isLegacyHexHash(legacyPassword)
+          ? legacyPassword
+          : hashPassword(legacyPassword);
     needsMigrationWrite = true;
   }
   if (!totpSecret && legacyTotpSecret) {
@@ -732,7 +893,14 @@ async function loadAndMigrateSecret(db, userId, userDocData, coachDocData) {
     await batch.commit();
   }
 
-  return { passwordHash, totpSecret, totpEnabled, secretRef };
+  const lastUsedTotpStep = Number(secretData.lastUsedTotpStep || 0);
+  return {
+    passwordHash,
+    totpSecret,
+    totpEnabled,
+    lastUsedTotpStep,
+    secretRef,
+  };
 }
 
 function buildRoleClaims(docId, userData, roleFallback = "parent") {
@@ -928,7 +1096,7 @@ async function verifyBearerCaller(req, db, adminAuth) {
   }
   let decoded;
   try {
-    decoded = await adminAuth.verifyIdToken(idToken);
+    decoded = await adminAuth.verifyIdToken(idToken, true);
   } catch (_) {
     const err = new Error("Сесія недійсна або застаріла. Увійдіть повторно.");
     err.statusCode = 401;
@@ -1174,7 +1342,7 @@ async function migrateLinkedClientDocuments(db, oldUserId, newUserId, oldUserDat
 }
 
 const authGateway = onRequest(
-  { region: REGION, cors: true, invoker: "public" },
+  { region: REGION, cors: CORS_ALLOWLIST, invoker: "public" },
   async (req, res) => {
     if (req.method !== "POST") {
       res.status(405).json({ ok: false, error: "Method Not Allowed" });
@@ -1206,7 +1374,7 @@ const authGateway = onRequest(
           await recordAuthFailure(rateRef);
           res.status(401).json({
             ok: false,
-            error: `Співробітника з логіном "${body.login}" не знайдено або невірний пароль`,
+            error: "Невірний логін або пароль",
           });
           return;
         }
@@ -1224,7 +1392,7 @@ const authGateway = onRequest(
           !verifyPassword(password, secretState.passwordHash)
         ) {
           await recordAuthFailure(rateRef);
-          res.status(401).json({ ok: false, error: "Невірний пароль" });
+          res.status(401).json({ ok: false, error: "Невірний логін або пароль" });
           return;
         }
 
@@ -1289,15 +1457,40 @@ const authGateway = onRequest(
           userData,
           coachData
         );
-        if (
-          !secretState.totpEnabled ||
-          !secretState.totpSecret ||
-          !verifyTotpCode(totpCode, secretState.totpSecret)
-        ) {
+        const matchedStep = secretState.totpEnabled && secretState.totpSecret
+          ? findMatchedTotpStep(totpCode, secretState.totpSecret)
+          : null;
+        if (matchedStep === null) {
           await recordAuthFailure(rateRef);
           res.status(401).json({
             ok: false,
-            error: "Невірний або неактивований код Google Authenticator",
+            error: "Невірний логін або код Google Authenticator",
+          });
+          return;
+        }
+
+        // Prevent TOTP code replay within the 90s validity window
+        const replayCheck = await db.runTransaction(async (tx) => {
+          const freshSnap = await tx.get(secretState.secretRef);
+          const lastUsedStep = Number(freshSnap.data()?.lastUsedTotpStep || 0);
+          if (matchedStep <= lastUsedStep) {
+            return false;
+          }
+          tx.set(
+            secretState.secretRef,
+            {
+              lastUsedTotpStep: matchedStep,
+              updatedAt: FieldValue.serverTimestamp(),
+            },
+            { merge: true }
+          );
+          return true;
+        });
+        if (!replayCheck) {
+          await recordAuthFailure(rateRef);
+          res.status(401).json({
+            ok: false,
+            error: "Цей одноразовий код вже використано. Дочекайтеся нового коду.",
           });
           return;
         }
@@ -1395,7 +1588,7 @@ const authGateway = onRequest(
           await recordAuthFailure(rateRef);
           res.status(401).json({
             ok: false,
-            error: `Клієнта з логіном "${rawLogin}" не знайдено або невірний пароль`,
+            error: "Невірний логін або пароль",
           });
           return;
         }
@@ -1405,9 +1598,9 @@ const authGateway = onRequest(
         const roleLower = String(userData.role || "parent").toLowerCase();
         if (["owner", "superadmin", "admin", "coach"].includes(roleLower)) {
           await recordAuthFailure(rateRef);
-          res.status(403).json({
+          res.status(401).json({
             ok: false,
-            error: "Для входу персоналу скористайтесь службовим входом",
+            error: "Невірний логін або пароль",
           });
           return;
         }
@@ -1432,7 +1625,7 @@ const authGateway = onRequest(
           !verifyPassword(password, secretState.passwordHash)
         ) {
           await recordAuthFailure(rateRef);
-          res.status(401).json({ ok: false, error: "Невірний пароль" });
+          res.status(401).json({ ok: false, error: "Невірний логін або пароль" });
           return;
         }
 
@@ -1502,8 +1695,9 @@ const authGateway = onRequest(
         const hasSubsUnderNewUid = !existingSubsSnap.empty;
 
         let foundOldUserId = null;
+        let claimableProfileFound = false;
         if (!userSnap.exists || !hasSubsUnderNewUid) {
-          // Safe email merge ONLY when Firebase token proves email ownership!
+          // 1. Safe email merge ONLY when Firebase token proves email ownership!
           if (email && isTrustedVerifiedTokenForEmailMerge(caller.decoded)) {
             const emailSnap = await db
               .collection("users")
@@ -1520,10 +1714,18 @@ const authGateway = onRequest(
             }
           }
 
-          // Safe phone merge ONLY for unlinked admin-created parent cards without an email
-          const phoneDigits = normalizePhoneDigits(phone);
-          if (!foundOldUserId && phoneDigits.length >= 9) {
-            const last9 = phoneDigits.slice(-9);
+          // 2. Phone merge ONLY when phone is cryptographically verified by Firebase Auth token (`decoded.phone_number`),
+          // or verified same-email match. Otherwise signal `claimableProfileFound` so user completes Variant A credential verification!
+          const verifiedTokenPhoneDigits = normalizePhoneDigits(
+            caller.decoded?.phone_number || ""
+          );
+          const unverifiedPhoneDigits = normalizePhoneDigits(phone);
+          const lookupDigits =
+            verifiedTokenPhoneDigits.length >= 9
+              ? verifiedTokenPhoneDigits
+              : unverifiedPhoneDigits;
+          if (!foundOldUserId && lookupDigits.length >= 9) {
+            const last9 = lookupDigits.slice(-9);
             const parentsSnap = await db
               .collection("users")
               .where("role", "==", "parent")
@@ -1531,14 +1733,18 @@ const authGateway = onRequest(
             for (const doc of parentsSnap.docs) {
               if (doc.id === uid) continue;
               const d = doc.data() || {};
+              if (d.mergedInto != null) continue;
               const candDigits = normalizePhoneDigits(d.phone);
-              if (
-                candDigits.length >= 9 &&
-                candDigits.endsWith(last9) &&
-                canAutoMergeByUnverifiedPhone(d, email)
-              ) {
-                foundOldUserId = doc.id;
-                mergedData = { ...d, ...mergedData };
+              if (candDigits.length >= 9 && candDigits.endsWith(last9)) {
+                const isVerifiedPhoneMatch = verifiedTokenPhoneDigits.length >= 9;
+                const isVerifiedSameEmail = canAutoMergeByUnverifiedPhone(d, email);
+                if (isVerifiedPhoneMatch || isVerifiedSameEmail) {
+                  foundOldUserId = doc.id;
+                  mergedData = { ...d, ...mergedData };
+                } else {
+                  // Card exists for this phone number, require Variant A credential proof (`claimExistingClientProfile`)
+                  claimableProfileFound = true;
+                }
                 break;
               }
             }
@@ -1696,8 +1902,161 @@ const authGateway = onRequest(
           ok: true,
           claims,
           mergedFrom: foundOldUserId,
+          claimableProfileFound,
           childrenSaved: true,
           user: sanitizeUserPayload(uid, safeUserData),
+        });
+        return;
+      }
+
+      if (action === "claimExistingClientProfile") {
+        const caller = await verifyBearerCaller(req, db, adminAuth);
+        if (caller.decoded?.recoveryOnly === true || caller.role !== "parent") {
+          res.status(403).json({
+            ok: false,
+            error: "Прив'язка клієнтської картки доступна лише авторизованим клієнтам",
+          });
+          return;
+        }
+
+        const rawLogin = String(body.login || "").trim();
+        const login = rawLogin.toLowerCase();
+        const password = String(body.password || "").trim();
+        if (!login || !password) {
+          res.status(400).json({
+            ok: false,
+            error: "Введіть логін (або телефон) та пароль картки клієнта",
+          });
+          return;
+        }
+
+        const rateRef = await checkRateLimit(db, ip, `claim:${login}`);
+        const usersCol = db.collection("users");
+        let matchedDoc = null;
+
+        const byLogin = await usersCol.where("loginId", "==", login).limit(5).get();
+        matchedDoc = pickBestClientDoc(byLogin.docs);
+
+        const digits = normalizePhoneDigits(rawLogin);
+        if (!matchedDoc && digits.length >= 3) {
+          const exactPhoneVariants = buildExactPhoneLookupVariants(rawLogin);
+          if (exactPhoneVariants.length > 0) {
+            const byExactPhone = await usersCol
+              .where("phone", "in", exactPhoneVariants)
+              .limit(5)
+              .get();
+            matchedDoc = pickBestClientDoc(byExactPhone.docs);
+          }
+        }
+
+        if (!matchedDoc && digits.length >= 9) {
+          const last9 = digits.slice(-9);
+          const parentsSnap = await usersCol
+            .where("role", "==", "parent")
+            .get();
+          const candidates = parentsSnap.docs.filter((d) => {
+            const data = d.data() || {};
+            if (d.id === caller.uid || data.mergedInto != null) return false;
+            const pDigits = normalizePhoneDigits(data.phone);
+            return pDigits.length >= 9 && pDigits.endsWith(last9);
+          });
+          if (candidates.length === 1) {
+            matchedDoc = candidates[0];
+          }
+        }
+
+        if (!matchedDoc || matchedDoc.id === caller.uid) {
+          await recordAuthFailure(rateRef);
+          res.status(401).json({
+            ok: false,
+            error: "Невірний логін або пароль картки клієнта",
+          });
+          return;
+        }
+
+        const targetData = matchedDoc.data() || {};
+        const targetRoleLower = String(targetData.role || "parent").toLowerCase();
+        if (targetRoleLower !== "parent" || targetData.mergedInto != null) {
+          await recordAuthFailure(rateRef);
+          res.status(401).json({
+            ok: false,
+            error: "Невірний логін або пароль картки клієнта",
+          });
+          return;
+        }
+
+        const secretState = await loadAndMigrateSecret(
+          db,
+          matchedDoc.id,
+          targetData,
+          null
+        );
+        if (
+          !secretState.passwordHash ||
+          !verifyPassword(password, secretState.passwordHash)
+        ) {
+          await recordAuthFailure(rateRef);
+          res.status(401).json({
+            ok: false,
+            error: "Невірний логін або пароль картки клієнта",
+          });
+          return;
+        }
+
+        await clearAuthFailures(rateRef);
+        const callerSnap = await usersCol.doc(caller.uid).get();
+        const callerDocData = callerSnap.exists ? callerSnap.data() || {} : {};
+        const callerEmail = String(
+          caller.decoded.email || callerDocData.email || ""
+        )
+          .trim()
+          .toLowerCase();
+        const mergedData = {
+          ...callerDocData,
+          ...targetData,
+          id: caller.uid,
+          role: "parent",
+          ...(callerEmail ? { email: callerEmail } : {}),
+          ...(caller.decoded.picture && !targetData.avatarUrl
+            ? { avatarUrl: caller.decoded.picture }
+            : {}),
+          onboardingCompleted: true,
+          mergedFrom: matchedDoc.id,
+          updatedAt: FieldValue.serverTimestamp(),
+        };
+        delete mergedData.password;
+        delete mergedData.totpSecret;
+        delete mergedData.mergedInto;
+
+        await migrateLinkedClientDocuments(db, matchedDoc.id, caller.uid, mergedData);
+        await usersCol.doc(caller.uid).set(
+          {
+            ...mergedData,
+            password: FieldValue.delete(),
+            totpSecret: FieldValue.delete(),
+            mergedInto: FieldValue.delete(),
+          },
+          { merge: true }
+        );
+        if (needsPasswordRehash(secretState.passwordHash)) {
+          await db.collection("user_secrets").doc(caller.uid).set(
+            {
+              userId: caller.uid,
+              passwordHash: hashPassword(password),
+              updatedAt: FieldValue.serverTimestamp(),
+            },
+            { merge: true }
+          );
+        }
+
+        const claims = buildRoleClaims(caller.uid, mergedData, "parent");
+        await adminAuth.setCustomUserClaims(caller.uid, claims);
+
+        res.status(200).json({
+          ok: true,
+          claims,
+          mergedFrom: matchedDoc.id,
+          user: sanitizeUserPayload(caller.uid, mergedData),
         });
         return;
       }
@@ -1724,19 +2083,36 @@ const authGateway = onRequest(
         const targetRef = db.collection("users").doc(targetUserId);
         const targetSnap = await targetRef.get();
         const existingTarget = targetSnap.exists ? targetSnap.data() || {} : {};
-        const effectiveTargetRole =
-          String(existingTarget.role || targetRole || "parent").toLowerCase();
-        const effectiveTargetBranch =
-          targetBranchId || String(existingTarget.branchId || "").trim();
-
-        // Authorization checks
+        const authoritativeRole = String(
+          existingTarget.role || caller.role || "parent"
+        ).toLowerCase();
+        const existingTargetBranch = String(existingTarget.branchId || "").trim();
         const isSelf = caller.uid === targetUserId;
         const isOwnerOrSuper =
           caller.role === "owner" || caller.role === "superAdmin";
+        const isSelfPrivilegedManager =
+          isSelf && (caller.role === "owner" || caller.role === "superAdmin");
+
+        // Block any self-elevation via client-supplied targetRole / branchId / branchIds
+        const effectiveTargetRole = targetSnap.exists
+          ? authoritativeRole
+          : isOwnerOrSuper && targetRole
+            ? targetRole
+            : caller.role === "admin" && targetRole === "coach"
+              ? "coach"
+              : "parent";
+        const effectiveTargetBranch =
+          isOwnerOrSuper || caller.role === "admin"
+            ? targetBranchId || existingTargetBranch
+            : existingTargetBranch;
+
+        // Authorization checks
         const isAllowedBranchAdmin =
           caller.role === "admin" &&
           ["parent", "coach"].includes(effectiveTargetRole) &&
-          callerManagesBranch(caller, effectiveTargetBranch);
+          (!existingTarget.role || ["parent", "coach"].includes(authoritativeRole)) &&
+          callerManagesBranch(caller, existingTargetBranch || effectiveTargetBranch) &&
+          (!targetBranchId || callerManagesBranch(caller, targetBranchId));
 
         if (!isOwnerOrSuper && !isAllowedBranchAdmin && !isSelf) {
           res.status(403).json({
@@ -1746,12 +2122,38 @@ const authGateway = onRequest(
           return;
         }
 
-        if (isSelf && !isOwnerOrSuper && !isAllowedBranchAdmin && newLoginId) {
-          // Non-staff self-update cannot hijack someone else's loginId
+        // Only superAdmin may create or update owner/superAdmin credentials for other accounts
+        if (
+          !isSelfPrivilegedManager &&
+          ["superadmin", "owner"].includes(effectiveTargetRole) &&
+          caller.role !== "superAdmin"
+        ) {
+          res.status(403).json({
+            ok: false,
+            error: "Керування правами Owner / SuperAdmin доступне лише SuperAdmin",
+          });
+          return;
+        }
+
+        // Enforce password minimum length (8+ chars) for any new/updated password
+        const hasRealPasswordUpdate =
+          Boolean(newPassword) && newPassword !== "••••••";
+        if (hasRealPasswordUpdate && newPassword.length < MIN_PASSWORD_LENGTH) {
+          res.status(400).json({
+            ok: false,
+            error: `Пароль має містити щонайменше ${MIN_PASSWORD_LENGTH} символів`,
+          });
+          return;
+        }
+
+        const allowLoginChange = isOwnerOrSuper || isAllowedBranchAdmin;
+        const effectiveNewLoginId = allowLoginChange ? newLoginId : null;
+
+        if (!allowLoginChange && newLoginId) {
           const curLogin = String(existingTarget.loginId || "")
             .trim()
             .toLowerCase();
-          if (curLogin && curLogin !== newLoginId) {
+          if (curLogin !== newLoginId) {
             res.status(403).json({
               ok: false,
               error: "Зміна логіна доступна лише адміністратору",
@@ -1760,16 +2162,16 @@ const authGateway = onRequest(
           }
         }
 
-        if (newLoginId) {
+        if (effectiveNewLoginId) {
           const dupSnap = await db
             .collection("users")
-            .where("loginId", "==", newLoginId)
+            .where("loginId", "==", effectiveNewLoginId)
             .get();
           const conflict = dupSnap.docs.some((d) => d.id !== targetUserId);
           if (conflict) {
             res.status(409).json({
               ok: false,
-              error: `Логін "${newLoginId}" вже зайнятий іншим користувачем`,
+              error: `Логін "${effectiveNewLoginId}" вже зайнятий іншим користувачем`,
             });
             return;
           }
@@ -1779,7 +2181,7 @@ const authGateway = onRequest(
           userId: targetUserId,
           updatedAt: FieldValue.serverTimestamp(),
         };
-        if (newPassword && newPassword !== "••••••") {
+        if (hasRealPasswordUpdate) {
           secretUpdates.passwordHash = hashPassword(newPassword);
         }
 
@@ -1795,8 +2197,8 @@ const authGateway = onRequest(
           totpSecret: FieldValue.delete(),
           updatedAt: FieldValue.serverTimestamp(),
         };
-        if (newLoginId) {
-          userUpdates.loginId = newLoginId;
+        if (effectiveNewLoginId) {
+          userUpdates.loginId = effectiveNewLoginId;
         }
         batch.set(targetRef, userUpdates, { merge: true });
 
@@ -1804,9 +2206,13 @@ const authGateway = onRequest(
           const coachUpdates = {
             password: FieldValue.delete(),
             totpSecret: FieldValue.delete(),
+            loginId: FieldValue.delete(),
+            phone: FieldValue.delete(),
+            rateGroup: FieldValue.delete(),
+            rateIndividual: FieldValue.delete(),
+            rateSplit: FieldValue.delete(),
             updatedAt: FieldValue.serverTimestamp(),
           };
-          if (newLoginId) coachUpdates.loginId = newLoginId;
           batch.set(
             db.collection("coaches").doc(targetUserId),
             coachUpdates,
@@ -1816,21 +2222,26 @@ const authGateway = onRequest(
 
         await batch.commit();
 
-        // Refresh custom claims if Auth user already exists
+        // Refresh custom claims strictly from server-verified authoritative data (NEVER raw client body on isSelf)
         try {
           await adminAuth.getUser(targetUserId);
           const mergedForClaims = {
             ...existingTarget,
-            ...(targetBranchId ? { branchId: targetBranchId } : {}),
-            ...(Array.isArray(body.branchIds)
+            ...(isOwnerOrSuper && targetBranchId
+              ? { branchId: targetBranchId }
+              : {}),
+            ...(isOwnerOrSuper && Array.isArray(body.branchIds)
               ? { branchIds: body.branchIds }
               : {}),
-            role: existingTarget.role || targetRole || "parent",
+            role: existingTarget.role || effectiveTargetRole || "parent",
           };
           await adminAuth.setCustomUserClaims(
             targetUserId,
             buildRoleClaims(targetUserId, mergedForClaims, effectiveTargetRole)
           );
+          if (hasRealPasswordUpdate) {
+            await adminAuth.revokeRefreshTokens(targetUserId);
+          }
         } catch (_) {}
 
         res.status(200).json({ ok: true });
@@ -1896,6 +2307,7 @@ const authGateway = onRequest(
               userId: staffId,
               totpSecret: freshSecret,
               totpEnabled: false,
+              lastUsedTotpStep: 0,
               updatedAt: FieldValue.serverTimestamp(),
             },
             { merge: true }
@@ -1921,6 +2333,7 @@ const authGateway = onRequest(
             );
           }
           await batch.commit();
+          await adminAuth.revokeRefreshTokens(staffId).catch(() => {});
 
           res.status(200).json({
             ok: true,
@@ -2474,7 +2887,16 @@ const authGateway = onRequest(
         const caller = await verifyBearerCaller(req, db, adminAuth);
         const childId = String(body.childId || "").trim();
         const cleanPhone = String(body.cleanPhone || "").trim();
-        const rawPassword = String(body.password || "1").trim() || "1";
+        const suppliedPassword = String(body.password || "").trim();
+        if (suppliedPassword && suppliedPassword.length < MIN_PASSWORD_LENGTH) {
+          res.status(400).json({
+            ok: false,
+            error: `Пароль має містити щонайменше ${MIN_PASSWORD_LENGTH} символів`,
+          });
+          return;
+        }
+        const rawPassword =
+          suppliedPassword || generateSecureTemporaryPassword(10);
         const transferRemainingSubscriptions =
           body.transferRemainingSubscriptions !== false;
 
@@ -2748,6 +3170,7 @@ const authGateway = onRequest(
           targetUserId,
           assignedLoginId,
           totalTransferredClasses,
+          ...(suppliedPassword ? {} : { temporaryPassword: rawPassword }),
         });
         return;
       }
@@ -3388,6 +3811,68 @@ const authGateway = onRequest(
         }
         const loginId = await allocateNextClientLoginId(db);
         res.status(200).json({ ok: true, loginId });
+        return;
+      }
+
+      if (action === "switchClientBranch") {
+        const caller = await verifyBearerCaller(req, db, adminAuth);
+        if (caller.decoded?.recoveryOnly === true || caller.role !== "parent") {
+          res.status(403).json({
+            ok: false,
+            error: "Перемикання філії клієнта доступне лише клієнтам",
+          });
+          return;
+        }
+        const newBranchId = String(body.branchId || "").trim().toLowerCase();
+        if (!newBranchId || newBranchId.length > 48) {
+          res.status(400).json({ ok: false, error: "Некоректний ідентифікатор філії" });
+          return;
+        }
+        if (!["kyiv", "vienna"].includes(newBranchId)) {
+          const branchSnap = await db.collection("branches").doc(newBranchId).get();
+          if (!branchSnap.exists) {
+            res.status(404).json({ ok: false, error: "Філію не знайдено" });
+            return;
+          }
+        }
+
+        const existingBranchIds = Array.isArray(caller.userData?.branchIds)
+          ? caller.userData.branchIds.map((b) => String(b || "").trim()).filter(Boolean)
+          : [];
+        const nextBranchIds = Array.from(new Set([...existingBranchIds, newBranchId]));
+
+        const batch = db.batch();
+        batch.set(
+          db.collection("users").doc(caller.uid),
+          {
+            branchId: newBranchId,
+            branchIds: nextBranchIds,
+            updatedAt: FieldValue.serverTimestamp(),
+          },
+          { merge: true }
+        );
+        const childrenSnap = await db
+          .collection("children")
+          .where("parentId", "==", caller.uid)
+          .get();
+        for (const cDoc of childrenSnap.docs) {
+          batch.update(cDoc.ref, { branchId: newBranchId });
+        }
+        await batch.commit();
+
+        const claims = buildRoleClaims(
+          caller.uid,
+          { ...caller.userData, branchId: newBranchId, branchIds: nextBranchIds },
+          "parent"
+        );
+        await adminAuth.setCustomUserClaims(caller.uid, claims);
+
+        res.status(200).json({
+          ok: true,
+          branchId: newBranchId,
+          branchIds: nextBranchIds,
+          claims,
+        });
         return;
       }
 

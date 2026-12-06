@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -144,24 +143,28 @@ class _AquatixLabSuperAdminScreenState
     }
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF070B14) : themeConfig.scaffoldBg,
+      backgroundColor: themeConfig.scaffoldBg,
       body: Stack(
         children: [
           if (!isDark) const AnimatedWaterBackground(),
-          // Background ambient gradient glow
+          // Background ambient gradient glow (zero-blur RadialGradient)
           Positioned(
             top: -120,
             right: -80,
-            child: ImageFiltered(
-              imageFilter: ImageFilter.blur(sigmaX: 90, sigmaY: 90),
+            child: IgnorePointer(
               child: Container(
                 width: 340,
                 height: 340,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: isDark
-                      ? Color(_selectedColorValue).withValues(alpha: 0.12)
-                      : const Color(0xFFBAE6FD).withValues(alpha: 0.35),
+                  gradient: RadialGradient(
+                    colors: [
+                      isDark
+                          ? Color(_selectedColorValue).withValues(alpha: 0.10)
+                          : const Color(0xFFBAE6FD).withValues(alpha: 0.30),
+                      Colors.transparent,
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -169,23 +172,31 @@ class _AquatixLabSuperAdminScreenState
           Positioned(
             bottom: 100,
             left: -100,
-            child: ImageFiltered(
-              imageFilter: ImageFilter.blur(sigmaX: 90, sigmaY: 90),
+            child: IgnorePointer(
               child: Container(
                 width: 300,
                 height: 300,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: isDark
-                      ? const Color(0xFF8B5CF6).withValues(alpha: 0.08)
-                      : const Color(0xFFE0E7FF).withValues(alpha: 0.25),
+                  gradient: RadialGradient(
+                    colors: [
+                      isDark
+                          ? const Color(0xFF6366F1).withValues(alpha: 0.08)
+                          : const Color(0xFFE0E7FF).withValues(alpha: 0.22),
+                      Colors.transparent,
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
 
           SafeArea(
-            child: CustomScrollView(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: CustomScrollView(
               physics: const BouncingScrollPhysics(),
               slivers: [
                 // Custom App Bar
@@ -240,19 +251,19 @@ class _AquatixLabSuperAdminScreenState
                                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                     decoration: BoxDecoration(
                                       color: isDark
-                                          ? const Color(0xFF00E5FF).withValues(alpha: 0.18)
+                                          ? const Color(0xFF38BDF8).withValues(alpha: 0.16)
                                           : const Color(0xFFE0F2FE),
                                       borderRadius: BorderRadius.circular(8),
                                       border: Border.all(
                                         color: isDark
-                                            ? const Color(0xFF00E5FF).withValues(alpha: 0.4)
+                                            ? const Color(0xFF38BDF8).withValues(alpha: 0.38)
                                             : const Color(0xFFBAE6FD),
                                       ),
                                     ),
                                     child: Text(
                                       'SUPER ADMIN',
                                       style: TextStyle(
-                                        color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                        color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                         fontSize: 10,
                                         fontWeight: FontWeight.w900,
                                         letterSpacing: 0.5,
@@ -289,17 +300,19 @@ class _AquatixLabSuperAdminScreenState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              'tenancy.global_platform_metrics'.tr(),
-                              style: TextStyle(
-                                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF0F172A),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 1.2,
+                            Expanded(
+                              child: Text(
+                                'tenancy.global_platform_metrics'.tr(),
+                                style: TextStyle(
+                                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF0F172A),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 1.0,
+                                ),
                               ),
                             ),
+                            const SizedBox(width: 8),
                             // Live operational badge
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
@@ -361,7 +374,7 @@ class _AquatixLabSuperAdminScreenState
                               value: 'tenancy.active_count'.tr(namedArgs: {'count': '1'}),
                               subtitle: 'CitySwim Global',
                               icon: LucideIcons.building2,
-                              accentColor: const Color(0xFF00E5FF),
+                              accentColor: const Color(0xFF38BDF8),
                               isDark: isDark,
                             ),
                             const SizedBox(width: 12),
@@ -417,15 +430,18 @@ class _AquatixLabSuperAdminScreenState
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              'tenancy.active_branches_orgs'.tr(),
-                              style: TextStyle(
-                                color: isDark ? const Color(0xFF64748B) : const Color(0xFF0369A1),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 1.2,
+                            Expanded(
+                              child: Text(
+                                'tenancy.active_branches_orgs'.tr(),
+                                style: TextStyle(
+                                  color: isDark ? const Color(0xFF64748B) : const Color(0xFF0369A1),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 1.2,
+                                ),
                               ),
                             ),
+                            const SizedBox(width: 8),
                             InkWell(
                               onTap: _showProvisionTenantDialog,
                               borderRadius: BorderRadius.circular(8),
@@ -435,7 +451,7 @@ class _AquatixLabSuperAdminScreenState
                                   children: [
                                     Icon(
                                       LucideIcons.plus,
-                                      color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                      color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                       size: 14,
                                     ),
                                     const SizedBox(width: 4),
@@ -460,7 +476,7 @@ class _AquatixLabSuperAdminScreenState
                           Builder(builder: (context) {
                             final config = BranchConfig.forBranch(branch.id, branch.name, branch.city);
                             final accentColor = branch.id == 'kyiv'
-                                ? const Color(0xFF00E5FF)
+                                ? const Color(0xFF38BDF8)
                                 : (branch.id == 'vienna'
                                     ? const Color(0xFF10B981)
                                     : const Color(0xFFA855F7));
@@ -484,7 +500,7 @@ class _AquatixLabSuperAdminScreenState
                               locationsCount: config.locations.length,
                               poolsCount: config.locations.expand((l) => l.pools).length,
                               poolsNames: config.locations
-                                  .expand((l) => l.pools.map((p) => p.name))
+                                  .expand((l) => l.pools.map((p) => p.getLocalizedName(context.locale.languageCode)))
                                   .join(' · '),
                               accentColor: accentColor,
                               isDark: isDark,
@@ -600,7 +616,7 @@ class _AquatixLabSuperAdminScreenState
                             runSpacing: 8,
                             children: [
                               _ColorOption(
-                                color: const Color(0xFF00E5FF),
+                                color: const Color(0xFF38BDF8),
                                 label: 'Aquamarine',
                                 isSelected: _selectedColorValue == 0xFF00E5FF,
                                 onTap: () => setState(() => _selectedColorValue = 0xFF00E5FF),
@@ -768,6 +784,8 @@ class _AquatixLabSuperAdminScreenState
                 const SliverToBoxAdapter(child: SizedBox(height: 40)),
               ],
             ),
+              ),
+            ),
           ),
         ],
       ),
@@ -796,7 +814,7 @@ class _MetricCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final effectiveAccent = isDark
         ? accentColor
-        : (accentColor == const Color(0xFF00E5FF)
+        : (accentColor == const Color(0xFF38BDF8)
             ? const Color(0xFF0284C7)
             : accentColor == const Color(0xFF38BDF8)
                 ? const Color(0xFF0284C7)
@@ -838,16 +856,23 @@ class _MetricCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      style: TextStyle(
+                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
                   ),
                 ),
+                const SizedBox(width: 6),
                 Icon(icon, color: effectiveAccent, size: 18),
               ],
             ),
@@ -915,7 +940,7 @@ class _BranchNodeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final effectiveAccent = isDark
         ? accentColor
-        : (accentColor == const Color(0xFF00E5FF)
+        : (accentColor == const Color(0xFF38BDF8)
             ? const Color(0xFF0284C7)
             : accentColor == const Color(0xFF10B981)
                 ? const Color(0xFF047857)
@@ -1013,14 +1038,14 @@ class _BranchNodeCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: isDark
                       ? accentColor.withValues(alpha: 0.12)
-                      : (accentColor == const Color(0xFF00E5FF)
+                      : (accentColor == const Color(0xFF38BDF8)
                           ? const Color(0xFFE0F2FE)
                           : const Color(0xFFECFDF5)),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
                     color: isDark
                         ? accentColor.withValues(alpha: 0.3)
-                        : (accentColor == const Color(0xFF00E5FF)
+                        : (accentColor == const Color(0xFF38BDF8)
                             ? const Color(0xFFBAE6FD)
                             : const Color(0xFFA7F3D0)),
                   ),
@@ -1374,6 +1399,7 @@ class _CriteriaItemTile extends StatelessWidget {
                         ),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(

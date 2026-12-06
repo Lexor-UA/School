@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/services.dart';
@@ -53,7 +52,7 @@ class _BranchInvitationQrDialogState extends ConsumerState<BranchInvitationQrDia
         SnackBar(
           content: Row(
             children: [
-              const Icon(LucideIcons.checkCircle2, color: Color(0xFF00E5FF), size: 18),
+              const Icon(LucideIcons.checkCircle2, color: Color(0xFF38BDF8), size: 18),
               const SizedBox(width: 8),
               Text(
                 'tenancy.qr_dialog.link_copied_toast'.tr(),
@@ -108,7 +107,7 @@ class _BranchInvitationQrDialogState extends ConsumerState<BranchInvitationQrDia
                       Text(
                         details.locationName,
                         style: const TextStyle(
-                          color: Color(0xFF00E5FF),
+                          color: Color(0xFF38BDF8),
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
                         ),
@@ -122,7 +121,7 @@ class _BranchInvitationQrDialogState extends ConsumerState<BranchInvitationQrDia
                           borderRadius: BorderRadius.circular(28),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF00E5FF).withValues(alpha: 0.45),
+                              color: const Color(0xFF38BDF8).withValues(alpha: 0.35),
                               blurRadius: 36,
                               spreadRadius: 4,
                             ),
@@ -177,42 +176,40 @@ class _BranchInvitationQrDialogState extends ConsumerState<BranchInvitationQrDia
     final isDark = currentTheme.isDark;
     final details = BranchInvitationService.getInvitationDetails(_selectedBranchId);
 
-    return BackdropFilter(
-      filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-      child: Center(
-        child: SingleChildScrollView(
-          child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-            constraints: const BoxConstraints(maxWidth: 440),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: isDark
-                    ? [
-                        const Color(0xFF132742),
-                        const Color(0xFF0B192C),
-                      ]
-                    : [
-                        Colors.white,
-                        const Color(0xFFF0F9FF),
-                      ],
+    return Center(
+      child: SingleChildScrollView(
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          constraints: const BoxConstraints(maxWidth: 440),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: isDark
+                  ? [
+                      const Color(0xFF132742),
+                      const Color(0xFF0B192C),
+                    ]
+                  : [
+                      Colors.white,
+                      const Color(0xFFF0F9FF),
+                    ],
+            ),
+            borderRadius: BorderRadius.circular(28),
+            border: Border.all(
+              color: isDark
+                  ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
+                  : const Color(0xFFBAE6FD),
+              width: 1.5,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.16 : 0.14),
+                blurRadius: 28,
+                offset: const Offset(0, 10),
               ),
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(
-                color: isDark
-                    ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
-                    : const Color(0xFFBAE6FD),
-                width: 1.5,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.20 : 0.14),
-                  blurRadius: 32,
-                  offset: const Offset(0, 10),
-                ),
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
                   blurRadius: 20,
                   offset: const Offset(0, 6),
                 ),
@@ -234,12 +231,12 @@ class _BranchInvitationQrDialogState extends ConsumerState<BranchInvitationQrDia
                             Container(
                               padding: const EdgeInsets.all(8),
                               decoration: BoxDecoration(
-                                color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.15 : 0.12),
+                                color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.15 : 0.12),
                                 shape: BoxShape.circle,
                               ),
                               child: Icon(
                                 LucideIcons.qrCode,
-                                color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                 size: 20,
                               ),
                             ),
@@ -281,13 +278,13 @@ class _BranchInvitationQrDialogState extends ConsumerState<BranchInvitationQrDia
                           shape: BoxShape.circle,
                           border: Border.all(
                             color: isDark
-                                ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                                ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
                                 : const Color(0xFFBAE6FD),
                             width: 1.2,
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.15 : 0.08),
+                              color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.15 : 0.08),
                               blurRadius: 8,
                               offset: const Offset(0, 2),
                             ),
@@ -358,7 +355,7 @@ class _BranchInvitationQrDialogState extends ConsumerState<BranchInvitationQrDia
                               border: Border.all(
                                 color: selected
                                     ? (isDark
-                                        ? const Color(0xFF00E5FF).withValues(alpha: 0.70)
+                                        ? const Color(0xFF38BDF8).withValues(alpha: 0.55)
                                         : Colors.white.withValues(alpha: 0.45))
                                     : Colors.transparent,
                                 width: 1.2,
@@ -366,8 +363,8 @@ class _BranchInvitationQrDialogState extends ConsumerState<BranchInvitationQrDia
                               boxShadow: selected
                                   ? [
                                       BoxShadow(
-                                        color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                                            .withValues(alpha: isDark ? 0.25 : 0.22),
+                                        color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
+                                            .withValues(alpha: isDark ? 0.22 : 0.22),
                                         blurRadius: 8,
                                         offset: const Offset(0, 2),
                                       ),
@@ -458,13 +455,13 @@ class _BranchInvitationQrDialogState extends ConsumerState<BranchInvitationQrDia
                       borderRadius: BorderRadius.circular(22),
                       border: Border.all(
                         color: isDark
-                            ? const Color(0xFF00E5FF).withValues(alpha: 0.30)
+                            ? const Color(0xFF38BDF8).withValues(alpha: 0.30)
                             : const Color(0xFFBAE6FD),
                         width: 1.2,
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.12 : 0.08),
+                          color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.12 : 0.08),
                           blurRadius: 18,
                         ),
                       ],
@@ -494,7 +491,7 @@ class _BranchInvitationQrDialogState extends ConsumerState<BranchInvitationQrDia
                         Text(
                           details.locationName,
                           style: TextStyle(
-                            color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                            color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
                           ),
@@ -591,7 +588,7 @@ class _BranchInvitationQrDialogState extends ConsumerState<BranchInvitationQrDia
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(LucideIcons.link, size: 13, color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)),
+                              Icon(LucideIcons.link, size: 13, color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)),
                               const SizedBox(width: 6),
                               Flexible(
                                 child: FittedBox(
@@ -635,13 +632,13 @@ class _BranchInvitationQrDialogState extends ConsumerState<BranchInvitationQrDia
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
                             color: isDark
-                                ? const Color(0xFF00E5FF).withValues(alpha: 0.70)
+                                ? const Color(0xFF38BDF8).withValues(alpha: 0.50)
                                 : Colors.white.withValues(alpha: 0.45),
                             width: 1.2,
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.28 : 0.24),
+                              color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.22 : 0.24),
                               blurRadius: 12,
                               offset: const Offset(0, 3),
                             ),
@@ -688,12 +685,12 @@ class _BranchInvitationQrDialogState extends ConsumerState<BranchInvitationQrDia
                                 : const Color(0xFFF0F9FF),
                             foregroundColor: _isCopied
                                 ? const Color(0xFF10B981)
-                                : (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)),
+                                : (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)),
                             side: BorderSide(
                               color: _isCopied
                                   ? const Color(0xFF10B981)
                                   : (isDark
-                                      ? const Color(0xFF00E5FF).withValues(alpha: 0.55)
+                                      ? const Color(0xFF38BDF8).withValues(alpha: 0.45)
                                       : const Color(0xFFBAE6FD)),
                               width: 1.2,
                             ),
@@ -726,7 +723,6 @@ class _BranchInvitationQrDialogState extends ConsumerState<BranchInvitationQrDia
             ),
           ),
         ),
-      ),
-    );
+      );
   }
 }

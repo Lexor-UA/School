@@ -78,7 +78,7 @@ class ParentPastClassCard extends StatelessWidget {
             ),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.18) : const Color(0xFFE2E8F0),
+              color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.18) : const Color(0xFFE2E8F0),
               width: 1.0,
             ),
             boxShadow: isDark
@@ -381,7 +381,7 @@ void showChildPickerForQuickBooking(
           ),
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           border: Border.all(
-            color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
+            color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
             width: 1.2,
           ),
         ),
@@ -412,7 +412,7 @@ void showChildPickerForQuickBooking(
             Text(
               getParentLocalizedClassTitle(c.title, context.locale.languageCode),
               style: TextStyle(
-                color: isDark ? const Color(0xFF00E5FF) : currentTheme.accentPrimary,
+                color: isDark ? const Color(0xFF38BDF8) : currentTheme.accentPrimary,
                 fontSize: 13.5,
                 fontWeight: FontWeight.w600,
               ),
@@ -614,7 +614,7 @@ void showSplitBookingSheet(
                 ),
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
                 border: Border.all(
-                  color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
+                  color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
                   width: 1.2,
                 ),
               ),
@@ -639,13 +639,13 @@ void showSplitBookingSheet(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
                           color: isDark
-                              ? const Color(0xFF00E5FF).withValues(alpha: 0.18)
+                              ? const Color(0xFF38BDF8).withValues(alpha: 0.18)
                               : const Color(0xFF0284C7).withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Icon(
                           LucideIcons.users,
-                          color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                          color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                           size: 22,
                         ),
                       ),
@@ -666,7 +666,7 @@ void showSplitBookingSheet(
                             Text(
                               getParentLocalizedClassTitle(c.title, context.locale.languageCode),
                               style: TextStyle(
-                                color: isDark ? const Color(0xFF00E5FF) : currentTheme.accentPrimary,
+                                color: isDark ? const Color(0xFF38BDF8) : currentTheme.accentPrimary,
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -686,7 +686,7 @@ void showSplitBookingSheet(
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
                         color: isDark
-                            ? const Color(0xFF00E5FF).withValues(alpha: 0.3)
+                            ? const Color(0xFF38BDF8).withValues(alpha: 0.3)
                             : const Color(0xFF38BDF8),
                         width: 1,
                       ),
@@ -696,7 +696,7 @@ void showSplitBookingSheet(
                         Icon(
                           LucideIcons.info,
                           size: 17,
-                          color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0369A1),
+                          color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0369A1),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -764,7 +764,7 @@ void showSplitBookingSheet(
                                     borderRadius: BorderRadius.circular(16),
                                     border: Border.all(
                                       color: isSelected
-                                          ? (isDark ? const Color(0xFF00E5FF) : m.color)
+                                          ? (isDark ? const Color(0xFF38BDF8) : m.color)
                                           : (isDark ? Colors.white12 : Colors.black12),
                                       width: isSelected ? 1.8 : 1,
                                     ),
@@ -823,13 +823,13 @@ void showSplitBookingSheet(
                                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                           decoration: BoxDecoration(
                                             color: (index == 0
-                                                    ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                                                    ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                                                     : (isDark ? const Color(0xFF10B981) : const Color(0xFF059669)))
                                                 .withValues(alpha: 0.2),
                                             borderRadius: BorderRadius.circular(10),
                                             border: Border.all(
                                               color: index == 0
-                                                  ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                                                  ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                                                   : (isDark ? const Color(0xFF10B981) : const Color(0xFF059669)),
                                               width: 1,
                                             ),
@@ -838,7 +838,7 @@ void showSplitBookingSheet(
                                             badgeText,
                                             style: TextStyle(
                                               color: index == 0
-                                                  ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                                                  ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                                                   : (isDark ? const Color(0xFF10B981) : const Color(0xFF059669)),
                                               fontSize: 11,
                                               fontWeight: FontWeight.bold,
@@ -904,7 +904,7 @@ void showSplitBookingSheet(
                             },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: isReady
-                            ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                            ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                             : (isDark ? Colors.white10 : Colors.black12),
                         foregroundColor: isReady
                             ? (isDark ? const Color(0xFF0F172A) : Colors.white)

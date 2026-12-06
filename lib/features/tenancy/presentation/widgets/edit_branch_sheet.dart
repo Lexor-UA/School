@@ -194,11 +194,16 @@ class _EditBranchSheetState extends ConsumerState<EditBranchSheet> {
         );
       }
     } catch (e) {
+      debugPrint('Error updating branch: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('tenancy.update_error_msg'.tr(namedArgs: {'error': '$e'})),
-            backgroundColor: Colors.redAccent,
+            content: Text(
+              'tenancy.update_error_msg'.tr(
+                namedArgs: {'error': 'common.retry'.tr()},
+              ),
+            ),
+            backgroundColor: const Color(0xFFE11D48),
           ),
         );
       }
@@ -215,6 +220,9 @@ class _EditBranchSheetState extends ConsumerState<EditBranchSheet> {
     final isSystemDefault = widget.branch.isSystemDefault;
 
     return Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.90,
+      ),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF131C2E) : Colors.white,
         gradient: isDark
@@ -236,10 +244,11 @@ class _EditBranchSheetState extends ConsumerState<EditBranchSheet> {
       padding: EdgeInsets.only(
         left: 20,
         right: 20,
-        top: 20,
-        bottom: bottomPadding > 0 ? bottomPadding + 20 : 40,
+        top: 12,
+        bottom: bottomPadding > 0 ? bottomPadding + 20 : 32,
       ),
       child: SafeArea(
+        top: false,
         child: Form(
           key: _formKey,
           child: SingleChildScrollView(
@@ -247,27 +256,38 @@ class _EditBranchSheetState extends ConsumerState<EditBranchSheet> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 5,
+                    margin: const EdgeInsets.only(bottom: 12),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.25)
+                          : const Color(0xFF94A3B8).withValues(alpha: 0.45),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
                 // Header
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        Text(
-                          widget.branch.flagEmoji,
-                          style: const TextStyle(fontSize: 22),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'tenancy.edit_branch_title'.tr(),
-                          style: TextStyle(
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
+                    Text(
+                      widget.branch.flagEmoji,
+                      style: const TextStyle(fontSize: 22),
                     ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'tenancy.edit_branch_title'.tr(),
+                        style: TextStyle(
+                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
                     IconButton(
                       icon: Icon(
                         LucideIcons.x,
@@ -397,7 +417,7 @@ class _EditBranchSheetState extends ConsumerState<EditBranchSheet> {
                           Icon(LucideIcons.userCheck,
                               size: 16,
                               color: isDark
-                                  ? const Color(0xFF00E5FF)
+                                  ? const Color(0xFF38BDF8)
                                   : const Color(0xFF0284C7)),
                           const SizedBox(width: 8),
                           Text(
@@ -591,8 +611,8 @@ class _EditBranchSheetState extends ConsumerState<EditBranchSheet> {
                 ElevatedButton(
                   onPressed: _isLoading ? null : _submit,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                    foregroundColor: isDark ? Colors.black : Colors.white,
+                    backgroundColor: isDark ? const Color(0xFF0EA5E9) : const Color(0xFF0284C7),
+                    foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
@@ -600,12 +620,12 @@ class _EditBranchSheetState extends ConsumerState<EditBranchSheet> {
                     elevation: 0,
                   ),
                   child: _isLoading
-                      ? SizedBox(
+                      ? const SizedBox(
                           height: 20,
                           width: 20,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: isDark ? Colors.black : Colors.white,
+                            color: Colors.white,
                           ),
                         )
                       : Row(
@@ -665,7 +685,7 @@ class _EditBranchSheetState extends ConsumerState<EditBranchSheet> {
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(
-            color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+            color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
             width: 1.5,
           ),
         ),
@@ -707,7 +727,7 @@ class _EditBranchSheetState extends ConsumerState<EditBranchSheet> {
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(
-            color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+            color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
             width: 1.5,
           ),
         ),

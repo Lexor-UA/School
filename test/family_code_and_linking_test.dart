@@ -568,10 +568,13 @@ void main() {
       final rules = File('firestore.rules').readAsStringSync();
       expect(rules.contains('match /families/{familyId}'), isTrue);
       expect(
-        rules.contains('isResourceOwnerOrFamily(request.resource.data.parentIds[0])'),
+        rules.contains('request.resource.data.parentIds.size() == 1'),
         isTrue,
       );
-      expect(rules.contains('resource.data.parentIds.size() < 2'), isTrue);
+      expect(
+        rules.contains('effectiveAuthUserId() in resource.data.get(\'parentIds\', [])'),
+        isTrue,
+      );
 
       final gateway = File('functions/auth_gateway.js').readAsStringSync();
       expect(

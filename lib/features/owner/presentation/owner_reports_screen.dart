@@ -92,7 +92,7 @@ class _OwnerReportsScreenState extends ConsumerState<OwnerReportsScreen> {
                                 ? analytics.averageRevenueGrowth
                                 : analytics.currentBranchSummary.revenueGrowth,
                           ),
-                          Colors.cyanAccent,
+                          const Color(0xFF38BDF8),
                           LucideIcons.userMinus,
                           'owner.reports.churn_label'.tr(),
                           tenancyState.isAllLocations
@@ -445,7 +445,7 @@ class _OwnerReportsScreenState extends ConsumerState<OwnerReportsScreen> {
     AppThemeConfig themeConfig,
   ) {
     final borderAccent = summary.branchId == 'kyiv'
-        ? Colors.cyanAccent.withValues(alpha: 0.2)
+        ? const Color(0xFF38BDF8).withValues(alpha: 0.22)
         : (summary.branchId == 'vienna'
             ? const Color(0xFF818CF8).withValues(alpha: 0.3)
             : const Color(0xFF10B981).withValues(alpha: 0.3));
@@ -516,7 +516,7 @@ class _OwnerReportsScreenState extends ConsumerState<OwnerReportsScreen> {
       ),
       child: Column(
         children: [
-          _buildBreakdownItem('owner.reports.group_trainings'.tr(), shares.groupPercent, Colors.cyanAccent, themeConfig),
+          _buildBreakdownItem('owner.reports.group_trainings'.tr(), shares.groupPercent, const Color(0xFF38BDF8), themeConfig),
           const SizedBox(height: 16),
           _buildBreakdownItem('owner.reports.indiv_trainings'.tr(), shares.individualPercent, Colors.purpleAccent, themeConfig),
           const SizedBox(height: 16),

@@ -9,6 +9,7 @@ import 'package:swimming_school_app/features/auth/controllers/auth_controller.da
 import 'package:swimming_school_app/features/auth/utils/auth_error_localizer.dart';
 import 'package:swimming_school_app/features/schedule/controllers/schedule_controller.dart';
 import 'package:swimming_school_app/features/schedule/models/group_class.dart';
+import 'package:swimming_school_app/features/tenancy/models/branch_config.dart';
 import 'package:swimming_school_app/shared/widgets/avatar_picker.dart';
 import 'package:swimming_school_app/features/coach/presentation/qr_scanner_screen.dart';
 import 'package:swimming_school_app/shared/widgets/theme_header_button.dart';
@@ -63,16 +64,16 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                           shape: BoxShape.circle,
                           gradient: LinearGradient(
                             colors: themeConfig.isDark
-                                ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                                ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                                 : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: (themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                                  .withValues(alpha: themeConfig.isDark ? 0.40 : 0.22),
-                              blurRadius: 18,
+                              color: (themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
+                                  .withValues(alpha: themeConfig.isDark ? 0.28 : 0.22),
+                              blurRadius: 16,
                               spreadRadius: 1,
                             ),
                           ],
@@ -187,7 +188,7 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                               shape: BoxShape.circle,
                               gradient: themeConfig.isDark
                                   ? const LinearGradient(
-                                      colors: [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                                      colors: [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                                       begin: Alignment.topLeft,
                                       end: Alignment.bottomRight,
                                     )
@@ -205,7 +206,7 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: (themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: themeConfig.isDark ? 0.45 : 0.18),
+                                  color: (themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: themeConfig.isDark ? 0.30 : 0.18),
                                   blurRadius: 14,
                                   offset: const Offset(0, 2),
                                 ),
@@ -298,11 +299,11 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                               width: 7,
                               height: 7,
                               decoration: BoxDecoration(
-                                color: themeConfig.isDark ? const Color(0xFF00E5FF) : themeConfig.accentPrimary,
+                                color: themeConfig.isDark ? const Color(0xFF38BDF8) : themeConfig.accentPrimary,
                                 shape: BoxShape.circle,
                                 boxShadow: [
                                   BoxShadow(
-                                    color: (themeConfig.isDark ? const Color(0xFF00E5FF) : themeConfig.accentPrimary).withValues(alpha: 0.5),
+                                    color: (themeConfig.isDark ? const Color(0xFF38BDF8) : themeConfig.accentPrimary).withValues(alpha: 0.5),
                                     blurRadius: 8,
                                     spreadRadius: 1,
                                   ),
@@ -349,13 +350,13 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                                 borderRadius: BorderRadius.circular(12),
                                 border: Border.all(
                                   color: themeConfig.isDark
-                                      ? const Color(0xFF00E5FF).withValues(alpha: 0.30)
+                                      ? const Color(0xFF38BDF8).withValues(alpha: 0.30)
                                       : const Color(0xFFBAE6FD),
                                   width: 1.1,
                                 ),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: (themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                                    color: (themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                                         .withValues(alpha: themeConfig.isDark ? 0.15 : 0.08),
                                     blurRadius: 8,
                                     offset: const Offset(0, 2),
@@ -449,14 +450,14 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                             borderRadius: BorderRadius.circular(24),
                             border: Border.all(
                               color: themeConfig.isDark
-                                  ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                                  ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
                                   : const Color(0xFF0284C7).withValues(alpha: 0.22),
                               width: 1.2,
                             ),
                             boxShadow: [
                               BoxShadow(
                                 color: themeConfig.isDark
-                                    ? const Color(0xFF00E5FF).withValues(alpha: 0.10)
+                                    ? const Color(0xFF38BDF8).withValues(alpha: 0.10)
                                     : const Color(0xFF003B73).withValues(alpha: 0.08),
                                 blurRadius: 26,
                                 offset: const Offset(0, 8),
@@ -479,17 +480,17 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
                                     color: themeConfig.isDark
-                                        ? const Color(0xFF00E5FF).withValues(alpha: 0.10)
+                                        ? const Color(0xFF38BDF8).withValues(alpha: 0.10)
                                         : const Color(0xFF0284C7).withValues(alpha: 0.06),
                                     border: Border.all(
                                       color: themeConfig.isDark
-                                          ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                                          ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
                                           : const Color(0xFF0284C7).withValues(alpha: 0.20),
                                       width: 1.2,
                                     ),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: (themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: themeConfig.isDark ? 0.32 : 0.12),
+                                        color: (themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: themeConfig.isDark ? 0.32 : 0.12),
                                         blurRadius: 24,
                                         spreadRadius: 2,
                                       ),
@@ -504,7 +505,7 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                                         gradient: RadialGradient(
                                           colors: themeConfig.isDark
                                               ? [
-                                                  const Color(0xFF00E5FF).withValues(alpha: 0.40),
+                                                  const Color(0xFF38BDF8).withValues(alpha: 0.40),
                                                   const Color(0xFF082B4A).withValues(alpha: 0.95),
                                                 ]
                                               : [
@@ -514,14 +515,14 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                                         ),
                                         border: Border.all(
                                           color: themeConfig.isDark
-                                              ? const Color(0xFF00E5FF).withValues(alpha: 0.70)
+                                              ? const Color(0xFF38BDF8).withValues(alpha: 0.70)
                                               : const Color(0xFF38BDF8).withValues(alpha: 0.50),
                                           width: 1.4,
                                         ),
                                         boxShadow: themeConfig.isDark
                                             ? [
                                                 BoxShadow(
-                                                  color: const Color(0xFF00E5FF).withValues(alpha: 0.40),
+                                                  color: const Color(0xFF38BDF8).withValues(alpha: 0.40),
                                                   blurRadius: 16,
                                                 ),
                                               ]
@@ -571,7 +572,7 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                                       decoration: BoxDecoration(
                                         gradient: LinearGradient(
                                           colors: themeConfig.isDark
-                                              ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                                              ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                                               : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                                           begin: Alignment.topLeft,
                                           end: Alignment.bottomRight,
@@ -583,7 +584,7 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                                         ),
                                         boxShadow: [
                                           BoxShadow(
-                                            color: (themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                                            color: (themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                                                 .withValues(alpha: themeConfig.isDark ? 0.48 : 0.24),
                                             blurRadius: 18,
                                             offset: const Offset(0, 4),
@@ -668,14 +669,14 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                           borderRadius: BorderRadius.circular(22),
                           border: Border.all(
                             color: themeConfig.isDark
-                                ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                                ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
                                 : const Color(0xFF0284C7).withValues(alpha: 0.22),
                             width: 1.2,
                           ),
                           boxShadow: [
                             BoxShadow(
                               color: themeConfig.isDark
-                                  ? const Color(0xFF00E5FF).withValues(alpha: 0.10)
+                                  ? const Color(0xFF38BDF8).withValues(alpha: 0.10)
                                   : const Color(0xFF003B73).withValues(alpha: 0.08),
                               blurRadius: 22,
                               offset: const Offset(0, 6),
@@ -709,7 +710,7 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                                     decoration: BoxDecoration(
                                       gradient: LinearGradient(
                                         colors: themeConfig.isDark
-                                            ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                                            ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                                             : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                                         begin: Alignment.topLeft,
                                         end: Alignment.bottomRight,
@@ -721,7 +722,7 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                                       ),
                                       boxShadow: [
                                         BoxShadow(
-                                          color: (themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                                          color: (themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                                               .withValues(alpha: themeConfig.isDark ? 0.48 : 0.24),
                                           blurRadius: 16,
                                           offset: const Offset(0, 3),
@@ -764,18 +765,18 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
                                       color: themeConfig.isDark
-                                          ? const Color(0xFF00E5FF).withValues(alpha: 0.16)
+                                          ? const Color(0xFF38BDF8).withValues(alpha: 0.16)
                                           : const Color(0xFFE0F2FE).withValues(alpha: 0.85),
                                       border: Border.all(
                                         color: themeConfig.isDark
-                                            ? const Color(0xFF00E5FF).withValues(alpha: 0.50)
+                                            ? const Color(0xFF38BDF8).withValues(alpha: 0.50)
                                             : const Color(0xFF38BDF8).withValues(alpha: 0.50),
                                         width: 1.2,
                                       ),
                                       boxShadow: themeConfig.isDark
                                           ? [
                                               BoxShadow(
-                                                color: const Color(0xFF00E5FF).withValues(alpha: 0.30),
+                                                color: const Color(0xFF38BDF8).withValues(alpha: 0.30),
                                                 blurRadius: 12,
                                               ),
                                             ]
@@ -784,7 +785,7 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                                     child: Center(
                                       child: Icon(
                                         LucideIcons.chevronRight,
-                                        color: themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                        color: themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                         size: 16,
                                       ),
                                     ),
@@ -824,14 +825,14 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
             borderRadius: BorderRadius.circular(24),
             border: Border.all(
               color: themeConfig.isDark
-                  ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                  ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
                   : const Color(0xFF0284C7).withValues(alpha: 0.22),
               width: 1.2,
             ),
             boxShadow: [
               BoxShadow(
                 color: themeConfig.isDark
-                    ? const Color(0xFF00E5FF).withValues(alpha: 0.12)
+                    ? const Color(0xFF38BDF8).withValues(alpha: 0.12)
                     : const Color(0xFF0284C7).withValues(alpha: 0.08),
                 blurRadius: 26,
                 offset: const Offset(0, 8),
@@ -848,9 +849,9 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
             children: [
               _buildTelemetryMetric(
                 icon: LucideIcons.waves,
-                iconColor: themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                iconColor: themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                 gradientColors: themeConfig.isDark
-                    ? [const Color(0xFF00E5FF).withValues(alpha: 0.35), const Color(0xFF0284C7).withValues(alpha: 0.20)]
+                    ? [const Color(0xFF38BDF8).withValues(alpha: 0.35), const Color(0xFF0284C7).withValues(alpha: 0.20)]
                     : const [Color(0xFF06B6D4), Color(0xFF0284C7)],
                 label: 'coach.telemetry_water_temp'.tr(),
                 value: '+28°C',
@@ -864,7 +865,7 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                     colors: [
                       Colors.transparent,
                       themeConfig.isDark
-                          ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                          ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
                           : const Color(0xFF0284C7).withValues(alpha: 0.25),
                       Colors.transparent,
                     ],
@@ -891,7 +892,7 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                     colors: [
                       Colors.transparent,
                       themeConfig.isDark
-                          ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                          ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
                           : const Color(0xFF0284C7).withValues(alpha: 0.25),
                       Colors.transparent,
                     ],
@@ -1073,14 +1074,14 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
             borderRadius: BorderRadius.circular(24),
             border: Border.all(
               color: themeConfig.isDark
-                  ? const Color(0xFF00E5FF).withValues(alpha: 0.32)
+                  ? const Color(0xFF38BDF8).withValues(alpha: 0.32)
                   : const Color(0xFF0284C7).withValues(alpha: 0.22),
               width: 1.2,
             ),
             boxShadow: [
               BoxShadow(
                 color: themeConfig.isDark
-                    ? const Color(0xFF00E5FF).withValues(alpha: 0.10)
+                    ? const Color(0xFF38BDF8).withValues(alpha: 0.10)
                     : const Color(0xFF003B73).withValues(alpha: 0.08),
                 blurRadius: 26,
                 offset: const Offset(0, 8),
@@ -1116,15 +1117,17 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
                               color: themeConfig.isDark
-                                  ? const Color(0xFF00E5FF).withValues(alpha: 0.50)
+                                  ? const Color(0xFF38BDF8).withValues(alpha: 0.50)
                                   : const Color(0xFF0284C7).withValues(alpha: 0.35),
                               width: 1.1,
                             ),
                           ),
                           child: Text(
-                            gClass.category.isNotEmpty ? gClass.category : 'parent.swimming'.tr(),
+                            gClass.category.isNotEmpty
+                                ? gClass.localizedCategory(context.locale.languageCode)
+                                : 'parent.swimming'.tr(),
                             style: TextStyle(
-                              color: themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                              color: themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                               fontSize: 11,
                               fontWeight: FontWeight.w800,
                               letterSpacing: 0.2,
@@ -1138,12 +1141,15 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                               color: themeConfig.isDark ? const Color(0xFF0A1828) : Colors.white.withValues(alpha: 0.8),
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
-                                color: themeConfig.isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.25) : const Color(0xFFE2E8F0),
+                                color: themeConfig.isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.25) : const Color(0xFFE2E8F0),
                                 width: 1.1,
                               ),
                             ),
                             child: Text(
-                              gClass.lane,
+                              BranchConfig.translatePoolOrLane(
+                                gClass.lane,
+                                context.locale.languageCode,
+                              ),
                               style: TextStyle(
                                 color: themeConfig.isDark ? const Color(0xFFBAE6FD) : themeConfig.textSecondary,
                                 fontSize: 11,
@@ -1231,7 +1237,7 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                       color: themeConfig.isDark ? const Color(0xFF0A1828) : const Color(0xFFF1F5F9),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: themeConfig.isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.28) : const Color(0xFFE2E8F0),
+                        color: themeConfig.isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.28) : const Color(0xFFE2E8F0),
                         width: 1.1,
                       ),
                     ),
@@ -1240,7 +1246,7 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                       children: [
                         Icon(
                           LucideIcons.clock,
-                          color: themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                          color: themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                           size: 12.5,
                         ),
                         const SizedBox(width: 5),
@@ -1263,7 +1269,7 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
 
               // Class Title & Coach
               Text(
-                gClass.title,
+                gClass.localizedTitle(context.locale.languageCode),
                 style: TextStyle(
                   color: themeConfig.textPrimary,
                   fontSize: 18,
@@ -1282,7 +1288,11 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      'coach.assigned_coach'.tr(args: [gClass.coachName.isNotEmpty ? gClass.coachName : 'coach.title'.tr()]),
+                      'coach.assigned_coach'.tr(args: [
+                        gClass.coachName.isNotEmpty && gClass.coachName.trim() != 'Тренер'
+                            ? gClass.coachName
+                            : 'common.coach_fallback'.tr(),
+                      ]),
                       style: TextStyle(color: themeConfig.textMuted, fontSize: 12, fontWeight: FontWeight.w500),
                     ),
                   ),
@@ -1341,7 +1351,7 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                           color: themeConfig.isDark ? const Color(0xFF081827) : const Color(0xFFE2E8F0),
                           borderRadius: BorderRadius.circular(7),
                           border: Border.all(
-                            color: themeConfig.isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.15) : Colors.transparent,
+                            color: themeConfig.isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.15) : Colors.transparent,
                             width: 0.8,
                           ),
                         ),
@@ -1355,7 +1365,7 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                               colors: isNearFull
                                   ? const [Color(0xFFF59E0B), Color(0xFFEF4444)]
                                   : (themeConfig.isDark
-                                      ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                                      ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                                       : const [Color(0xFF06B6D4), Color(0xFF0284C7)]),
                               begin: Alignment.centerLeft,
                               end: Alignment.centerRight,
@@ -1365,7 +1375,7 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                               BoxShadow(
                                 color: isNearFull
                                     ? const Color(0xFFF59E0B).withValues(alpha: 0.5)
-                                    : (themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: themeConfig.isDark ? 0.5 : 0.28),
+                                    : (themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: themeConfig.isDark ? 0.35 : 0.28),
                                 blurRadius: 6,
                               ),
                             ],
@@ -1390,7 +1400,7 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: themeConfig.isDark
-                          ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                          ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                           : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
@@ -1402,8 +1412,8 @@ class _CoachScheduleTabState extends ConsumerState<CoachScheduleTab> {
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: (themeConfig.isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                            .withValues(alpha: themeConfig.isDark ? 0.38 : 0.24),
+                        color: (themeConfig.isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
+                            .withValues(alpha: themeConfig.isDark ? 0.28 : 0.24),
                         blurRadius: 14,
                         offset: const Offset(0, 3),
                       ),

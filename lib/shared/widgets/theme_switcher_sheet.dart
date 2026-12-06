@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,16 +22,14 @@ class ThemeSwitcherSheet extends ConsumerWidget {
     final currentTheme = ref.watch(appThemeControllerProvider);
     final presets = AppThemeConfig.allPresets;
 
-    return BackdropFilter(
-      filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-      child: Container(
+    return Container(
         constraints: BoxConstraints(
           maxHeight: MediaQuery.of(context).size.height * 0.90,
         ),
         decoration: BoxDecoration(
           color: currentTheme.isDark
               ? const Color(0xFF09182B).withValues(alpha: 0.94)
-              : Colors.white.withValues(alpha: 0.95),
+              : const Color(0xFFF5FAFF),
           borderRadius: const BorderRadius.vertical(top: Radius.circular(36)),
           border: Border.all(
             color: currentTheme.isDark
@@ -160,8 +157,7 @@ class ThemeSwitcherSheet extends ConsumerWidget {
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 }
 

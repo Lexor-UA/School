@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -251,7 +250,7 @@ class TotpStaffManagementCard extends ConsumerStatefulWidget {
     required this.loginId,
     required this.displayName,
     required this.role,
-    this.accentColor = const Color(0xFF00E5FF),
+    this.accentColor = const Color(0xFF38BDF8),
   });
 
   @override
@@ -333,12 +332,13 @@ class _TotpStaffManagementCardState extends ConsumerState<TotpStaffManagementCar
         );
       }
     } catch (e) {
+      debugPrint('TOTP reset error: $e');
       if (mounted) {
         setState(() => _isResetting = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('$e'.replaceFirst('Exception: ', '')),
-            backgroundColor: Colors.redAccent,
+            content: Text('common.retry'.tr()),
+            backgroundColor: const Color(0xFFE11D48),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -535,15 +535,19 @@ class TotpQrSheet {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-        child: Container(
+      builder: (ctx) {
+        final isDark = Theme.of(ctx).brightness == Brightness.dark;
+        return Container(
           padding: const EdgeInsets.fromLTRB(22, 16, 22, 32),
           decoration: BoxDecoration(
-            color: const Color(0xFF0A192F).withValues(alpha: 0.96),
+            color: isDark
+                ? const Color(0xFF0E1B2E).withValues(alpha: 0.98)
+                : const Color(0xFFF5FAFF),
             borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
             border: Border.all(
-              color: const Color(0xFF00E5FF).withValues(alpha: 0.35),
+              color: isDark
+                  ? const Color(0xFF38BDF8).withValues(alpha: 0.30)
+                  : const Color(0xFFBAE6FD),
               width: 1.2,
             ),
           ),
@@ -557,7 +561,7 @@ class TotpQrSheet {
                   height: 4,
                   margin: const EdgeInsets.only(bottom: 16),
                   decoration: BoxDecoration(
-                    color: Colors.white24,
+                    color: isDark ? Colors.white24 : const Color(0xFF94A3B8),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -570,8 +574,8 @@ class TotpQrSheet {
               ],
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

@@ -14,6 +14,7 @@ import 'package:swimming_school_app/features/auth/models/app_user.dart';
 import 'package:swimming_school_app/features/auth/services/auth_gateway_client.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
 import 'package:swimming_school_app/features/tenancy/models/branch.dart';
+import 'package:swimming_school_app/shared/utils/password_security_helper.dart';
 
 class AddCoachSheet extends ConsumerStatefulWidget {
   const AddCoachSheet({super.key});
@@ -150,13 +151,24 @@ class _AddCoachSheetState extends ConsumerState<AddCoachSheet> {
 
       final batch = db.batch();
       batch.set(userRef, coachPayload);
-      batch.set(coachRef, coachPayload);
+      // Store only public-safe coach fields in /coaches (never PII phones, loginIds, or salary rates)
+      batch.set(coachRef, {
+        'id': userRef.id,
+        'name': _nameController.text.trim(),
+        'role': 'coach',
+        'avatarUrl': '',
+        'organizationId': organizationId,
+        'branchId': activeBranchId,
+        'branchIds': [activeBranchId],
+      });
       await batch.commit().timeout(const Duration(seconds: 15));
 
+      final generatedPassword =
+          PasswordSecurityHelper.generateSecureTemporaryPassword(length: 8);
       await AuthGatewayClient.manageCredentials(
         targetUserId: userRef.id,
         loginId: generatedLogin,
-        password: '1',
+        password: generatedPassword,
         role: 'coach',
         branchId: activeBranchId,
         branchIds: [activeBranchId],
@@ -228,14 +240,14 @@ class _AddCoachSheetState extends ConsumerState<AddCoachSheet> {
         borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
         border: Border.all(
           color: isDark
-              ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+              ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
               : const Color(0xFFBAE6FD),
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
             color: isDark
-                ? const Color(0xFF00E5FF).withValues(alpha: 0.18)
+                ? const Color(0xFF38BDF8).withValues(alpha: 0.18)
                 : const Color(0xFF003B73).withValues(alpha: 0.12),
             blurRadius: 32,
             offset: const Offset(0, -6),
@@ -395,12 +407,12 @@ class _AddCoachSheetState extends ConsumerState<AddCoachSheet> {
                     end: Alignment.bottomRight,
                   ),
                   border: Border.all(
-                    color: isDark ? const Color(0xFF00E5FF) : Colors.white.withValues(alpha: 0.45),
+                    color: isDark ? const Color(0xFF38BDF8) : Colors.white.withValues(alpha: 0.45),
                     width: 1.2,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                      color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                           .withValues(alpha: isDark ? 0.35 : 0.25),
                       blurRadius: 18,
                       offset: const Offset(0, 4),
@@ -419,7 +431,7 @@ class _AddCoachSheetState extends ConsumerState<AddCoachSheet> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(LucideIcons.checkCircle2, color: isDark ? const Color(0xFF00E5FF) : Colors.white, size: 18),
+                          Icon(LucideIcons.checkCircle2, color: isDark ? const Color(0xFF38BDF8) : Colors.white, size: 18),
                           const SizedBox(width: 8),
                           Text(
                             'admin.done'.tr(),
@@ -474,15 +486,15 @@ class _AddCoachSheetState extends ConsumerState<AddCoachSheet> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.15) : const Color(0xFFE0F2FE),
+                  color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.15) : const Color(0xFFE0F2FE),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
-                    color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.30) : const Color(0xFFBAE6FD),
+                    color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.30) : const Color(0xFFBAE6FD),
                   ),
                 ),
                 child: Icon(
                   LucideIcons.userPlus,
-                  color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                  color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                   size: 20,
                 ),
               ),
@@ -585,7 +597,7 @@ class _AddCoachSheetState extends ConsumerState<AddCoachSheet> {
             label: 'admin.coach_rate_group_label'.tr(args: [currencySymbol]),
             icon: LucideIcons.users,
             controller: _rateGroupController,
-            color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+            color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
             currentTheme: currentTheme,
             unitBadge: '$currencySymbol / ${'admin.coach_rate_unit_short'.tr()}',
           ),
@@ -848,7 +860,7 @@ class _AddCoachSheetState extends ConsumerState<AddCoachSheet> {
             child: Text(
               unitBadge ?? '₴ / ${'admin.coach_rate_unit_short'.tr()}',
               style: TextStyle(
-                color: isDark ? color : (color == const Color(0xFF00E5FF) ? const Color(0xFF0284C7) : color),
+                color: isDark ? color : (color == const Color(0xFF38BDF8) ? const Color(0xFF0284C7) : color),
                 fontSize: 11,
                 fontWeight: FontWeight.w900,
               ),

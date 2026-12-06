@@ -12,6 +12,7 @@ import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
 import 'package:swimming_school_app/features/admin/presentation/widgets/admin_chat_dialog_trailing.dart';
 import 'package:swimming_school_app/shared/widgets/avatar_picker.dart';
+import 'package:swimming_school_app/shared/widgets/premium_shimmer_skeleton.dart';
 
 class ChatSheet extends ConsumerStatefulWidget {
   const ChatSheet({super.key});
@@ -326,14 +327,21 @@ class _ChatSheetState extends ConsumerState<ChatSheet> {
                                       ),
                                     ),
                                     const SizedBox(width: 7),
-                                    Text(
-                                      'admin.chat_dialogs_online'.tr(),
-                                      style: TextStyle(
-                                        color: isDark
-                                            ? const Color(0xFF38BDF8)
-                                            : const Color(0xFF0284C7),
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
+                                    Flexible(
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        alignment: Alignment.centerLeft,
+                                        child: Text(
+                                          'admin.chat_dialogs_online'.tr(),
+                                          maxLines: 1,
+                                          style: TextStyle(
+                                            color: isDark
+                                                ? const Color(0xFF38BDF8)
+                                                : const Color(0xFF0284C7),
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -361,7 +369,7 @@ class _ChatSheetState extends ConsumerState<ChatSheet> {
                                         ? LinearGradient(
                                             colors: isDark
                                                 ? const [
-                                                    Color(0xFF00E5FF),
+                                                    Color(0xFF0EA5E9),
                                                     Color(0xFF0284C7),
                                                   ]
                                                 : const [
@@ -455,7 +463,7 @@ class _ChatSheetState extends ConsumerState<ChatSheet> {
                                   : [
                                       BoxShadow(
                                         color: const Color(
-                                          0xFF00E5FF,
+                                          0xFF38BDF8,
                                         ).withValues(alpha: 0.08),
                                         blurRadius: 8,
                                         offset: const Offset(0, 2),
@@ -843,11 +851,10 @@ class _ChatSheetState extends ConsumerState<ChatSheet> {
                     ],
                   );
                 },
-                loading: () => const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(40.0),
-                    child: CircularProgressIndicator(color: Color(0xFF38BDF8)),
-                  ),
+                loading: () => PremiumListSkeleton(
+                  isDark: isDark,
+                  itemCount: 5,
+                  variant: SkeletonCardVariant.chat,
                 ),
                 error: (err, stack) => Center(
                   child: Padding(
@@ -941,7 +948,7 @@ class _ChatSheetState extends ConsumerState<ChatSheet> {
   }) {
     final color =
         accentColor ??
-        (isDark ? const Color(0xFF00E5FF) : currentTheme.accentPrimary);
+        (isDark ? const Color(0xFF38BDF8) : currentTheme.accentPrimary);
 
     return Material(
       color: Colors.transparent,

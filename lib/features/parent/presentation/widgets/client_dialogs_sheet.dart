@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +12,7 @@ import 'package:swimming_school_app/features/parent/controllers/family_controlle
 import 'package:swimming_school_app/features/parent/presentation/parent_chat_screen.dart';
 import 'package:swimming_school_app/features/parent/presentation/parent_main.dart';
 import 'package:swimming_school_app/features/schedule/controllers/schedule_controller.dart';
+import 'package:swimming_school_app/shared/widgets/premium_shimmer_skeleton.dart';
 
 void showClientDialogsSheet(BuildContext context) {
   showModalBottomSheet(
@@ -90,9 +90,7 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
         ),
         child: ClipRRect(
           borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-            child: Container(
+          child: Container(
               width: double.infinity,
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -116,7 +114,7 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                 border: Border.all(
                   color: isLight
                       ? Colors.white
-                      : const Color(0xFF00E5FF).withValues(alpha: 0.35),
+                      : const Color(0xFF38BDF8).withValues(alpha: 0.35),
                   width: isLight ? 1.5 : 1.2,
                 ),
                 boxShadow: [
@@ -124,7 +122,7 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                     color:
                         (isLight
                                 ? const Color(0xFF0284C7)
-                                : const Color(0xFF00E5FF))
+                                : const Color(0xFF38BDF8))
                             .withValues(alpha: 0.20),
                     blurRadius: 30,
                     offset: const Offset(0, -6),
@@ -168,7 +166,7 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                                         Color(0xFF0284C7),
                                       ]
                                     : const [
-                                        Color(0xFF00E5FF),
+                                        Color(0xFF0EA5E9),
                                         Color(0xFF0284C7),
                                       ],
                                 begin: Alignment.topLeft,
@@ -190,7 +188,7 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                                           0xFF0284C7,
                                         ).withValues(alpha: 0.28)
                                       : const Color(
-                                          0xFF00E5FF,
+                                          0xFF38BDF8,
                                         ).withValues(alpha: 0.35),
                                   blurRadius: 10,
                                   offset: const Offset(0, 3),
@@ -271,11 +269,11 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                       // Dialogs stream (wraps content adaptively without giant empty void)
                       Flexible(
                         child: clientId.isEmpty
-                            ? const Padding(
-                                padding: EdgeInsets.symmetric(vertical: 32),
-                                child: Center(
-                                  child: CircularProgressIndicator(),
-                                ),
+                            ? PremiumListSkeleton(
+                                isDark: !isLight,
+                                itemCount: 3,
+                                scrollable: false,
+                                variant: SkeletonCardVariant.directory,
                               )
                             : StreamBuilder<List<ChatDialog>>(
                                 stream: ref
@@ -429,7 +427,7 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                               color: isLight
                                   ? const Color(0xFF93C5FD)
                                   : const Color(
-                                      0xFF00E5FF,
+                                      0xFF38BDF8,
                                     ).withValues(alpha: 0.65),
                               width: 1.2,
                             ),
@@ -438,7 +436,7 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                                 color:
                                     (isLight
                                             ? const Color(0xFF0284C7)
-                                            : const Color(0xFF00E5FF))
+                                            : const Color(0xFF38BDF8))
                                         .withValues(
                                           alpha: isLight ? 0.10 : 0.22,
                                         ),
@@ -469,7 +467,6 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                 ),
               ),
             ),
-          ),
         ),
       ),
     );
@@ -485,7 +482,7 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
         borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
-            color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
+            color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8))
                 .withValues(alpha: isLight ? 0.14 : 0.15),
             blurRadius: 16,
             offset: const Offset(0, 4),
@@ -507,7 +504,7 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
             border: Border.all(
               color: isLight
                   ? const Color(0xFF7DD3FC)
-                  : const Color(0xFF00E5FF).withValues(alpha: 0.35),
+                  : const Color(0xFF38BDF8).withValues(alpha: 0.35),
               width: isLight ? 1.3 : 1.2,
             ),
           ),
@@ -533,7 +530,7 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                         gradient: LinearGradient(
                           colors: isLight
                               ? const [Color(0xFF38BDF8), Color(0xFF0284C7)]
-                              : const [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                              : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
@@ -551,7 +548,7 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                                     0xFF0284C7,
                                   ).withValues(alpha: 0.28)
                                 : const Color(
-                                    0xFF00E5FF,
+                                    0xFF38BDF8,
                                   ).withValues(alpha: 0.35),
                             blurRadius: 10,
                             offset: const Offset(0, 3),
@@ -665,7 +662,7 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
             color: hasUnread
                 ? (isLight
                       ? const Color(0xFF0284C7).withValues(alpha: 0.18)
-                      : const Color(0xFF00E5FF).withValues(alpha: 0.18))
+                      : const Color(0xFF38BDF8).withValues(alpha: 0.18))
                 : (isLight
                       ? const Color(0xFF0284C7).withValues(alpha: 0.11)
                       : Colors.black.withValues(alpha: 0.20)),
@@ -690,10 +687,10 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
               color: hasUnread
                   ? (isLight
                         ? const Color(0xFF0284C7)
-                        : const Color(0xFF00E5FF))
+                        : const Color(0xFF38BDF8))
                   : (isLight
                         ? Colors.white
-                        : const Color(0xFF00E5FF).withValues(alpha: 0.20)),
+                        : const Color(0xFF38BDF8).withValues(alpha: 0.20)),
               width: hasUnread ? 1.5 : (isLight ? 1.4 : 1.0),
             ),
           ),
@@ -733,7 +730,7 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                         gradient: LinearGradient(
                           colors: isLight
                               ? const [Color(0xFF38BDF8), Color(0xFF0284C7)]
-                              : const [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                              : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
@@ -751,7 +748,7 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                                     0xFF0284C7,
                                   ).withValues(alpha: 0.26)
                                 : const Color(
-                                    0xFF00E5FF,
+                                    0xFF38BDF8,
                                   ).withValues(alpha: 0.30),
                             blurRadius: 8,
                             offset: const Offset(0, 2),
@@ -815,7 +812,7 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                                     color: hasUnread
                                         ? (isLight
                                               ? const Color(0xFF0284C7)
-                                              : const Color(0xFF00E5FF))
+                                              : const Color(0xFF38BDF8))
                                         : (isLight
                                               ? const Color(0xFF0369A1)
                                               : Colors.white54),
@@ -859,7 +856,7 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                           gradient: LinearGradient(
                             colors: isLight
                                 ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
-                                : const [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                                : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                           ),
@@ -871,7 +868,7 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                                       0xFF0284C7,
                                     ).withValues(alpha: 0.28)
                                   : const Color(
-                                      0xFF00E5FF,
+                                      0xFF38BDF8,
                                     ).withValues(alpha: 0.45),
                               blurRadius: 6,
                             ),
@@ -933,7 +930,7 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
         borderRadius: BorderRadius.circular(18),
         boxShadow: [
           BoxShadow(
-            color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
+            color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8))
                 .withValues(alpha: isLight ? 0.05 : 0.08),
             blurRadius: 8,
             offset: const Offset(0, 2),
@@ -949,7 +946,7 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
             border: Border.all(
               color: isLight
                   ? const Color(0xFFE2E8F0)
-                  : const Color(0xFF00E5FF).withValues(alpha: 0.18),
+                  : const Color(0xFF38BDF8).withValues(alpha: 0.18),
               width: 1.0,
             ),
           ),
@@ -989,7 +986,7 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                         gradient: LinearGradient(
                           colors: isLight
                               ? const [Color(0xFF0284C7), Color(0xFF0369A1)]
-                              : const [Color(0xFF0284C7), Color(0xFF00E5FF)],
+                              : const [Color(0xFF0284C7), Color(0xFF38BDF8)],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
@@ -1045,14 +1042,14 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                         color:
                             (isLight
                                     ? const Color(0xFF0284C7)
-                                    : const Color(0xFF00E5FF))
+                                    : const Color(0xFF38BDF8))
                                 .withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
                           color:
                               (isLight
                                       ? const Color(0xFF0284C7)
-                                      : const Color(0xFF00E5FF))
+                                      : const Color(0xFF38BDF8))
                                   .withValues(alpha: 0.35),
                           width: 0.9,
                         ),
@@ -1065,7 +1062,7 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                             size: 13,
                             color: isLight
                                 ? const Color(0xFF0284C7)
-                                : const Color(0xFF00E5FF),
+                                : const Color(0xFF38BDF8),
                           ),
                           const SizedBox(width: 4),
                           Text(
@@ -1073,7 +1070,7 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                             style: TextStyle(
                               color: isLight
                                   ? const Color(0xFF0284C7)
-                                  : const Color(0xFF00E5FF),
+                                  : const Color(0xFF38BDF8),
                               fontSize: 11.5,
                               fontWeight: FontWeight.w800,
                             ),
@@ -1107,12 +1104,12 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
         border: Border.all(
           color: isLight
               ? const Color(0xFFE2E8F0)
-              : const Color(0xFF00E5FF).withValues(alpha: 0.22),
+              : const Color(0xFF38BDF8).withValues(alpha: 0.22),
           width: 1.1,
         ),
         boxShadow: [
           BoxShadow(
-            color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF00E5FF))
+            color: (isLight ? const Color(0xFF0284C7) : const Color(0xFF38BDF8))
                 .withValues(alpha: isLight ? 0.05 : 0.08),
             blurRadius: 14,
             offset: const Offset(0, 3),
@@ -1136,7 +1133,7 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
               border: Border.all(
                 color: isLight
                     ? const Color(0xFF38BDF8)
-                    : const Color(0xFF00E5FF).withValues(alpha: 0.50),
+                    : const Color(0xFF38BDF8).withValues(alpha: 0.50),
                 width: 1.2,
               ),
               boxShadow: [
@@ -1144,7 +1141,7 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                   color:
                       (isLight
                               ? const Color(0xFF0284C7)
-                              : const Color(0xFF00E5FF))
+                              : const Color(0xFF38BDF8))
                           .withValues(alpha: 0.16),
                   blurRadius: 10,
                   offset: const Offset(0, 2),
@@ -1157,7 +1154,7 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                 size: 22,
                 color: isLight
                     ? const Color(0xFF0284C7)
-                    : const Color(0xFF00E5FF),
+                    : const Color(0xFF38BDF8),
               ),
             ),
           ),
@@ -1200,7 +1197,7 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
               border: Border.all(
                 color: isLight
                     ? Colors.white.withValues(alpha: 0.4)
-                    : const Color(0xFF00E5FF).withValues(alpha: 0.65),
+                    : const Color(0xFF38BDF8).withValues(alpha: 0.65),
                 width: 1.3,
               ),
               boxShadow: [
@@ -1208,7 +1205,7 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
                   color:
                       (isLight
                               ? const Color(0xFF0284C7)
-                              : const Color(0xFF00E5FF))
+                              : const Color(0xFF38BDF8))
                           .withValues(alpha: 0.22),
                   blurRadius: 12,
                   offset: const Offset(0, 3),
@@ -1232,7 +1229,7 @@ class _ClientDialogsSheetState extends ConsumerState<ClientDialogsSheet> {
               icon: Icon(
                 LucideIcons.calendarDays,
                 size: 16,
-                color: isLight ? Colors.white : const Color(0xFF00E5FF),
+                color: isLight ? Colors.white : const Color(0xFF38BDF8),
               ),
               label: Text(
                 'parent.view_schedule'.tr(),

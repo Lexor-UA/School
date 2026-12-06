@@ -11,15 +11,44 @@ const {
   Timestamp,
 } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
+const { getAuth } = require("firebase-admin/auth");
 const crypto = require("crypto");
 const { authGateway, authTestHelpers } = require("./auth_gateway");
 
 initializeApp();
 const db = getFirestore();
 const messaging = getMessaging();
+const adminAuth = getAuth();
 
 const PROJECT_ID = process.env.GCLOUD_PROJECT || "city-swim";
 const REGION = "europe-west1";
+const CORS_ALLOWLIST = [
+  "https://cityswim.app",
+  "https://www.cityswim.app",
+  "https://city-swim.web.app",
+  "https://city-swim.firebaseapp.com",
+  /^https?:\/\/localhost(:\d+)?$/,
+  /^https?:\/\/127\.0\.0\.1(:\d+)?$/,
+];
+
+function constantTimeStringEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  const bufA = Buffer.from(a, "utf8");
+  const bufB = Buffer.from(b, "utf8");
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function buildServerOrderTargetIds(orderId) {
+  const safeOrderSlug =
+    String(orderId || "")
+      .replace(/[^A-Za-z0-9_-]/g, "")
+      .slice(-48) || crypto.randomBytes(8).toString("hex");
+  return {
+    paymentDocId: `pay_lq_${safeOrderSlug}`,
+    subId: `sub_lq_${safeOrderSlug}`,
+  };
+}
 
 /**
  * Authoritative server-side catalog of paid Kyiv subscription packages (UAH ₴).
@@ -190,8 +219,40 @@ function computeVerifiedKyivOrderPricing({
   packageName,
   discounts = [],
   ownerCandidates = [],
+  dynamicPackage = null,
 }) {
-  let pkg = packageId ? KYIV_PACKAGE_CATALOG[String(packageId).trim()] : null;
+  let pkg = null;
+  if (dynamicPackage && typeof dynamicPackage === "object") {
+    const dynBranch = String(dynamicPackage.branchId || "kyiv").trim();
+    const dynPrice = Math.round(Number(dynamicPackage.priceNum ?? dynamicPackage.price));
+    const dynClasses = Math.round(Number(dynamicPackage.classes) || 1);
+    const dynValidity = Math.round(Number(dynamicPackage.validityDays) || 30);
+    if (
+      dynBranch === "kyiv" &&
+      dynamicPackage.isActive !== false &&
+      Number.isFinite(dynPrice) &&
+      dynPrice > 0 &&
+      Number.isFinite(dynClasses) &&
+      dynClasses >= 1 &&
+      Number.isFinite(dynValidity) &&
+      dynValidity >= 1
+    ) {
+      pkg = {
+        id: String(dynamicPackage.id || packageId || "").trim(),
+        name: String(dynamicPackage.name || packageName || "").trim(),
+        price: dynPrice,
+        classes: dynClasses,
+        validityDays: dynValidity,
+      };
+    } else if (dynamicPackage.isActive === false || dynPrice <= 0) {
+      throw new Error(
+        `Невідомий або недоступний для онлайн-оплати тарифний пакет (${packageId || packageName || "empty"}).`
+      );
+    }
+  }
+  if (!pkg) {
+    pkg = packageId ? KYIV_PACKAGE_CATALOG[String(packageId).trim()] : null;
+  }
   if (!pkg && packageName) {
     const normalizedName = String(packageName).trim().toLowerCase();
     pkg =
@@ -339,11 +400,40 @@ async function resolveServerVerifiedKyivOrder(order) {
     }
   }
 
+  let dynamicPackage = null;
+  const requestedPkgId = String(order.packageId || "").trim();
+  const requestedPkgName = String(order.packageName || "").trim().toLowerCase();
+  if (requestedPkgId) {
+    const pkgSnap = await db.collection("subscription_packages").doc(requestedPkgId).get();
+    if (pkgSnap.exists) {
+      dynamicPackage = { id: pkgSnap.id, ...pkgSnap.data() };
+    }
+  }
+  if (!dynamicPackage && requestedPkgName) {
+    const branchPkgsSnap = await db
+      .collection("subscription_packages")
+      .where("branchId", "==", "kyiv")
+      .get();
+    for (const pDoc of branchPkgsSnap.docs) {
+      const pData = pDoc.data() || {};
+      const baseName = String(pData.name || "").trim().toLowerCase();
+      const locValues =
+        pData.localizedNames && typeof pData.localizedNames === "object"
+          ? Object.values(pData.localizedNames).map((v) => String(v || "").trim().toLowerCase())
+          : [];
+      if (baseName === requestedPkgName || locValues.includes(requestedPkgName)) {
+        dynamicPackage = { id: pDoc.id, ...pData };
+        break;
+      }
+    }
+  }
+
   return computeVerifiedKyivOrderPricing({
     packageId: order.packageId,
     packageName: order.packageName,
     discounts,
     ownerCandidates,
+    dynamicPackage,
   });
 }
 
@@ -515,18 +605,24 @@ async function activateKyivOrderAndSubscription(
       ? `TX-KYIV-LIQPAY-${rawTxId}`
       : `TX-KYIV-LIQPAY-${suffix6}`;
     const receiptNumber = order.receiptNumber || `REC-CS-UA-${suffix5}`;
-    const paymentDocId =
-      order.paymentDocId || `pay_${epoch}_${order.packageId || "kyiv"}`;
-    const subId =
-      order.subscriptionId || `sub_${epoch}_${orderId.slice(-6)}`;
+    // Ignore client-supplied paymentDocId/subscriptionId to prevent doc-overwrite injection
+    const { paymentDocId, subId } = buildServerOrderTargetIds(orderId);
 
-    const validityDays = catalogPkg
-      ? catalogPkg.validityDays
-      : Number(order.validityDays) || 30;
-    const classesCount = catalogPkg
-      ? catalogPkg.classes
-      : Number(order.classesCount) || 1;
-    const packageName = catalogPkg ? catalogPkg.name : order.packageName;
+    const validityDays =
+      Number(order.validityDays) > 0
+        ? Number(order.validityDays)
+        : catalogPkg
+          ? catalogPkg.validityDays
+          : 30;
+    const classesCount =
+      Number(order.classesCount) > 0
+        ? Number(order.classesCount)
+        : catalogPkg
+          ? catalogPkg.classes
+          : 1;
+    const packageName =
+      (typeof order.packageName === "string" && order.packageName.trim()) ||
+      (catalogPkg ? catalogPkg.name : "Абонемент");
     const amount = validation.expectedAmount;
     const expiryDate = new Date(now.getTime() + validityDays * 86400000);
     const ownerName = order.childName || order.clientName || "Клієнт";
@@ -658,12 +754,23 @@ async function reverseKyivOrderAndSubscription(orderId, liqpayPayload) {
     if (!orderSnap.exists) return;
 
     const order = orderSnap.data() || {};
-    const subRef = order.subscriptionId
-      ? db.collection("subscriptions").doc(order.subscriptionId)
-      : null;
-    const payRef = order.paymentDocId
-      ? db.collection("payments").doc(order.paymentDocId)
-      : null;
+    const targetIds = buildServerOrderTargetIds(orderId);
+    const resolvedSubId =
+      order.status === "completed" && typeof order.subscriptionId === "string"
+        ? order.subscriptionId
+        : targetIds.subId;
+    const resolvedPayId =
+      order.status === "completed" && typeof order.paymentDocId === "string"
+        ? order.paymentDocId
+        : targetIds.paymentDocId;
+    const subRef =
+      order.status === "completed" && resolvedSubId
+        ? db.collection("subscriptions").doc(resolvedSubId)
+        : null;
+    const payRef =
+      order.status === "completed" && resolvedPayId
+        ? db.collection("payments").doc(resolvedPayId)
+        : null;
 
     const subSnap = subRef ? await tx.get(subRef) : null;
     const paySnap = payRef ? await tx.get(payRef) : null;
@@ -801,10 +908,7 @@ exports.onLiqPayOrderCreated = onDocumentCreated(
         const suffix5 = String(epoch).slice(-5);
         const transactionId = `TX-KYIV-PROMO100-${suffix6}`;
         const receiptNumber = order.receiptNumber || `REC-CS-UA-${suffix5}`;
-        const paymentDocId =
-          order.paymentDocId || `pay_${epoch}_${verified.packageId}`;
-        const subId =
-          order.subscriptionId || `sub_${epoch}_${orderId.slice(-6)}`;
+        const { paymentDocId, subId } = buildServerOrderTargetIds(orderId);
         const expiryDate = new Date(
           now.getTime() + verified.validityDays * 86400000
         );
@@ -1034,7 +1138,7 @@ exports.liqpayWebhook = onRequest({ region: REGION }, async (req, res) => {
     const allowSandbox = isSandboxAllowed(publicKey);
     const expectedSignature = createLiqPaySignature(data, privateKey);
 
-    if (expectedSignature !== signature) {
+    if (!constantTimeStringEqual(expectedSignature, String(signature))) {
       console.error("LiqPay webhook signature mismatch!");
       res.status(403).send("Invalid signature");
       return;
@@ -1157,16 +1261,21 @@ function collectUserFcmTokens(userData) {
  * Also triggers a server-side status check immediately so the app updates in real time.
  */
 exports.liqpayReturnPage = onRequest({ region: REGION }, async (req, res) => {
-  const orderId = String(req.query.order_id || req.body?.order_id || "");
+  const rawOrderId = String(req.query.order_id || req.body?.order_id || "").trim();
+  const orderId = /^[A-Za-z0-9_-]{6,100}$/.test(rawOrderId) ? rawOrderId : "";
   let resolvedLang = String(
     req.query.lang || req.headers["accept-language"] || "uk"
   );
   if (orderId) {
     try {
-      await checkAndSyncLiqPayOrderStatus(orderId);
       const orderSnap = await db.collection("liqpay_orders").doc(orderId).get();
-      if (orderSnap.exists && orderSnap.data()?.language) {
-        resolvedLang = String(orderSnap.data().language);
+      if (orderSnap.exists) {
+        if (orderSnap.data()?.language) {
+          resolvedLang = String(orderSnap.data().language);
+        }
+        if (orderSnap.data()?.status !== "completed") {
+          await checkAndSyncLiqPayOrderStatus(orderId);
+        }
       }
     } catch (e) {
       console.error(`Return page status check error for ${orderId}:`, e);
@@ -1383,6 +1492,85 @@ exports.sendPushNotificationOnFirestoreCreate = onDocumentCreated(
 exports.authGateway = authGateway;
 
 /**
+ * 5b. Server-side push notification emitter for client-sent chat messages.
+ * Replaces direct cross-user `/notifications` writes from parent clients.
+ */
+exports.onChatMessagePushNotify = onDocumentCreated(
+  {
+    document: "chats/{chatId}/messages/{messageId}",
+    region: REGION,
+  },
+  async (event) => {
+    const snap = event.data;
+    if (!snap) return;
+
+    const msg = snap.data() || {};
+    const senderRole = String(msg.senderRole || "").trim().toLowerCase();
+    // Staff messages write their notification directly inside their authorized batch
+    if (senderRole === "admin" || senderRole === "coach") {
+      return;
+    }
+
+    const chatId = String(event.params.chatId || "").trim();
+    const messageId = String(event.params.messageId || "").trim();
+    if (!chatId || !messageId) return;
+
+    const chatSnap = await db.collection("chats").doc(chatId).get();
+    const chatData = chatSnap.exists ? chatSnap.data() || {} : {};
+    const dialogType = String(chatData.type || "support").trim().toLowerCase();
+    const branchId = String(chatData.branchId || msg.branchId || "kyiv")
+      .trim()
+      .toLowerCase();
+
+    let targetUserId = "";
+    let notifActionType = "chat";
+    let notifTitle = "CitySwim";
+    const senderName = String(
+      msg.senderName || chatData.clientName || "Клієнт"
+    ).trim();
+
+    if (dialogType === "coach_client") {
+      targetUserId = String(chatData.coachId || "").trim();
+      notifActionType = "coach_chat";
+      notifTitle = `Повідомлення від ${senderName}`;
+    } else {
+      targetUserId =
+        !branchId || branchId === "kyiv" ? "admin" : `admin_${branchId}`;
+      notifActionType = "chat";
+      notifTitle = `Нове повідомлення: ${senderName}`;
+    }
+
+    const summaryText =
+      String(msg.text || "").trim() ||
+      (msg.imageUrl ? "📷 Фотографія" : "");
+    if (!targetUserId || !summaryText) return;
+
+    const notifDocId = `notif_${messageId}`;
+    await db
+      .collection("notifications")
+      .doc(notifDocId)
+      .set(
+        {
+          id: notifDocId,
+          userId: targetUserId,
+          title: notifTitle,
+          message: summaryText,
+          type: "chat_push",
+          actionType: notifActionType,
+          dialogId: chatId,
+          senderId: String(msg.senderId || ""),
+          senderName: senderName,
+          icon: "messageSquare",
+          isRead: false,
+          timestamp: FieldValue.serverTimestamp(),
+          ...(branchId ? { branchId } : {}),
+        },
+        { merge: true }
+      );
+  }
+);
+
+/**
  * 6. Aggregates deterministic coach ratings (`coach_ratings/{classId}_{clientId}`)
  * onto `users/{coachId}` and `coaches/{coachId}` using Admin SDK privileges.
  */
@@ -1440,6 +1628,433 @@ exports.onCoachRatingWritten = onDocumentWritten(
   }
 );
 
+function parseFirestoreTimestampMs(raw) {
+  if (!raw) return NaN;
+  if (typeof raw.toDate === "function") return raw.toDate().getTime();
+  if (typeof raw === "number") return raw;
+  if (typeof raw === "string") return Date.parse(raw);
+  return NaN;
+}
+
+/**
+ * Pure predicate deciding whether a class update freed up at least one spot
+ * on an upcoming non-cancelled class and should alert waiting clients.
+ */
+function shouldNotifyWaitlistOnClassUpdate(
+  beforeData,
+  afterData,
+  nowMs = Date.now()
+) {
+  if (!beforeData || !afterData) return false;
+  if (afterData.isCancelled === true || afterData.status === "cancelled") {
+    return false;
+  }
+
+  const beforeEnrolled = Array.isArray(beforeData.enrolledChildIds)
+    ? beforeData.enrolledChildIds
+    : [];
+  const afterEnrolled = Array.isArray(afterData.enrolledChildIds)
+    ? afterData.enrolledChildIds
+    : [];
+  const maxCapacity = Number(afterData.maxCapacity) || 0;
+
+  if (
+    !(
+      beforeEnrolled.length > afterEnrolled.length &&
+      afterEnrolled.length < maxCapacity
+    )
+  ) {
+    return false;
+  }
+
+  const startMs = parseFirestoreTimestampMs(afterData.startTime);
+  if (Number.isFinite(startMs) && startMs <= nowMs) {
+    return false;
+  }
+
+  return true;
+}
+
+/**
+ * 7. Triggers when a class is updated: removes waitlist entries for newly
+ * enrolled participants and sends push alerts when a spot opens up.
+ */
+exports.onClassSpotOpenedNotifyWaitlist = onDocumentUpdated(
+  {
+    document: "classes/{classId}",
+    region: REGION,
+  },
+  async (event) => {
+    const beforeData = event.data?.before?.data() || null;
+    const afterData = event.data?.after?.data() || null;
+    if (!afterData) return;
+
+    const classId = event.params.classId;
+    const afterEnrolled = new Set(
+      Array.isArray(afterData.enrolledChildIds)
+        ? afterData.enrolledChildIds.map((x) => String(x))
+        : []
+    );
+
+    const waitlistSnap = await db
+      .collection("class_waitlist")
+      .where("classId", "==", classId)
+      .where("status", "==", "waiting")
+      .get();
+
+    if (waitlistSnap.empty) return;
+
+    const cleanupBatch = db.batch();
+    let cleanupCount = 0;
+    const remainingDocs = [];
+    for (const doc of waitlistSnap.docs) {
+      const entry = doc.data() || {};
+      const participantId = String(entry.participantId || "");
+      if (participantId && afterEnrolled.has(participantId)) {
+        cleanupBatch.delete(doc.ref);
+        cleanupCount++;
+      } else {
+        remainingDocs.push(doc);
+      }
+    }
+    if (cleanupCount > 0) {
+      await cleanupBatch.commit();
+    }
+
+    const nowMs = Date.now();
+    if (!shouldNotifyWaitlistOnClassUpdate(beforeData, afterData, nowMs)) {
+      return;
+    }
+
+    const classTitle = String(afterData.title || afterData.category || "CitySwim");
+    const branchId = String(afterData.branchId || "kyiv");
+    const freeSpots = Math.max(
+      1,
+      (Number(afterData.maxCapacity) || 8) - afterEnrolled.size
+    );
+
+    const notifiedUsers = new Set();
+    const alertBatch = db.batch();
+    let alertCount = 0;
+
+    for (const doc of remainingDocs) {
+      const entry = doc.data() || {};
+      const userId = String(entry.userId || "").trim();
+      if (!userId || notifiedUsers.has(userId)) continue;
+
+      const lastNotifiedMs = parseFirestoreTimestampMs(entry.lastNotifiedAt);
+      if (
+        Number.isFinite(lastNotifiedMs) &&
+        nowMs - lastNotifiedMs < 5 * 60 * 1000
+      ) {
+        continue;
+      }
+
+      notifiedUsers.add(userId);
+      const notifRef = db.collection("notifications").doc();
+      alertBatch.set(notifRef, {
+        userId,
+        title: "Звільнилося місце в групі!",
+        message: `${classTitle}: вільно ${freeSpots} — встигніть записатися у розкладі.`,
+        type: "waitlist_spot",
+        actionType: "calendar",
+        icon: "calendarClock",
+        iconColor: 0xFF38BDF8,
+        branchId,
+        classId,
+        isRead: false,
+        timestamp: FieldValue.serverTimestamp(),
+      });
+      alertBatch.update(doc.ref, {
+        lastNotifiedAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      alertCount++;
+    }
+
+    if (alertCount > 0) {
+      await alertBatch.commit();
+    }
+  }
+);
+
+function buildAppleWalletPassJson(sub, branchId, opts = {}) {
+  const safeSub = sub || {};
+  const subId = String(safeSub.id || "");
+  const userId = String(safeSub.userId || "");
+  const qrMessage = `SWIM_SUB:${subId}:${userId}`;
+  const remaining = Number(safeSub.remainingClasses) || 0;
+  const total = Number(safeSub.totalClasses) || remaining;
+  const expiryIso =
+    typeof safeSub.expiryDate === "string"
+      ? safeSub.expiryDate.slice(0, 10)
+      : "∞";
+
+  return {
+    formatVersion: 1,
+    passTypeIdentifier:
+      opts.passTypeId ||
+      process.env.APPLE_PASS_TYPE_ID ||
+      "pass.city.swim.school",
+    serialNumber: subId,
+    teamIdentifier: opts.teamId || process.env.APPLE_TEAM_ID || "CITYSWIM00",
+    organizationName: "CitySwim",
+    description: String(safeSub.serviceName || "CitySwim Pass"),
+    logoText: branchId === "vienna" ? "CitySwim Vienna" : "CitySwim Kyiv",
+    foregroundColor: "rgb(255, 255, 255)",
+    backgroundColor: "rgb(4, 16, 29)",
+    labelColor: "rgb(56, 189, 248)",
+    barcode: {
+      message: qrMessage,
+      format: "PKBarcodeFormatQR",
+      messageEncoding: "iso-8859-1",
+    },
+    barcodes: [
+      {
+        message: qrMessage,
+        format: "PKBarcodeFormatQR",
+        messageEncoding: "iso-8859-1",
+      },
+    ],
+    generic: {
+      primaryFields: [
+        {
+          key: "service",
+          label: "CITYSWIM PASS",
+          value: String(safeSub.serviceName || "Subscription"),
+        },
+      ],
+      secondaryFields: [
+        {
+          key: "holder",
+          label: "HOLDER",
+          value: String(safeSub.ownerName || "Member"),
+        },
+        {
+          key: "remaining",
+          label: "CLASSES",
+          value: `${remaining} / ${total}`,
+        },
+      ],
+      auxiliaryFields: [
+        {
+          key: "validUntil",
+          label: "VALID UNTIL",
+          value: expiryIso,
+        },
+      ],
+    },
+  };
+}
+
+function buildGoogleWalletJwtPayload(sub, branchId, issuerId, opts = {}) {
+  const safeSub = sub || {};
+  const subId = String(safeSub.id || "");
+  const userId = String(safeSub.userId || "");
+  const classId = `${issuerId}.cityswim_pass`;
+  const objectId = `${issuerId}.cityswim_${subId.replace(/[^a-zA-Z0-9_.-]/g, "_")}`;
+  const remaining = Number(safeSub.remainingClasses) || 0;
+  const total = Number(safeSub.totalClasses) || remaining;
+
+  return {
+    iss: opts.clientEmail || process.env.GOOGLE_WALLET_CLIENT_EMAIL || "",
+    aud: "google",
+    typ: "savetowallet",
+    iat: Math.floor((opts.nowMs || Date.now()) / 1000),
+    origins: opts.origins || ["https://city-swim.web.app"],
+    payload: {
+      genericClasses: [
+        {
+          id: classId,
+        },
+      ],
+      genericObjects: [
+        {
+          id: objectId,
+          classId,
+          state: "ACTIVE",
+          hexBackgroundColor: "#04101D",
+          cardTitle: {
+            defaultValue: {
+              language: "uk",
+              value:
+                branchId === "vienna" ? "CitySwim Vienna" : "CitySwim Kyiv",
+            },
+          },
+          header: {
+            defaultValue: {
+              language: "uk",
+              value: String(safeSub.serviceName || "CitySwim Pass"),
+            },
+          },
+          subheader: {
+            defaultValue: {
+              language: "uk",
+              value: String(safeSub.ownerName || "Member"),
+            },
+          },
+          barcode: {
+            type: "QR_CODE",
+            value: `SWIM_SUB:${subId}:${userId}`,
+          },
+          textModulesData: [
+            {
+              id: "remaining",
+              header: "Залишок занять",
+              body: `${remaining} / ${total}`,
+            },
+          ],
+        },
+      ],
+    },
+  };
+}
+
+function signRs256Jwt(payloadObj, privateKeyPem) {
+  const b64Url = (input) =>
+    Buffer.from(input)
+      .toString("base64")
+      .replace(/=/g, "")
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_");
+  const headerB64 = b64Url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const payloadB64 = b64Url(JSON.stringify(payloadObj));
+  const unsigned = `${headerB64}.${payloadB64}`;
+  const signer = crypto.createSign("RSA-SHA256");
+  signer.update(unsigned);
+  const sig = signer
+    .sign(privateKeyPem.replace(/\\n/g, "\n"), "base64")
+    .replace(/=/g, "")
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_");
+  return `${unsigned}.${sig}`;
+}
+
+/**
+ * 8. Generates an Apple Wallet or Google Wallet pass payload/saveUrl for an
+ * active, non-frozen subscription belonging to the authenticated caller/family.
+ */
+exports.generateWalletPass = onRequest(
+  { region: REGION, cors: CORS_ALLOWLIST },
+  async (req, res) => {
+    if (req.method === "OPTIONS") {
+      return res.status(204).send("");
+    }
+    if (req.method !== "POST") {
+      return res.status(405).json({ error: "Method not allowed" });
+    }
+
+    try {
+      const authHeader = String(req.headers.authorization || "");
+      const idToken = authHeader.startsWith("Bearer ")
+        ? authHeader.slice(7).trim()
+        : "";
+      if (!idToken) {
+        return res.status(401).json({ error: "Missing authorization token" });
+      }
+      const decoded = await adminAuth.verifyIdToken(idToken, true);
+      const callerUid = decoded.uid;
+
+      const subscriptionId = String(req.body?.subscriptionId || "").trim();
+      const platform =
+        req.body?.platform === "apple" ? "apple" : "google";
+      if (!subscriptionId) {
+        return res.status(400).json({ error: "subscriptionId is required" });
+      }
+
+      const subDoc = await db
+        .collection("subscriptions")
+        .doc(subscriptionId)
+        .get();
+      if (!subDoc.exists) {
+        return res.status(404).json({ error: "Subscription not found" });
+      }
+      const subData = { id: subDoc.id, ...subDoc.data() };
+      const ownerUid = String(subData.userId || "");
+
+      let authorized = ownerUid === callerUid;
+      if (!authorized) {
+        const callerDoc = await db.collection("users").doc(callerUid).get();
+        const role = String(callerDoc.data()?.role || "");
+        if (["admin", "coach", "owner", "superAdmin"].includes(role)) {
+          authorized = true;
+        }
+      }
+      if (!authorized && ownerUid) {
+        const famSnap = await db
+          .collection("families")
+          .where("parentIds", "array-contains", callerUid)
+          .limit(5)
+          .get();
+        authorized = famSnap.docs.some((f) => {
+          const parentIds = Array.isArray(f.data()?.parentIds)
+            ? f.data().parentIds
+            : [];
+          return parentIds.includes(ownerUid);
+        });
+      }
+      if (!authorized) {
+        return res.status(403).json({ error: "Forbidden" });
+      }
+
+      const frozenMs = parseFirestoreTimestampMs(subData.frozenUntil);
+      const isFrozen = Number.isFinite(frozenMs) && frozenMs > Date.now();
+      const remaining = Number(subData.remainingClasses) || 0;
+      if (
+        subData.isActive !== true ||
+        subData.pendingApproval === true ||
+        isFrozen ||
+        remaining <= 0
+      ) {
+        return res
+          .status(400)
+          .json({ error: "Subscription is not eligible for Wallet pass" });
+      }
+
+      const branchId = String(subData.branchId || "kyiv");
+      if (platform === "google") {
+        const issuerId = process.env.GOOGLE_WALLET_ISSUER_ID || "";
+        const clientEmail = process.env.GOOGLE_WALLET_CLIENT_EMAIL || "";
+        const privateKey = process.env.GOOGLE_WALLET_PRIVATE_KEY || "";
+        const claims = buildGoogleWalletJwtPayload(
+          subData,
+          branchId,
+          issuerId || "UNCONFIGURED_ISSUER",
+          { clientEmail }
+        );
+        if (issuerId && clientEmail && privateKey) {
+          const jwt = signRs256Jwt(claims, privateKey);
+          return res.status(200).json({
+            status: "ready",
+            provider: "google",
+            saveUrl: `https://pay.google.com/gp/v/save/${jwt}`,
+          });
+        }
+        return res.status(200).json({
+          status: "unconfigured",
+          provider: "google",
+          passPreview: claims,
+        });
+      }
+
+      const applePassTypeId = process.env.APPLE_PASS_TYPE_ID || "";
+      const appleTeamId = process.env.APPLE_TEAM_ID || "";
+      const passJson = buildAppleWalletPassJson(subData, branchId, {
+        passTypeId: applePassTypeId || undefined,
+        teamId: appleTeamId || undefined,
+      });
+      return res.status(200).json({
+        status: "unconfigured",
+        provider: "apple",
+        passPreview: passJson,
+      });
+    } catch (error) {
+      console.error("generateWalletPass error:", error);
+      return res.status(500).json({ error: "Internal server error" });
+    }
+  }
+);
+
 Object.defineProperty(exports, "__testHelpers", {
   value: {
     KYIV_PACKAGE_CATALOG,
@@ -1448,6 +2063,9 @@ Object.defineProperty(exports, "__testHelpers", {
     validateLiqPaySettlementPayload,
     getLiqPayReturnPageI18n,
     collectUserFcmTokens,
+    shouldNotifyWaitlistOnClassUpdate,
+    buildAppleWalletPassJson,
+    buildGoogleWalletJwtPayload,
     ...authTestHelpers,
   },
   enumerable: false,

@@ -44,7 +44,7 @@ class AdminChatInputBar extends StatelessWidget {
         color: isDark ? const Color(0xFF092842) : Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.40),
+          color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: 0.40),
           width: 1,
         ),
       ),
@@ -56,14 +56,14 @@ class AdminChatInputBar extends StatelessWidget {
             height: 14,
             child: CircularProgressIndicator(
               strokeWidth: 2,
-              color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+              color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
             ),
           ),
           const SizedBox(width: 8),
           Text(
             'chat_ui.uploading_photo'.tr(),
             style: TextStyle(
-              color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+              color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
               fontSize: 12,
               fontWeight: FontWeight.w700,
             ),
@@ -276,7 +276,7 @@ class AdminChatInputBar extends StatelessWidget {
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: isDark
-                        ? const [Color(0xFF00E5FF), Color(0xFF0077B6)]
+                        ? const [Color(0xFF38BDF8), Color(0xFF0077B6)]
                         : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,

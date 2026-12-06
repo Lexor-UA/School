@@ -22,19 +22,25 @@ abstract class Subscription with _$Subscription {
     @Default('₴') String currencySymbol,
     @Default(false) bool pendingApproval,
     String? paymentDocId,
+    DateTime? frozenUntil,
+    DateTime? freezeStartDate,
+    String? freezeReason,
   }) = _Subscription;
 
   factory Subscription.fromJson(Map<String, dynamic> json) =>
-      _$SubscriptionFromJson(
-        json['expiryDate'] is Timestamp
-            ? {
-                ...json,
-                'expiryDate': (json['expiryDate'] as Timestamp)
-                    .toDate()
-                    .toIso8601String(),
-              }
-            : json,
-      );
+      _$SubscriptionFromJson(_normalizeJson(json));
+
+  static Map<String, dynamic> _normalizeJson(Map<String, dynamic> json) {
+    final normalized = Map<String, dynamic>.from(json);
+    for (final key in ['expiryDate', 'frozenUntil', 'freezeStartDate']) {
+      if (normalized[key] is Timestamp) {
+        normalized[key] = (normalized[key] as Timestamp)
+            .toDate()
+            .toIso8601String();
+      }
+    }
+    return normalized;
+  }
 }
 
 extension SubscriptionAudienceX on Subscription {
@@ -153,5 +159,19 @@ extension SubscriptionAudienceX on Subscription {
     // Від 6 років — індивідуальні, групові або спліт відповідно до вікових груп
     if (range == null) return true;
     return age >= range.$1 && age <= range.$2;
+  }
+
+  /// Whether the pass is currently paused (frozen) as of [reference].
+  bool isCurrentlyFrozen([DateTime? reference]) {
+    final until = frozenUntil;
+    if (until == null) return false;
+    final check = reference ?? DateTime.now();
+    if (!until.isAfter(check)) return false;
+    final start = freezeStartDate;
+    if (start != null) {
+      final startDay = DateTime(start.year, start.month, start.day);
+      if (check.isBefore(startDay)) return false;
+    }
+    return true;
   }
 }

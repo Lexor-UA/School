@@ -23,6 +23,19 @@ class PasswordSecurityHelper {
     return sha256.convert(bytes).toString();
   }
 
+  /// Generates a cryptographically random temporary password with >= 8 unambiguous characters
+  /// so newly issued reception/coach/graduate credentials always satisfy strong password policy.
+  static String generateSecureTemporaryPassword({int length = 8}) {
+    const alphabet =
+        'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    final effectiveLength = length < 8 ? 8 : length;
+    final rng = Random.secure();
+    return List<String>.generate(
+      effectiveLength,
+      (_) => alphabet[rng.nextInt(alphabet.length)],
+    ).join();
+  }
+
   /// Generates a per-credential random-salted SHA-256 hash (`sha256$<salt>$<digest>`).
   static String hashPassword(String password, {String? salt}) {
     final clean = password.trim();

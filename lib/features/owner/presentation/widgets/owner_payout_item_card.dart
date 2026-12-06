@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
 import 'package:swimming_school_app/core/utils/display_formatters.dart';
+import 'package:swimming_school_app/features/auth/utils/auth_error_localizer.dart';
 import 'package:swimming_school_app/features/owner/services/owner_payroll_calculator.dart';
 
 class OwnerPayoutItemCard extends StatelessWidget {
@@ -58,7 +59,11 @@ class OwnerPayoutItemCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = themeConfig.isDark;
     final isCoach = item['role'] == 'coach';
-    final name = item['name'] as String;
+    final name = AuthErrorLocalizer.localizeStaffOrRoleName(
+      item['name'] as String,
+      role: (item['role'] as String?) ?? 'coach',
+      languageCode: context.locale.languageCode,
+    );
     final avatarUrl = item['avatarUrl'] as String;
     final earnedSum = item['earnedSum'] as int;
     final conductedTotal = item['conductedTotal'] as int;
@@ -70,7 +75,7 @@ class OwnerPayoutItemCard extends StatelessWidget {
     final accentColor = isPaid
         ? const Color(0xFF10B981)
         : (isCoach
-            ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+            ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
             : const Color(0xFFA855F7));
 
     return RepaintBoundary(
@@ -275,13 +280,13 @@ class OwnerPayoutItemCard extends StatelessWidget {
                                 decoration: BoxDecoration(
                                   color: isVienna
                                       ? const Color(0xFFA855F7).withValues(alpha: isDark ? 0.16 : 0.12)
-                                      : (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                                      : (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                                           .withValues(alpha: isDark ? 0.16 : 0.10),
                                   borderRadius: BorderRadius.circular(6),
                                   border: Border.all(
                                     color: isVienna
                                         ? const Color(0xFFA855F7).withValues(alpha: 0.35)
-                                        : (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                                        : (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                                             .withValues(alpha: isDark ? 0.35 : 0.30),
                                     width: 0.8,
                                   ),
@@ -332,7 +337,7 @@ class OwnerPayoutItemCard extends StatelessWidget {
                           icon: Icon(
                             LucideIcons.sliders,
                             size: 14,
-                            color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                            color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                           ),
                           label: FittedBox(
                             fit: BoxFit.scaleDown,
@@ -498,9 +503,35 @@ class OwnerPayoutHistoryItem extends StatelessWidget {
     required this.themeConfig,
   });
 
+  String _localizePeriodDate(String raw, String langCode) {
+    if (langCode == 'uk' || raw.trim().isEmpty) return raw;
+    const months = <String, Map<String, String>>{
+      'Січень': {'en': 'January', 'de': 'Januar', 'ru': 'Январь'},
+      'Лютий': {'en': 'February', 'de': 'Februar', 'ru': 'Февраль'},
+      'Березень': {'en': 'March', 'de': 'März', 'ru': 'Март'},
+      'Квітень': {'en': 'April', 'de': 'April', 'ru': 'Апрель'},
+      'Травень': {'en': 'May', 'de': 'Mai', 'ru': 'Май'},
+      'Червень': {'en': 'June', 'de': 'Juni', 'ru': 'Июнь'},
+      'Липень': {'en': 'July', 'de': 'Juli', 'ru': 'Июль'},
+      'Серпень': {'en': 'August', 'de': 'August', 'ru': 'Август'},
+      'Вересень': {'en': 'September', 'de': 'September', 'ru': 'Сентябрь'},
+      'Жовтень': {'en': 'October', 'de': 'Oktober', 'ru': 'Октябрь'},
+      'Листопад': {'en': 'November', 'de': 'November', 'ru': 'Ноябрь'},
+      'Грудень': {'en': 'December', 'de': 'Dezember', 'ru': 'Декабрь'},
+    };
+    var out = raw;
+    months.forEach((ukMonth, translations) {
+      if (out.contains(ukMonth) && translations.containsKey(langCode)) {
+        out = out.replaceAll(ukMonth, translations[langCode]!);
+      }
+    });
+    return out;
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = themeConfig.isDark;
+    final localizedDate = _localizePeriodDate(date, context.locale.languageCode);
 
     return RepaintBoundary(
       child: Container(
@@ -543,13 +574,13 @@ class OwnerPayoutHistoryItem extends StatelessWidget {
                           title,
                           style: TextStyle(
                             color: themeConfig.textPrimary,
-                            fontSize: 14,
+                            fontSize: 13,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          date,
+                          localizedDate,
                           style: TextStyle(
                             color: themeConfig.textSecondary,
                             fontSize: 11,

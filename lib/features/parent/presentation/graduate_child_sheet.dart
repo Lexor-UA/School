@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/services.dart';
@@ -11,6 +10,7 @@ import 'package:swimming_school_app/features/subscription/controllers/subscripti
 import 'package:swimming_school_app/features/subscription/models/subscription.dart';
 import 'package:swimming_school_app/features/parent/controllers/family_controller.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
+import 'package:swimming_school_app/shared/utils/password_security_helper.dart';
 
 class GraduateChildSheet extends ConsumerStatefulWidget {
   final Child child;
@@ -36,7 +36,9 @@ class GraduateChildSheet extends ConsumerStatefulWidget {
 
 class _GraduateChildSheetState extends ConsumerState<GraduateChildSheet> {
   final TextEditingController _phoneController = TextEditingController();
-  final TextEditingController _passwordController = TextEditingController(text: '1');
+  late final TextEditingController _passwordController = TextEditingController(
+    text: PasswordSecurityHelper.generateSecureTemporaryPassword(length: 8),
+  );
   bool _obscurePassword = true;
   bool _transferSubscriptions = true;
   bool _isLoading = false;
@@ -141,7 +143,7 @@ class _GraduateChildSheetState extends ConsumerState<GraduateChildSheet> {
     final accentColor = themeConfig.accentPrimary;
 
     final childColor = themeConfig.adaptColorForTheme(
-      Color(int.tryParse(widget.child.colorHex) ?? 0xFF00E5FF),
+      Color(int.tryParse(widget.child.colorHex) ?? 0xFF38BDF8),
     );
     final ageText = widget.child.currentAge != null
         ? _formatAge(widget.child.currentAge!)
@@ -172,9 +174,7 @@ class _GraduateChildSheetState extends ConsumerState<GraduateChildSheet> {
       ),
       child: ClipRRect(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-          child: Column(
+        child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               // Drag handle
@@ -279,7 +279,6 @@ class _GraduateChildSheetState extends ConsumerState<GraduateChildSheet> {
               ),
             ],
           ),
-        ),
       ),
     );
   }
@@ -538,7 +537,7 @@ class _GraduateChildSheetState extends ConsumerState<GraduateChildSheet> {
               if (hasSessions)
                 Switch.adaptive(
                   value: _transferSubscriptions,
-                  activeThumbColor: isDark ? const Color(0xFF00E5FF) : Colors.white,
+                  activeThumbColor: isDark ? const Color(0xFF38BDF8) : Colors.white,
                   activeTrackColor: const Color(0xFF0284C7),
                   onChanged: (val) {
                     setState(() => _transferSubscriptions = val);
@@ -593,7 +592,7 @@ class _GraduateChildSheetState extends ConsumerState<GraduateChildSheet> {
             hintText: '+380 (99) 000-00-00',
             hintStyle: TextStyle(color: isDark ? Colors.white30 : Colors.black26),
             labelStyle: TextStyle(color: subColor, fontSize: 13),
-            prefixIcon: Icon(LucideIcons.phone, color: isDark ? const Color(0xFF00E5FF) : accentColor, size: 18),
+            prefixIcon: Icon(LucideIcons.phone, color: isDark ? const Color(0xFF38BDF8) : accentColor, size: 18),
             filled: true,
             fillColor: isDark ? Colors.white.withValues(alpha: 0.05) : const Color(0xFFF8FAFC),
             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
@@ -620,7 +619,7 @@ class _GraduateChildSheetState extends ConsumerState<GraduateChildSheet> {
             labelText: 'graduate.login_password_label'.tr(),
             hintText: 'graduate.login_password_hint'.tr(),
             labelStyle: TextStyle(color: subColor, fontSize: 13),
-            prefixIcon: Icon(LucideIcons.lock, color: isDark ? const Color(0xFF00E5FF) : accentColor, size: 18),
+            prefixIcon: Icon(LucideIcons.lock, color: isDark ? const Color(0xFF38BDF8) : accentColor, size: 18),
             suffixIcon: IconButton(
               icon: Icon(
                 _obscurePassword ? LucideIcons.eyeOff : LucideIcons.eye,
@@ -853,9 +852,9 @@ class _GraduateChildSheetState extends ConsumerState<GraduateChildSheet> {
             icon: const Icon(LucideIcons.copy, size: 16),
             label: Text('graduate.copy_credentials_btn'.tr()),
             style: OutlinedButton.styleFrom(
-              foregroundColor: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+              foregroundColor: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
               side: BorderSide(
-                color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.5) : const Color(0xFF0284C7),
+                color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.5) : const Color(0xFF0284C7),
               ),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             ),

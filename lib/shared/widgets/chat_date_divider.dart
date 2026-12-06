@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -52,54 +51,46 @@ class ChatDateDivider extends StatelessWidget {
     return Center(
       child: Container(
         margin: const EdgeInsets.only(top: 14, bottom: 18),
-        child: ClipRRect(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        decoration: BoxDecoration(
+          color: isDark
+              ? const Color(0xFF0E1D31).withValues(alpha: 0.94)
+              : Colors.white.withValues(alpha: 0.95),
           borderRadius: BorderRadius.circular(20),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? const Color(0xFF0F1E32).withValues(alpha: 0.85)
-                    : Colors.white.withValues(alpha: 0.90),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: isDark
-                      ? const Color(0xFF00E5FF).withValues(alpha: 0.30)
-                      : const Color(0xFFBAE6FD),
-                  width: 1.0,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                        .withValues(alpha: isDark ? 0.20 : 0.08),
-                    blurRadius: 10,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    LucideIcons.calendar,
-                    size: 13,
-                    color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      color: isDark ? const Color(0xFFE2E8F0) : const Color(0xFF0F172A),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.2,
-                    ),
-                  ),
-                ],
+          border: Border.all(
+            color: isDark
+                ? const Color(0xFF38BDF8).withValues(alpha: 0.24)
+                : const Color(0xFFBAE6FD),
+            width: 1.0,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: (isDark ? const Color(0xFF0284C7) : const Color(0xFF0284C7))
+                  .withValues(alpha: isDark ? 0.14 : 0.08),
+              blurRadius: 10,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              LucideIcons.calendar,
+              size: 13,
+              color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                color: isDark ? const Color(0xFFE2E8F0) : const Color(0xFF0F172A),
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.2,
               ),
             ),
-          ),
+          ],
         ),
       ),
     );

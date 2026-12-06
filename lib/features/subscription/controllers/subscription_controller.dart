@@ -4,7 +4,9 @@ import 'package:swimming_school_app/core/providers/shared_prefs_provider.dart';
 import 'package:swimming_school_app/features/subscription/models/subscription.dart';
 import 'package:swimming_school_app/features/subscription/models/subscription_package.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:swimming_school_app/features/coach/services/offline_qr_checkin_queue.dart';
 import 'package:swimming_school_app/features/parent/controllers/family_controller.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
 import 'package:swimming_school_app/features/auth/models/app_user.dart';
@@ -578,7 +580,12 @@ class SubscriptionController extends _$SubscriptionController {
       );
     }
 
-    // 2. Resolve Subscription
+    // 2. Resolve Subscription (cache-first for fast <0.2s offline poolside scanning)
+    final offlineCtrl = ref.read(offlineQrCheckInControllerProvider.notifier);
+    final bool canTryNetwork =
+        Firebase.apps.isNotEmpty &&
+        ref.read(offlineQrCheckInControllerProvider).isOnline;
+
     Subscription? targetSub;
     String? explicitUserId;
 
@@ -593,9 +600,21 @@ class SubscriptionController extends _$SubscriptionController {
         try {
           targetSub = state.firstWhere((s) => s.id == subId);
         } catch (_) {
-          final doc = await FirebaseFirestore.instance.collection('subscriptions').doc(subId).get();
-          if (doc.exists) {
-            targetSub = Subscription.fromJson({'id': doc.id, ...doc.data()!});
+          if (canTryNetwork) {
+            try {
+              final doc = await FirebaseFirestore.instance
+                  .collection('subscriptions')
+                  .doc(subId)
+                  .get()
+                  .timeout(const Duration(milliseconds: 1200));
+              if (doc.exists) {
+                targetSub = Subscription.fromJson({'id': doc.id, ...doc.data()!});
+              }
+            } catch (e) {
+              if (isTransientQrNetworkError(e)) {
+                offlineCtrl.markOffline();
+              }
+            }
           }
         }
       }
@@ -614,14 +633,15 @@ class SubscriptionController extends _$SubscriptionController {
         } catch (_) {
           targetSub = matchingSubs.first;
         }
-      } else {
+      } else if (canTryNetwork) {
         // Fallback smart lookup by loginId, phone, or child ID
         try {
           final usersByLogin = await FirebaseFirestore.instance
               .collection('users')
               .where('loginId', isEqualTo: cleanCode)
               .limit(1)
-              .get();
+              .get()
+              .timeout(const Duration(milliseconds: 1200));
 
           String? resolvedUserId;
           if (usersByLogin.docs.isNotEmpty) {
@@ -631,14 +651,16 @@ class SubscriptionController extends _$SubscriptionController {
                 .collection('users')
                 .where('phone', isEqualTo: cleanCode)
                 .limit(1)
-                .get();
+                .get()
+                .timeout(const Duration(milliseconds: 1200));
             if (usersByPhone.docs.isNotEmpty) {
               resolvedUserId = usersByPhone.docs.first.id;
             } else {
               final childDoc = await FirebaseFirestore.instance
                   .collection('children')
                   .doc(cleanCode)
-                  .get();
+                  .get()
+                  .timeout(const Duration(milliseconds: 1200));
               if (childDoc.exists) {
                 resolvedUserId = childDoc.data()?['parentId'] as String?;
               }
@@ -653,11 +675,14 @@ class SubscriptionController extends _$SubscriptionController {
                 final fsSubs = await FirebaseFirestore.instance
                     .collection('subscriptions')
                     .where('userId', isEqualTo: resolvedUserId)
-                    .get();
+                    .get()
+                    .timeout(const Duration(milliseconds: 1200));
                 userSubs = fsSubs.docs
                     .map((d) => Subscription.fromJson({'id': d.id, ...d.data()}))
                     .toList();
-              } catch (_) {}
+              } catch (e) {
+                if (isTransientQrNetworkError(e)) offlineCtrl.markOffline();
+              }
             }
             if (userSubs.isNotEmpty) {
               try {
@@ -670,6 +695,9 @@ class SubscriptionController extends _$SubscriptionController {
             }
           }
         } catch (e) {
+          if (isTransientQrNetworkError(e)) {
+            offlineCtrl.markOffline();
+          }
           debugPrint('Error looking up client in processQrCheckIn: $e');
         }
       }
@@ -740,9 +768,29 @@ class SubscriptionController extends _$SubscriptionController {
       );
     }
 
-    // 4. Remaining classes and active/expiry check
+    // 4. Freeze, remaining classes, and active/expiry check (accounting for pending offline queue)
+    if (sub.isCurrentlyFrozen(now)) {
+      final frozenDateStr = DateFormat('dd.MM.yyyy').format(sub.frozenUntil!);
+      return QrCheckInResult(
+        status: QrCheckInStatus.expiredOrEmpty,
+        studentName: sub.ownerName,
+        classTitle: targetClass.title,
+        subServiceName: sub.serviceName,
+        remainingClasses: sub.remainingClasses,
+        message: _trOrFallback(
+          'freeze.qr_frozen_blocked',
+          {'date': frozenDateStr},
+          'Абонемент заморожено до $frozenDateStr. Списання занять тимчасово призупинено.',
+        ),
+      );
+    }
     final isExpired = sub.expiryDate != null && sub.expiryDate!.isBefore(now);
-    if (!sub.isActive || sub.pendingApproval || sub.remainingClasses <= 0 || isExpired) {
+    final pendingDeductions = offlineCtrl.pendingDeductionsForSub(sub.id);
+    final effectiveRemaining = (sub.remainingClasses - pendingDeductions).clamp(
+      0,
+      sub.totalClasses > 0 ? sub.totalClasses : 9999,
+    );
+    if (!sub.isActive || sub.pendingApproval || (effectiveRemaining <= 0 && !targetClass.enrolledChildIds.contains(sub.userId)) || isExpired) {
       final expDateStr = sub.expiryDate != null ? DateFormat('dd.MM.yyyy').format(sub.expiryDate!) : '';
       return QrCheckInResult(
         status: QrCheckInStatus.expiredOrEmpty,
@@ -770,105 +818,160 @@ class SubscriptionController extends _$SubscriptionController {
       );
     }
 
-    // 5. Resolve Attendee ID and Student Name (including family partner children & multi-child passes)
+    // 5. Resolve Attendee ID and Student Name (skip network waits when offline for <0.2s check-in)
     String attendeeId = explicitUserId ?? sub.userId;
     String studentName = (sub.ownerName ?? '').trim();
     final Map<String, String> familyChildrenById = {};
+    final bool stillOnline =
+        Firebase.apps.isNotEmpty &&
+        ref.read(offlineQrCheckInControllerProvider).isOnline;
 
-    try {
-      final byParentId = await FirebaseFirestore.instance
-          .collection('children')
-          .where('parentId', isEqualTo: sub.userId)
-          .get();
-      final byParentIds = await FirebaseFirestore.instance
-          .collection('children')
-          .where('parentIds', arrayContains: sub.userId)
-          .get();
-
-      for (final doc in [...byParentId.docs, ...byParentIds.docs]) {
-        final cName = (doc.data()['name'] as String?)?.trim() ??
-            _trOrFallback('qr_checkin.default_student', const {}, 'Учень');
-        familyChildrenById[doc.id] = cName;
-      }
-
-      // Also check family members if the parent belongs to a family
-      final Set<String> partnerParentIds = {};
-      final famSnap = await FirebaseFirestore.instance
-          .collection('families')
-          .where('parentIds', arrayContains: sub.userId)
-          .limit(1)
-          .get();
-      if (famSnap.docs.isNotEmpty) {
-        final famData = famSnap.docs.first.data();
-        partnerParentIds.addAll(List<String>.from((famData['parentIds'] as List?) ?? []));
-        partnerParentIds.addAll(List<String>.from((famData['memberIds'] as List?) ?? []));
-      } else {
-        final userDoc = await FirebaseFirestore.instance.collection('users').doc(sub.userId).get();
-        final familyId = userDoc.data()?['familyId'] as String?;
-        if (familyId != null && familyId.isNotEmpty) {
-          final famDoc = await FirebaseFirestore.instance.collection('families').doc(familyId).get();
-          final famData = famDoc.data() ?? {};
-          partnerParentIds.addAll(List<String>.from((famData['parentIds'] as List?) ?? []));
-          partnerParentIds.addAll(List<String>.from((famData['memberIds'] as List?) ?? []));
-        }
-      }
-
-      for (final memberId in partnerParentIds) {
-        if (memberId == sub.userId) continue;
-        final partnerChildren = await FirebaseFirestore.instance
+    if (stillOnline) {
+      try {
+        final byParentId = await FirebaseFirestore.instance
             .collection('children')
-            .where('parentId', isEqualTo: memberId)
-            .get();
-        for (final doc in partnerChildren.docs) {
+            .where('parentId', isEqualTo: sub.userId)
+            .get()
+            .timeout(const Duration(milliseconds: 900));
+        final byParentIds = await FirebaseFirestore.instance
+            .collection('children')
+            .where('parentIds', arrayContains: sub.userId)
+            .get()
+            .timeout(const Duration(milliseconds: 900));
+
+        for (final doc in [...byParentId.docs, ...byParentIds.docs]) {
           final cName = (doc.data()['name'] as String?)?.trim() ??
               _trOrFallback('qr_checkin.default_student', const {}, 'Учень');
           familyChildrenById[doc.id] = cName;
         }
-      }
 
-      final normalizedStudent = studentName.toLowerCase();
-      final isGenericOwner = normalizedStudent.isEmpty ||
-          normalizedStudent == 'всі' ||
-          normalizedStudent == 'all' ||
-          normalizedStudent == 'alle';
-
-      if (!isGenericOwner) {
-        // Exact match or Split name match (e.g. "Олексій + Марія")
-        final splitParts = normalizedStudent
-            .split(RegExp(r'[\+,&/]'))
-            .map((s) => s.trim())
-            .where((s) => s.isNotEmpty)
-            .toList();
-
-        for (final entry in familyChildrenById.entries) {
-          final cNameLower = entry.value.toLowerCase();
-          if (cNameLower == normalizedStudent || splitParts.contains(cNameLower)) {
-            attendeeId = entry.key;
-            studentName = entry.value;
-            break;
+        // Also check family members if the parent belongs to a family
+        final Set<String> partnerParentIds = {};
+        final famSnap = await FirebaseFirestore.instance
+            .collection('families')
+            .where('parentIds', arrayContains: sub.userId)
+            .limit(1)
+            .get()
+            .timeout(const Duration(milliseconds: 900));
+        if (famSnap.docs.isNotEmpty) {
+          final famData = famSnap.docs.first.data();
+          partnerParentIds.addAll(List<String>.from((famData['parentIds'] as List?) ?? []));
+          partnerParentIds.addAll(List<String>.from((famData['memberIds'] as List?) ?? []));
+        } else {
+          final userDoc = await FirebaseFirestore.instance
+              .collection('users')
+              .doc(sub.userId)
+              .get()
+              .timeout(const Duration(milliseconds: 900));
+          final familyId = userDoc.data()?['familyId'] as String?;
+          if (familyId != null && familyId.isNotEmpty) {
+            final famDoc = await FirebaseFirestore.instance
+                .collection('families')
+                .doc(familyId)
+                .get()
+                .timeout(const Duration(milliseconds: 900));
+            final famData = famDoc.data() ?? {};
+            partnerParentIds.addAll(List<String>.from((famData['parentIds'] as List?) ?? []));
+            partnerParentIds.addAll(List<String>.from((famData['memberIds'] as List?) ?? []));
           }
         }
-      } else if (familyChildrenById.length == 1) {
-        attendeeId = familyChildrenById.keys.first;
-        studentName = familyChildrenById.values.first;
+
+        for (final memberId in partnerParentIds) {
+          if (memberId == sub.userId) continue;
+          final partnerChildren = await FirebaseFirestore.instance
+              .collection('children')
+              .where('parentId', isEqualTo: memberId)
+              .get()
+              .timeout(const Duration(milliseconds: 900));
+          for (final doc in partnerChildren.docs) {
+            final cName = (doc.data()['name'] as String?)?.trim() ??
+                _trOrFallback('qr_checkin.default_student', const {}, 'Учень');
+            familyChildrenById[doc.id] = cName;
+          }
+        }
+
+        final normalizedStudent = studentName.toLowerCase();
+        final isGenericOwner = normalizedStudent.isEmpty ||
+            normalizedStudent == 'всі' ||
+            normalizedStudent == 'all' ||
+            normalizedStudent == 'alle';
+
+        if (!isGenericOwner) {
+          final splitParts = normalizedStudent
+              .split(RegExp(r'[\+,&/]'))
+              .map((s) => s.trim())
+              .where((s) => s.isNotEmpty)
+              .toList();
+
+          for (final entry in familyChildrenById.entries) {
+            final cNameLower = entry.value.toLowerCase();
+            if (cNameLower == normalizedStudent || splitParts.contains(cNameLower)) {
+              attendeeId = entry.key;
+              studentName = entry.value;
+              break;
+            }
+          }
+        } else if (familyChildrenById.length == 1) {
+          attendeeId = familyChildrenById.keys.first;
+          studentName = familyChildrenById.values.first;
+        }
+      } catch (e) {
+        if (isTransientQrNetworkError(e)) {
+          offlineCtrl.markOffline();
+        }
+        debugPrint('Error finding child for subscription: $e');
       }
-    } catch (e) {
-      debugPrint('Error finding child for subscription: $e');
     }
 
     if (studentName.isEmpty || studentName.toLowerCase() == 'всі') {
       final defaultClientLabel =
           _trOrFallback('auth.default_client', const {}, 'Клієнт');
-      try {
-        final userDoc = await FirebaseFirestore.instance.collection('users').doc(sub.userId).get();
-        studentName =
-            (userDoc.data()?['name'] as String?)?.trim() ?? defaultClientLabel;
-      } catch (_) {
+      if (Firebase.apps.isNotEmpty &&
+          ref.read(offlineQrCheckInControllerProvider).isOnline) {
+        try {
+          final userDoc = await FirebaseFirestore.instance
+              .collection('users')
+              .doc(sub.userId)
+              .get()
+              .timeout(const Duration(milliseconds: 900));
+          studentName =
+              (userDoc.data()?['name'] as String?)?.trim() ?? defaultClientLabel;
+        } catch (_) {
+          studentName = defaultClientLabel;
+        }
+      } else {
         studentName = defaultClientLabel;
       }
     }
 
-    // 6. Atomic Transaction for Attendance Registration & Drop-in Deduction
+    QrCheckInResult runOfflineFallback() {
+      final eval = offlineCtrl.evaluateAndEnqueueOffline(
+        sub: sub,
+        targetClass: targetClass,
+        initialAttendeeId: attendeeId,
+        initialStudentName: studentName,
+        code: cleanCode,
+        familyChildrenById: familyChildrenById,
+      );
+      if (eval.result.status == QrCheckInStatus.success &&
+          eval.shouldUpdateSubscription) {
+        state = state.map((s) {
+          if (s.id == sub.id) {
+            final newRem = eval.updatedRemainingClasses;
+            return s.copyWith(remainingClasses: newRem, isActive: newRem > 0);
+          }
+          return s;
+        }).toList();
+      }
+      return eval.result;
+    }
+
+    // 6. Fast offline fallback when disconnected, else Atomic Firestore Transaction
+    if (Firebase.apps.isEmpty ||
+        !ref.read(offlineQrCheckInControllerProvider).isOnline) {
+      return runOfflineFallback();
+    }
+
     try {
       final classRef = FirebaseFirestore.instance.collection('classes').doc(targetClass.id);
       final subRef = FirebaseFirestore.instance.collection('subscriptions').doc(sub.id);
@@ -969,7 +1072,7 @@ class SubscriptionController extends _$SubscriptionController {
             'bookedSubscriptions': evaluation.updatedBookedSubscriptions,
           });
         }
-      });
+      }).timeout(const Duration(milliseconds: 1500));
 
       if (transactionResult != null) {
         if (transactionResult!.status == QrCheckInStatus.success) {
@@ -997,14 +1100,18 @@ class SubscriptionController extends _$SubscriptionController {
       );
     } catch (e) {
       debugPrint('Error in atomic QR check-in: $e');
+      if (isTransientQrNetworkError(e)) {
+        offlineCtrl.markOffline();
+        return runOfflineFallback();
+      }
       return QrCheckInResult(
         status: QrCheckInStatus.notFound,
         studentName: studentName,
         classTitle: targetClass.title,
         message: _trOrFallback(
-          'qr_checkin.checkin_save_error',
-          {'error': '$e'},
-          'Помилка збереження списання: $e',
+          'qr_checkin.checkin_failed',
+          const {},
+          'Не вдалося виконати операцію чек-іну.',
         ),
       );
     }

@@ -78,7 +78,7 @@ class LanguageFlagMedallion extends StatelessWidget {
         boxShadow: [
           BoxShadow(
             color: isHighlighted
-                ? const Color(0xFF00E5FF).withValues(alpha: 0.42)
+                ? const Color(0xFF38BDF8).withValues(alpha: 0.42)
                 : Colors.black.withValues(alpha: 0.35),
             blurRadius: isHighlighted ? 8 : 4,
             offset: Offset(0, isHighlighted ? 0 : 1.5),
@@ -110,7 +110,7 @@ class LanguageFlagMedallion extends StatelessWidget {
                 ),
                 border: Border.all(
                   color: isHighlighted
-                      ? const Color(0xFF00E5FF).withValues(alpha: 0.90)
+                      ? const Color(0xFF38BDF8).withValues(alpha: 0.90)
                       : Colors.white.withValues(alpha: 0.48),
                   width: 1.15,
                 ),
@@ -374,7 +374,7 @@ class _PremiumLanguageSwitcherState extends State<PremiumLanguageSwitcher> {
                     offset: const Offset(0, 6),
                   ),
                   BoxShadow(
-                    color: const Color(0xFF00E5FF).withValues(
+                    color: const Color(0xFF38BDF8).withValues(
                       alpha: isActiveGlow ? 0.30 : 0.14,
                     ),
                     blurRadius: isActiveGlow ? 16 : 10,
@@ -401,7 +401,7 @@ class _PremiumLanguageSwitcherState extends State<PremiumLanguageSwitcher> {
                       ),
                       border: Border.all(
                         color: isActiveGlow
-                            ? const Color(0xFF00E5FF).withValues(alpha: 0.92)
+                            ? const Color(0xFF38BDF8).withValues(alpha: 0.92)
                             : const Color(0xFF7DD3FC).withValues(alpha: 0.48),
                         width: 1.2,
                       ),
@@ -456,7 +456,7 @@ class _PremiumLanguageSwitcherState extends State<PremiumLanguageSwitcher> {
                             LucideIcons.chevronDown,
                             size: 14,
                             color: isActiveGlow
-                                ? const Color(0xFF00E5FF)
+                                ? const Color(0xFF38BDF8)
                                 : const Color(0xFFBAE6FD),
                           ),
                         ),
@@ -496,7 +496,7 @@ class _LanguagePopoverCard extends StatelessWidget {
               offset: const Offset(0, 14),
             ),
             BoxShadow(
-              color: const Color(0xFF00E5FF).withValues(alpha: 0.16),
+              color: const Color(0xFF38BDF8).withValues(alpha: 0.16),
               blurRadius: 20,
             ),
           ],
@@ -533,7 +533,7 @@ class _LanguagePopoverCard extends StatelessWidget {
                         const Icon(
                           LucideIcons.globe,
                           size: 13,
-                          color: Color(0xFF00E5FF),
+                          color: Color(0xFF38BDF8),
                         ),
                         const SizedBox(width: 7),
                         Expanded(
@@ -607,7 +607,7 @@ class _LanguagePopoverTile extends StatelessWidget {
                     begin: Alignment.centerLeft,
                     end: Alignment.centerRight,
                     colors: [
-                      const Color(0xFF00E5FF).withValues(alpha: 0.18),
+                      const Color(0xFF38BDF8).withValues(alpha: 0.18),
                       const Color(0xFF0284C7).withValues(alpha: 0.12),
                     ],
                   )
@@ -615,7 +615,7 @@ class _LanguagePopoverTile extends StatelessWidget {
             color: isSelected ? null : Colors.white.withValues(alpha: 0.03),
             border: Border.all(
               color: isSelected
-                  ? const Color(0xFF00E5FF).withValues(alpha: 0.62)
+                  ? const Color(0xFF38BDF8).withValues(alpha: 0.62)
                   : Colors.white.withValues(alpha: 0.07),
               width: isSelected ? 1.15 : 0.9,
             ),
@@ -644,12 +644,12 @@ class _LanguagePopoverTile extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
                   color: isSelected
-                      ? const Color(0xFF00E5FF).withValues(alpha: 0.22)
+                      ? const Color(0xFF38BDF8).withValues(alpha: 0.22)
                       : Colors.white.withValues(alpha: 0.07),
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(
                     color: isSelected
-                        ? const Color(0xFF00E5FF).withValues(alpha: 0.55)
+                        ? const Color(0xFF38BDF8).withValues(alpha: 0.55)
                         : Colors.white.withValues(alpha: 0.12),
                     width: 0.8,
                   ),
@@ -661,7 +661,7 @@ class _LanguagePopoverTile extends StatelessWidget {
                       option.displayCode,
                       style: TextStyle(
                         color: isSelected
-                            ? const Color(0xFF00E5FF)
+                            ? const Color(0xFF38BDF8)
                             : const Color(0xFF94A3B8),
                         fontSize: 10.5,
                         fontWeight: FontWeight.w800,
@@ -673,7 +673,7 @@ class _LanguagePopoverTile extends StatelessWidget {
                       const Icon(
                         LucideIcons.check,
                         size: 11.5,
-                        color: Color(0xFF00E5FF),
+                        color: Color(0xFF38BDF8),
                       ),
                     ],
                   ],

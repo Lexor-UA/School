@@ -136,8 +136,8 @@ class _WaterPainter extends CustomPainter {
         center: const Alignment(0.0, -0.65),
         radius: 1.25,
         colors: [
-          (isLight ? const Color(0xFFFFFFFF) : const Color(0xFF00E5FF)).withValues(alpha: isLight ? 0.55 : 0.18),
-          (isLight ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isLight ? 0.18 : 0.08),
+          (isLight ? const Color(0xFFFFFFFF) : const Color(0xFF38BDF8)).withValues(alpha: isLight ? 0.42 : 0.09),
+          (isLight ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isLight ? 0.12 : 0.04),
           Colors.transparent,
         ],
         stops: const [0.0, 0.42, 1.0],
@@ -245,14 +245,14 @@ class _WaterPainter extends CustomPainter {
         end: Alignment.bottomCenter,
         colors: isDark
             ? [
-                const Color(0xFF00E5FF).withValues(alpha: 0.28),
-                const Color(0xFF0369A1).withValues(alpha: 0.55),
-                const Color(0xFF001F3F).withValues(alpha: 0.82),
+                const Color(0xFF38BDF8).withValues(alpha: 0.16),
+                const Color(0xFF0369A1).withValues(alpha: 0.44),
+                const Color(0xFF05182D).withValues(alpha: 0.80),
               ]
             : [
-                const Color(0xFF38BDF8).withValues(alpha: 0.16),
-                const Color(0xFF0EA5E9).withValues(alpha: 0.12),
-                const Color(0xFF0284C7).withValues(alpha: 0.08),
+                const Color(0xFF38BDF8).withValues(alpha: 0.14),
+                const Color(0xFF0EA5E9).withValues(alpha: 0.10),
+                const Color(0xFF0284C7).withValues(alpha: 0.07),
               ],
         stops: const [0.0, 0.35, 1.0],
       ).createShader(waveRect2);
@@ -265,14 +265,14 @@ class _WaterPainter extends CustomPainter {
         end: Alignment.bottomCenter,
         colors: isDark
             ? [
-                const Color(0xFF00B4D8).withValues(alpha: 0.38),
-                const Color(0xFF002E54).withValues(alpha: 0.58),
-                const Color(0xFF001428).withValues(alpha: 0.72),
+                const Color(0xFF0EA5E9).withValues(alpha: 0.22),
+                const Color(0xFF062542).withValues(alpha: 0.52),
+                const Color(0xFF041224).withValues(alpha: 0.72),
               ]
             : [
-                const Color(0xFF0EA5E9).withValues(alpha: 0.14),
-                const Color(0xFF0284C7).withValues(alpha: 0.10),
-                const Color(0xFF0369A1).withValues(alpha: 0.08),
+                const Color(0xFF0EA5E9).withValues(alpha: 0.12),
+                const Color(0xFF0284C7).withValues(alpha: 0.09),
+                const Color(0xFF0369A1).withValues(alpha: 0.07),
               ],
         stops: const [0.0, 0.30, 1.0],
       ).createShader(waveRect3);
@@ -284,7 +284,7 @@ class _WaterPainter extends CustomPainter {
       end: Alignment.centerRight,
       colors: [
         (isLight ? Colors.white : const Color(0xFF38BDF8)).withValues(alpha: 0.04),
-        (isLight ? Colors.white : const Color(0xFF00E5FF)).withValues(alpha: isLight ? 0.22 : 0.22),
+        (isLight ? Colors.white : const Color(0xFF38BDF8)).withValues(alpha: isLight ? 0.20 : 0.16),
         (isLight ? Colors.white : const Color(0xFF38BDF8)).withValues(alpha: 0.04),
       ],
     ).createShader(waveRect1);
@@ -292,7 +292,7 @@ class _WaterPainter extends CustomPainter {
       ..shader = crestShader1
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
-      ..strokeWidth = isLight ? 1.4 : 2.2;
+      ..strokeWidth = isLight ? 1.4 : 2.0;
     canvas.drawPath(crestPath1, softCrest1);
 
     // Draw Wave 2
@@ -301,16 +301,16 @@ class _WaterPainter extends CustomPainter {
       begin: Alignment.centerLeft,
       end: Alignment.centerRight,
       colors: [
-        (isLight ? Colors.white : const Color(0xFF00E5FF)).withValues(alpha: 0.04),
-        (isLight ? Colors.white : const Color(0xFF38BDF8)).withValues(alpha: isLight ? 0.18 : 0.30),
-        (isLight ? Colors.white : const Color(0xFF00E5FF)).withValues(alpha: 0.04),
+        (isLight ? Colors.white : const Color(0xFF0EA5E9)).withValues(alpha: 0.04),
+        (isLight ? Colors.white : const Color(0xFF38BDF8)).withValues(alpha: isLight ? 0.16 : 0.20),
+        (isLight ? Colors.white : const Color(0xFF0EA5E9)).withValues(alpha: 0.04),
       ],
     ).createShader(waveRect2);
     final Paint softCrest2 = Paint()
       ..shader = crestShader2
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
-      ..strokeWidth = isLight ? 1.4 : 2.6;
+      ..strokeWidth = isLight ? 1.4 : 2.2;
     canvas.drawPath(crestPath2, softCrest2);
 
     // Draw Wave 3 (Foreground swell)
@@ -319,16 +319,16 @@ class _WaterPainter extends CustomPainter {
       begin: Alignment.centerLeft,
       end: Alignment.centerRight,
       colors: [
-        (isLight ? Colors.white : const Color(0xFF00B4D8)).withValues(alpha: 0.04),
-        (isLight ? const Color(0xFFE0F2FE) : const Color(0xFF00E5FF)).withValues(alpha: isLight ? 0.16 : 0.38),
-        (isLight ? Colors.white : const Color(0xFF00B4D8)).withValues(alpha: 0.04),
+        (isLight ? Colors.white : const Color(0xFF0284C7)).withValues(alpha: 0.04),
+        (isLight ? const Color(0xFFE0F2FE) : const Color(0xFF38BDF8)).withValues(alpha: isLight ? 0.14 : 0.24),
+        (isLight ? Colors.white : const Color(0xFF0284C7)).withValues(alpha: 0.04),
       ],
     ).createShader(waveRect3);
     final Paint softCrest3 = Paint()
       ..shader = crestShader3
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
-      ..strokeWidth = isLight ? 1.5 : 3.0;
+      ..strokeWidth = isLight ? 1.5 : 2.4;
     canvas.drawPath(crestPath3, softCrest3);
 
     // 5. Diagonal Volumetric God Rays (Hardware-feathered elliptical shaders — zero offscreen blur passes)
@@ -338,7 +338,7 @@ class _WaterPainter extends CustomPainter {
 
     const rayAngles = [-0.64, -0.42, -0.20, 0.04];
     final rayWidths = [size.width * 0.28, size.width * 0.36, size.width * 0.32, size.width * 0.26];
-    final Color rayCoreColor = isLight ? const Color(0xFF7DD3FC) : const Color(0xFF00E5FF);
+    final Color rayCoreColor = isLight ? const Color(0xFF7DD3FC) : const Color(0xFF38BDF8);
     final Color rayMidColor = isLight ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
     final Paint rayPaint = Paint()
       ..blendMode = isDark ? BlendMode.plus : BlendMode.srcOver;
@@ -349,13 +349,13 @@ class _WaterPainter extends CustomPainter {
     for (int r = 0; r < rayAngles.length; r++) {
       // Exact integer harmonic phase shift (smooth continuous 360 loop)
       final double rayOffset = r * (math.pi / 2);
-      final double rAlpha = (isLight ? 0.09 : 0.10) +
-          math.sin(phase + rayOffset) * (isLight ? 0.025 : 0.028);
+      final double rAlpha = (isLight ? 0.075 : 0.045) +
+          math.sin(phase + rayOffset) * (isLight ? 0.020 : 0.015);
       final double angle = rayAngles[r] + math.sin(phase + rayOffset) * 0.035;
       final double halfWidth = rayWidths[r] * (0.85 + math.cos(phase * 2 + rayOffset) * 0.15);
       final double featheredHalfWidth = halfWidth + 42.0;
 
-      final double coreAlpha = (rAlpha * (isLight ? 1.15 : 1.45)).clamp(0.0, 1.0);
+      final double coreAlpha = (rAlpha * (isLight ? 1.10 : 1.10)).clamp(0.0, 1.0);
       final double midAlpha = (rAlpha * (isLight ? 0.52 : 0.68)).clamp(0.0, 1.0);
       final double softEdgeAlpha = (rAlpha * (isLight ? 0.16 : 0.22)).clamp(0.0, 1.0);
 

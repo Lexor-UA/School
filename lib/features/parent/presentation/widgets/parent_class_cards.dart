@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
 import 'package:swimming_school_app/features/schedule/models/group_class.dart';
 import 'package:swimming_school_app/features/schedule/controllers/schedule_controller.dart';
+import 'package:swimming_school_app/features/schedule/presentation/widgets/class_waitlist_button.dart';
 import 'package:swimming_school_app/features/auth/models/app_user.dart';
 import 'package:swimming_school_app/features/parent/models/child.dart';
 import 'package:swimming_school_app/features/parent/models/family.dart';
@@ -54,13 +55,13 @@ Future<bool?> _showCancelConfirmationDialog({
           ),
           borderRadius: BorderRadius.circular(24),
           border: Border.all(
-            color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.40) : const Color(0xFFBAE6FD),
+            color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.40) : const Color(0xFFBAE6FD),
             width: 1.3,
           ),
           boxShadow: isDark
               ? [
                   BoxShadow(
-                    color: const Color(0xFF00E5FF).withValues(alpha: 0.12),
+                    color: const Color(0xFF38BDF8).withValues(alpha: 0.12),
                     blurRadius: 24,
                     offset: const Offset(0, 4),
                   ),
@@ -149,7 +150,7 @@ Future<bool?> _showCancelConfirmationDialog({
                           color: isDark ? const Color(0xFF0B2540) : const Color(0xFFF1F5F9),
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
-                            color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.35) : const Color(0xFFCBD5E1),
+                            color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.35) : const Color(0xFFCBD5E1),
                             width: 1.2,
                           ),
                           boxShadow: isDark
@@ -401,13 +402,13 @@ class ParentEnrolledClassCard extends ConsumerWidget {
             ),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.32) : Colors.white,
+              color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.32) : Colors.white,
               width: isDark ? 1.3 : 1.5,
             ),
             boxShadow: isDark
                 ? [
                     BoxShadow(
-                      color: const Color(0xFF00E5FF).withValues(alpha: 0.08),
+                      color: const Color(0xFF38BDF8).withValues(alpha: 0.08),
                       blurRadius: 20,
                       offset: const Offset(0, 4),
                     ),
@@ -450,7 +451,7 @@ class ParentEnrolledClassCard extends ConsumerWidget {
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
                                 color: isDark
-                                    ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                                    ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
                                     : const Color(0xFFBAE6FD),
                                 width: 1.0,
                               ),
@@ -461,7 +462,7 @@ class ParentEnrolledClassCard extends ConsumerWidget {
                                 Icon(
                                   LucideIcons.clock,
                                   size: 12.5,
-                                  color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                  color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                 ),
                                 const SizedBox(width: 5),
                                 Text(
@@ -611,13 +612,13 @@ class ParentEnrolledClassCard extends ConsumerWidget {
                             color: isDark ? const Color(0xFF0B2540) : Colors.white.withValues(alpha: 0.90),
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.28) : const Color(0xFFBAE6FD),
+                              color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.28) : const Color(0xFFBAE6FD),
                               width: 1.0,
                             ),
                           ),
                           child: Icon(
                             LucideIcons.moreHorizontal,
-                            color: isDark ? const Color(0xFF00E5FF) : currentTheme.textSecondary,
+                            color: isDark ? const Color(0xFF38BDF8) : currentTheme.textSecondary,
                             size: 16,
                           ),
                         ),
@@ -627,7 +628,7 @@ class ParentEnrolledClassCard extends ConsumerWidget {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
                           side: BorderSide(
-                            color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
+                            color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
                             width: 1.2,
                           ),
                         ),
@@ -715,7 +716,7 @@ class ParentEnrolledClassCard extends ConsumerWidget {
                                         ),
                                         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
                                         border: Border.all(
-                                          color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
+                                          color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
                                           width: 1.2,
                                         ),
                                       ),
@@ -728,7 +729,7 @@ class ParentEnrolledClassCard extends ConsumerWidget {
                                               width: 44,
                                               height: 4.5,
                                               decoration: BoxDecoration(
-                                                color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.50) : Colors.black12,
+                                                color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.50) : Colors.black12,
                                                 borderRadius: BorderRadius.circular(2),
                                               ),
                                             ),
@@ -760,7 +761,7 @@ class ParentEnrolledClassCard extends ConsumerWidget {
                                                     color: isDark ? const Color(0xFF0A243D) : const Color(0xFFF0F9FF),
                                                     borderRadius: BorderRadius.circular(16),
                                                     border: Border.all(
-                                                      color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.35) : m.color.withValues(alpha: 0.45),
+                                                      color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.35) : m.color.withValues(alpha: 0.45),
                                                       width: 1.2,
                                                     ),
                                                   ),
@@ -902,10 +903,10 @@ class ParentEnrolledClassCard extends ConsumerWidget {
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                             decoration: BoxDecoration(
-                              color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.12),
+                              color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(8),
                               border: Border.all(
-                                color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.4),
+                                color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: 0.4),
                                 width: 0.8,
                               ),
                             ),
@@ -962,13 +963,13 @@ class ParentEnrolledClassCard extends ConsumerWidget {
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
                             color: isDark
-                                ? const Color(0xFF00E5FF).withValues(alpha: 0.50)
+                                ? const Color(0xFF38BDF8).withValues(alpha: 0.50)
                                 : const Color(0xFF38BDF8),
                             width: 1.2,
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: 0.12),
+                              color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: 0.12),
                               blurRadius: 8,
                               offset: const Offset(0, 2),
                             ),
@@ -980,13 +981,13 @@ class ParentEnrolledClassCard extends ConsumerWidget {
                               padding: const EdgeInsets.all(7),
                               decoration: BoxDecoration(
                                 color: isDark
-                                    ? const Color(0xFF00E5FF).withValues(alpha: 0.20)
+                                    ? const Color(0xFF38BDF8).withValues(alpha: 0.20)
                                     : const Color(0xFF0284C7).withValues(alpha: 0.15),
                                 shape: BoxShape.circle,
                               ),
                               child: Icon(
                                 c.isSplit ? LucideIcons.users : LucideIcons.userPlus,
-                                color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                 size: 16,
                               ),
                             ),
@@ -1037,7 +1038,7 @@ class ParentEnrolledClassCard extends ConsumerWidget {
                               decoration: BoxDecoration(
                                 gradient: LinearGradient(
                                   colors: isDark
-                                      ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                                      ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                                       : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                                   begin: Alignment.topLeft,
                                   end: Alignment.bottomRight,
@@ -1076,106 +1077,125 @@ class ParentEnrolledClassCard extends ConsumerWidget {
                 const SizedBox(height: 8),
 
                 // Meta row: Coach and lane
-                Row(
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    if (c.coachName.isNotEmpty) ...[
-                      Icon(
-                        (c.coachName == 'Тренер не призначений' || c.coachName.toLowerCase().contains('не призначен'))
-                            ? LucideIcons.clock
-                            : LucideIcons.userCheck,
-                        size: 13,
-                        color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        (c.coachName == 'Тренер не призначений' || c.coachName.toLowerCase().contains('не призначен'))
-                            ? 'parent.trainer_assigning'.tr()
-                            : 'parent.trainer_prefix'.tr(args: [c.coachName]),
-                        style: TextStyle(
-                          color: isDark ? const Color(0xFFB0D4EC) : const Color(0xFF475569),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      if (c.coachName != 'Тренер не призначений' &&
-                          !c.coachName.toLowerCase().contains('не призначен') &&
-                          c.coachId.isNotEmpty &&
-                          user != null) ...[
-                        const SizedBox(width: 6),
-                        GestureDetector(
-                          onTap: () {
-                            final childEnrolled = enrolledMembers.firstWhereOrNull((m) => !m.isParent);
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => ParentChatScreen(
-                                  dialogId: 'coach_${c.coachId}_client_${user.id}',
-                                  recipientId: c.coachId,
-                                  recipientName: c.coachName,
-                                  coachId: c.coachId,
-                                  coachName: c.coachName,
-                                  clientId: user.id,
-                                  clientName: user.name,
-                                  childName: childEnrolled?.name,
-                                  type: 'coach_client',
-                                  title: c.coachName,
-                                  subtitle: '${'common.coach_fallback'.tr()} • $localizedTitle',
-                                ),
+                    if (c.coachName.isNotEmpty)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            (c.coachName == 'Тренер не призначений' || c.coachName.toLowerCase().contains('не призначен'))
+                                ? LucideIcons.clock
+                                : LucideIcons.userCheck,
+                            size: 13,
+                            color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              (c.coachName == 'Тренер не призначений' || c.coachName.toLowerCase().contains('не призначен'))
+                                  ? 'parent.trainer_assigning'.tr()
+                                  : 'parent.trainer_prefix'.tr(args: [
+                                      c.coachName.trim() == 'Тренер'
+                                          ? 'common.coach_fallback'.tr()
+                                          : c.coachName,
+                                    ]),
+                              style: TextStyle(
+                                color: isDark ? const Color(0xFFB0D4EC) : const Color(0xFF475569),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
                               ),
-                            );
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                                  .withValues(alpha: isDark ? 0.20 : 0.12),
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(
-                                color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                                    .withValues(alpha: 0.35),
-                                width: 0.8,
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  LucideIcons.messageCircle,
-                                  size: 10,
-                                  color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                                ),
-                                const SizedBox(width: 3),
-                                Text(
-                                  'parent.message_coach_btn'.tr(),
-                                  style: TextStyle(
-                                    color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
                             ),
                           ),
-                        ),
-                      ],
-                      const SizedBox(width: 12),
-                    ],
-                    if (c.lane.isNotEmpty && c.lane != 'Будь-яка') ...[
-                      Icon(
-                        LucideIcons.waves,
-                        size: 13,
-                        color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
+                          if (c.coachName != 'Тренер не призначений' &&
+                              !c.coachName.toLowerCase().contains('не призначен') &&
+                              c.coachId.isNotEmpty &&
+                              user != null) ...[
+                            const SizedBox(width: 6),
+                            GestureDetector(
+                              onTap: () {
+                                final childEnrolled = enrolledMembers.firstWhereOrNull((m) => !m.isParent);
+                                final coachDisplayName = c.coachName.trim() == 'Тренер'
+                                    ? 'common.coach_fallback'.tr()
+                                    : c.coachName;
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => ParentChatScreen(
+                                      dialogId: 'coach_${c.coachId}_client_${user.id}',
+                                      recipientId: c.coachId,
+                                      recipientName: coachDisplayName,
+                                      coachId: c.coachId,
+                                      coachName: coachDisplayName,
+                                      clientId: user.id,
+                                      clientName: user.name,
+                                      childName: childEnrolled?.name,
+                                      type: 'coach_client',
+                                      title: coachDisplayName,
+                                      subtitle: '${'common.coach_fallback'.tr()} • $localizedTitle',
+                                    ),
+                                  ),
+                                );
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
+                                      .withValues(alpha: isDark ? 0.20 : 0.12),
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                    color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
+                                        .withValues(alpha: 0.35),
+                                    width: 0.8,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      LucideIcons.messageCircle,
+                                      size: 10,
+                                      color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
+                                    ),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      'parent.message_coach_btn'.tr(),
+                                      style: TextStyle(
+                                        color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
-                      const SizedBox(width: 4),
-                      Text(
-                        BranchConfig.localizeLaneName(c.lane, langCode),
-                        style: TextStyle(
-                          color: isDark ? const Color(0xFFB0D4EC) : const Color(0xFF475569),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                        ),
+                    if (c.lane.isNotEmpty && c.lane != 'Будь-яка')
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            LucideIcons.waves,
+                            size: 13,
+                            color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            BranchConfig.localizeLaneName(c.lane, langCode),
+                            style: TextStyle(
+                              color: isDark ? const Color(0xFFB0D4EC) : const Color(0xFF475569),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
                   ],
                 ),
                 if (isPast && wasAttended)
@@ -1250,13 +1270,13 @@ class ParentAvailableClassCard extends ConsumerWidget {
             ),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.32) : Colors.white,
+              color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.32) : Colors.white,
               width: isDark ? 1.3 : 1.5,
             ),
             boxShadow: isDark
                 ? [
                     BoxShadow(
-                      color: const Color(0xFF00E5FF).withValues(alpha: 0.08),
+                      color: const Color(0xFF38BDF8).withValues(alpha: 0.08),
                       blurRadius: 20,
                       offset: const Offset(0, 4),
                     ),
@@ -1308,7 +1328,7 @@ class ParentAvailableClassCard extends ConsumerWidget {
                                 Icon(
                                   LucideIcons.clock,
                                   size: 11.5,
-                                  color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                  color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                 ),
                                 const SizedBox(width: 3.5),
                                 Text(
@@ -1327,17 +1347,25 @@ class ParentAvailableClassCard extends ConsumerWidget {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 7.5, vertical: 3.5),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF0284C7).withValues(alpha: isDark ? 0.25 : 0.12),
+                              color: freeSlots <= 0
+                                  ? const Color(0xFFF43F5E).withValues(alpha: isDark ? 0.22 : 0.12)
+                                  : const Color(0xFF0284C7).withValues(alpha: isDark ? 0.25 : 0.12),
                               borderRadius: BorderRadius.circular(8),
                               border: Border.all(
-                                color: const Color(0xFF0284C7).withValues(alpha: 0.5),
+                                color: freeSlots <= 0
+                                    ? const Color(0xFFF43F5E).withValues(alpha: 0.5)
+                                    : const Color(0xFF0284C7).withValues(alpha: 0.5),
                                 width: 0.8,
                               ),
                             ),
                             child: Text(
-                              formatParentSlotsCount(freeSlots, context.locale.languageCode),
+                              freeSlots <= 0
+                                  ? 'waitlist.full_spots_zero'.tr()
+                                  : formatParentSlotsCount(freeSlots, context.locale.languageCode),
                               style: TextStyle(
-                                color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
+                                color: freeSlots <= 0
+                                    ? (isDark ? const Color(0xFFFB7185) : const Color(0xFFE11D48))
+                                    : (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)),
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -1443,7 +1471,16 @@ class ParentAvailableClassCard extends ConsumerWidget {
                     ),
                     const SizedBox(width: 8),
 
-                    // Quick booking action
+                    // Quick booking or Waitlist action
+                    if (freeSlots <= 0)
+                      ClassWaitlistButton(
+                        groupClass: c,
+                        targetChildId: targetChildId,
+                        user: user,
+                        children: children,
+                        family: family,
+                      )
+                    else
                     GestureDetector(
                       onTap: () async {
                         if (c.isSplit && c.enrolledChildIds.isEmpty) {
@@ -1526,7 +1563,7 @@ class ParentAvailableClassCard extends ConsumerWidget {
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             colors: isDark
-                                ? const [Color(0xFF00E5FF), Color(0xFF0077B6)]
+                                ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                                 : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
@@ -1538,7 +1575,7 @@ class ParentAvailableClassCard extends ConsumerWidget {
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: (isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.35) : const Color(0xFF0284C7).withValues(alpha: 0.22)),
+                              color: (isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.26) : const Color(0xFF0284C7).withValues(alpha: 0.22)),
                               blurRadius: 6,
                               offset: const Offset(0, 2),
                             ),
@@ -1574,49 +1611,65 @@ class ParentAvailableClassCard extends ConsumerWidget {
                 const SizedBox(height: 6),
 
                 // Meta row: Coach and lane
-                Row(
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    if (c.coachName.isNotEmpty) ...[
-                      Icon(
-                        (c.coachName == 'Тренер не призначений' ||
-                                c.coachName == 'schedule.coach_unassigned'.tr() ||
-                                c.coachName.toLowerCase().contains('не призначен'))
-                            ? LucideIcons.clock
-                            : LucideIcons.user,
-                        size: 13,
-                        color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
+                    if (c.coachName.isNotEmpty)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            (c.coachName == 'Тренер не призначений' ||
+                                    c.coachName == 'schedule.coach_unassigned'.tr() ||
+                                    c.coachName.toLowerCase().contains('не призначен'))
+                                ? LucideIcons.clock
+                                : LucideIcons.user,
+                            size: 13,
+                            color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              (c.coachName == 'Тренер не призначений' ||
+                                      c.coachName == 'schedule.coach_unassigned'.tr() ||
+                                      c.coachName.toLowerCase().contains('не призначен'))
+                                  ? 'parent.coach_assigning'.tr()
+                                  : 'parent.coach_prefix'.tr(namedArgs: {
+                                      'name': c.coachName.trim() == 'Тренер'
+                                          ? 'common.coach_fallback'.tr()
+                                          : c.coachName,
+                                    }),
+                              style: TextStyle(
+                                color: isDark ? const Color(0xFFB0D4EC) : const Color(0xFF475569),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 4),
-                      Text(
-                        (c.coachName == 'Тренер не призначений' ||
-                                c.coachName == 'schedule.coach_unassigned'.tr() ||
-                                c.coachName.toLowerCase().contains('не призначен'))
-                            ? 'parent.coach_assigning'.tr()
-                            : 'parent.coach_prefix'.tr(namedArgs: {'name': c.coachName}),
-                        style: TextStyle(
-                          color: isDark ? const Color(0xFFB0D4EC) : const Color(0xFF475569),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
+                    if (c.lane.isNotEmpty && c.lane != 'Будь-яка')
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            LucideIcons.waves,
+                            size: 13,
+                            color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            BranchConfig.localizeLaneName(c.lane, context.locale.languageCode),
+                            style: TextStyle(
+                              color: isDark ? const Color(0xFFB0D4EC) : const Color(0xFF475569),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 12),
-                    ],
-                    if (c.lane.isNotEmpty && c.lane != 'Будь-яка') ...[
-                      Icon(
-                        LucideIcons.waves,
-                        size: 13,
-                        color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        BranchConfig.localizeLaneName(c.lane, context.locale.languageCode),
-                        style: TextStyle(
-                          color: isDark ? const Color(0xFFB0D4EC) : const Color(0xFF475569),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ],

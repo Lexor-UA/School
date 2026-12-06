@@ -306,7 +306,7 @@ class AdminChatHeader extends ConsumerWidget {
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF00E5FF).withValues(alpha: isDark ? 0.12 : 0.08),
+                    color: const Color(0xFF38BDF8).withValues(alpha: isDark ? 0.12 : 0.08),
                     blurRadius: 28,
                     offset: const Offset(0, -4),
                   ),
@@ -440,7 +440,7 @@ class AdminChatHeader extends ConsumerWidget {
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
                         color: isDark
-                            ? const Color(0xFF00E5FF).withValues(alpha: 0.22)
+                            ? const Color(0xFF38BDF8).withValues(alpha: 0.22)
                             : const Color(0xFFBAE6FD),
                         width: 1.1,
                       ),
@@ -458,12 +458,12 @@ class AdminChatHeader extends ConsumerWidget {
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
                             color: isDark
-                                ? const Color(0xFF00E5FF).withValues(alpha: 0.15)
+                                ? const Color(0xFF38BDF8).withValues(alpha: 0.15)
                                 : const Color(0xFFE0F2FE),
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
                               color: isDark
-                                  ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                                  ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
                                   : Colors.transparent,
                               width: 0.8,
                             ),
@@ -471,7 +471,7 @@ class AdminChatHeader extends ConsumerWidget {
                           child: Icon(
                             LucideIcons.phone,
                             size: 18,
-                            color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                            color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -540,7 +540,7 @@ class AdminChatHeader extends ConsumerWidget {
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
                           color: isDark
-                              ? const Color(0xFF00E5FF).withValues(alpha: 0.22)
+                              ? const Color(0xFF38BDF8).withValues(alpha: 0.22)
                               : const Color(0xFFBAE6FD),
                           width: 1.1,
                         ),
@@ -558,12 +558,12 @@ class AdminChatHeader extends ConsumerWidget {
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
                               color: isDark
-                                  ? const Color(0xFF00E5FF).withValues(alpha: 0.15)
+                                  ? const Color(0xFF38BDF8).withValues(alpha: 0.15)
                                   : const Color(0xFFE0F2FE),
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
                                 color: isDark
-                                    ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                                    ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
                                     : Colors.transparent,
                                 width: 0.8,
                               ),
@@ -571,7 +571,7 @@ class AdminChatHeader extends ConsumerWidget {
                             child: Icon(
                               LucideIcons.mail,
                               size: 18,
-                              color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                              color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -654,12 +654,12 @@ class AdminChatHeader extends ConsumerWidget {
                           ),
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF38BDF8),
+                            color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF38BDF8),
                             width: 1.4,
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF00E5FF).withValues(alpha: isDark ? 0.30 : 0.20),
+                              color: const Color(0xFF38BDF8).withValues(alpha: isDark ? 0.30 : 0.20),
                               blurRadius: 16,
                               offset: const Offset(0, 4),
                             ),

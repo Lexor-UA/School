@@ -17,7 +17,9 @@ import 'package:swimming_school_app/features/owner/presentation/owner_payouts_sc
 import 'package:swimming_school_app/features/owner/presentation/owner_staff_screen.dart';
 import 'package:swimming_school_app/features/owner/presentation/widgets/owner_branch_pulse_section.dart';
 import 'package:swimming_school_app/features/owner/presentation/widgets/owner_revenue_chart_section.dart';
+import 'package:swimming_school_app/features/owner/presentation/widgets/owner_tariffs_sheet.dart';
 import 'package:swimming_school_app/features/payment/presentation/widgets/edit_branch_requisites_sheet.dart';
+import 'package:swimming_school_app/features/subscription/controllers/tariff_catalog_controller.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
 import 'package:swimming_school_app/shared/widgets/animated_water_background.dart';
 import 'package:swimming_school_app/shared/widgets/avatar_picker.dart';
@@ -69,6 +71,7 @@ class _OwnerMainState extends ConsumerState<OwnerMain> {
   @override
   Widget build(BuildContext context) {
     final themeConfig = ref.watch(appThemeControllerProvider);
+    ref.watch(tariffCatalogControllerProvider);
     final isDark = themeConfig.isDark;
 
     return Scaffold(
@@ -85,8 +88,12 @@ class _OwnerMainState extends ConsumerState<OwnerMain> {
                 child: RepaintBoundary(child: WaterParticles()),
               ),
             ),
-          IndexedStack(
-            index: _selectedTabIndex,
+          Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: IndexedStack(
+                index: _selectedTabIndex,
             children: [
               TickerMode(
                 enabled: _selectedTabIndex == 0,
@@ -139,6 +146,8 @@ class _OwnerMainState extends ConsumerState<OwnerMain> {
                 ),
               ),
             ],
+              ),
+            ),
           ),
         ],
       ),
@@ -197,13 +206,18 @@ class _OwnerMainState extends ConsumerState<OwnerMain> {
                             ),
                           ),
                           const SizedBox(height: 4),
-                          Text(
-                            'owner.financial_metrics'.tr(),
-                            style: TextStyle(
-                              color: themeConfig.textPrimary,
-                              fontSize: 23,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 0.2,
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              'owner.financial_metrics'.tr(),
+                              maxLines: 1,
+                              style: TextStyle(
+                                color: themeConfig.textPrimary,
+                                fontSize: 23,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.2,
+                              ),
                             ),
                           ),
                         ],
@@ -351,7 +365,9 @@ class _OwnerMainState extends ConsumerState<OwnerMain> {
                     setState(() => _selectedChartPointIndex = bestIdx);
                   },
                 ).animate().fadeIn(delay: 100.ms).slideY(begin: 0.08),
-                const SizedBox(height: 24),
+                const SizedBox(height: 18),
+                _buildTariffCatalogQuickCard(context, themeConfig, tenancyState),
+                const SizedBox(height: 20),
                 OwnerRevenueBreakdownSection(
                   themeConfig: themeConfig,
                   tenancyState: tenancyState,
@@ -384,121 +400,245 @@ class _OwnerMainState extends ConsumerState<OwnerMain> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20.0, 14.0, 20.0, 8.0),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: isDark
-                        ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
-                        : const [Color(0xFF0284C7), Color(0xFF0369A1)],
-                  ),
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: [
-                    BoxShadow(
-                      color:
-                          (isDark
-                                  ? const Color(0xFF00E5FF)
-                                  : const Color(0xFF0284C7))
-                              .withValues(alpha: isDark ? 0.35 : 0.20),
-                      blurRadius: 14,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: const Icon(
-                  LucideIcons.trendingUp,
-                  color: Colors.white,
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'owner.finances_and_analytics_upper'.tr(),
-                    style: TextStyle(
-                      color: isDark
-                          ? const Color(0xFF38BDF8)
-                          : const Color(0xFF0284C7),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.5,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'owner.network_dynamics'.tr(),
-                    style: TextStyle(
-                      color: themeConfig.textPrimary,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(20),
-                child: Container(
-                  width: 38,
-                  height: 38,
+          Expanded(
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: isDark
-                        ? const Color(0xFF0C2238).withValues(alpha: 0.85)
-                        : const Color(0xFFF0F9FF),
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: isDark
-                          ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
-                          : const Color(0xFFBAE6FD),
-                      width: 1.2,
+                    gradient: LinearGradient(
+                      colors: isDark
+                          ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
+                          : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                     ),
+                    borderRadius: BorderRadius.circular(14),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(
-                          0xFF00E5FF,
-                        ).withValues(alpha: isDark ? 0.15 : 0.08),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
+                        color:
+                            (isDark
+                                    ? const Color(0xFF38BDF8)
+                                    : const Color(0xFF0284C7))
+                                .withValues(alpha: isDark ? 0.22 : 0.16),
+                        blurRadius: 12,
+                        offset: const Offset(0, 3),
                       ),
                     ],
                   ),
-                  child: IconButton(
-                    tooltip: 'owner.payment_requisites_tooltip'.tr(),
-                    icon: Icon(
-                      LucideIcons.landmark,
-                      color: isDark
-                          ? const Color(0xFF00E5FF)
-                          : const Color(0xFF0284C7),
-                      size: 18,
-                    ),
-                    onPressed: () {
-                      HapticFeedback.lightImpact();
-                      final tenancy = ref.read(tenancyControllerProvider);
-                      EditBranchRequisitesSheet.show(
-                        context,
-                        initialBranchId: tenancy.effectiveBranch.id,
-                      );
-                    },
-                    padding: EdgeInsets.zero,
+                  child: const Icon(
+                    LucideIcons.trendingUp,
+                    color: Colors.white,
+                    size: 20,
                   ),
                 ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'owner.finances_and_analytics_upper'.tr(),
+                          maxLines: 1,
+                          style: TextStyle(
+                            color: isDark
+                                ? const Color(0xFF38BDF8)
+                                : const Color(0xFF0284C7),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.2,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'owner.network_dynamics'.tr(),
+                          maxLines: 1,
+                          style: TextStyle(
+                            color: themeConfig.textPrimary,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildFinanceCircleAction(
+                isDark: isDark,
+                icon: LucideIcons.tags,
+                tooltip: 'tariffs.manage_title'.tr(),
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  final tenancy = ref.read(tenancyControllerProvider);
+                  OwnerTariffsSheet.show(
+                    context,
+                    initialBranchId: tenancy.effectiveBranch.id,
+                  );
+                },
+              ),
+              const SizedBox(width: 8),
+              _buildFinanceCircleAction(
+                isDark: isDark,
+                icon: LucideIcons.landmark,
+                tooltip: 'owner.payment_requisites_tooltip'.tr(),
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  final tenancy = ref.read(tenancyControllerProvider);
+                  EditBranchRequisitesSheet.show(
+                    context,
+                    initialBranchId: tenancy.effectiveBranch.id,
+                  );
+                },
               ),
               const SizedBox(width: 8),
               const ThemeHeaderButton(size: 38),
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildFinanceCircleAction({
+    required bool isDark,
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onPressed,
+  }) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        width: 38,
+        height: 38,
+        decoration: BoxDecoration(
+          color: isDark
+              ? const Color(0xFF0C2238).withValues(alpha: 0.85)
+              : const Color(0xFFF0F9FF),
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: isDark
+                ? const Color(0xFF38BDF8).withValues(alpha: 0.26)
+                : const Color(0xFFBAE6FD),
+            width: 1.2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF0284C7).withValues(
+                alpha: isDark ? 0.14 : 0.08,
+              ),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: IconButton(
+          tooltip: tooltip,
+          icon: Icon(
+            icon,
+            color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
+            size: 18,
+          ),
+          onPressed: onPressed,
+          padding: EdgeInsets.zero,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTariffCatalogQuickCard(
+    BuildContext context,
+    AppThemeConfig themeConfig,
+    TenancyState tenancyState,
+  ) {
+    final isDark = themeConfig.isDark;
+    final accent = isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.lightImpact();
+          OwnerTariffsSheet.show(
+            context,
+            initialBranchId: tenancyState.effectiveBranch.id,
+          );
+        },
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF0C2238).withValues(alpha: 0.85) : Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: isDark
+                  ? accent.withValues(alpha: 0.28)
+                  : const Color(0xFFBAE6FD),
+            ),
+            boxShadow: isDark
+                ? null
+                : [
+                    BoxShadow(
+                      color: const Color(0xFF0284C7).withValues(alpha: 0.08),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: isDark ? 0.16 : 0.10),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(LucideIcons.tags, color: accent, size: 19),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'tariffs.manage_title'.tr(),
+                      style: TextStyle(
+                        color: themeConfig.textPrimary,
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'tariffs.manage_subtitle'.tr(),
+                      style: TextStyle(
+                        color: themeConfig.textMuted,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                LucideIcons.chevronRight,
+                color: themeConfig.textMuted,
+                size: 18,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -530,7 +670,7 @@ class _OwnerMainState extends ConsumerState<OwnerMain> {
                         BoxShadow(
                           color:
                               (isDark
-                                      ? const Color(0xFF00E5FF)
+                                      ? const Color(0xFF38BDF8)
                                       : const Color(0xFF0284C7))
                                   .withValues(alpha: isDark ? 0.35 : 0.20),
                           blurRadius: 16,
@@ -577,8 +717,8 @@ class _OwnerMainState extends ConsumerState<OwnerMain> {
                                     gradient: LinearGradient(
                                       colors: isDark
                                           ? const [
-                                              Color(0xFF00E5FF),
-                                              Color(0xFF0284C7),
+                                              Color(0xFF0EA5E9),
+                                              Color(0xFF0369A1),
                                             ]
                                           : const [
                                               Color(0xFF0284C7),
@@ -631,13 +771,13 @@ class _OwnerMainState extends ConsumerState<OwnerMain> {
                   icon: Icon(
                     LucideIcons.shieldCheck,
                     color: isDark
-                        ? const Color(0xFF00E5FF)
+                        ? const Color(0xFF38BDF8)
                         : const Color(0xFF0284C7),
                     size: 19,
                   ),
                   style: IconButton.styleFrom(
                     backgroundColor: isDark
-                        ? const Color(0xFF00E5FF).withValues(alpha: 0.15)
+                        ? const Color(0xFF38BDF8).withValues(alpha: 0.12)
                         : const Color(0xFFE0F2FE),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -645,7 +785,7 @@ class _OwnerMainState extends ConsumerState<OwnerMain> {
                     padding: const EdgeInsets.all(8),
                     side: BorderSide(
                       color: isDark
-                          ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                          ? const Color(0xFF38BDF8).withValues(alpha: 0.28)
                           : const Color(0xFFBAE6FD),
                       width: 1,
                     ),
@@ -781,33 +921,33 @@ class _OwnerMainState extends ConsumerState<OwnerMain> {
     LinearGradient gradientForTab(String tabId) {
       if (tabId == 'all') {
         return const LinearGradient(
-          colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+          colors: [Color(0xFF4F46E5), Color(0xFF6366F1)],
         );
       }
       if (tabId == 'kyiv') {
         return LinearGradient(
           colors: isDark
-              ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+              ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
               : const [Color(0xFF0284C7), Color(0xFF0369A1)],
         );
       }
       if (tabId == 'vienna') {
         return const LinearGradient(
-          colors: [Color(0xFFA855F7), Color(0xFF7C3AED)],
+          colors: [Color(0xFF6366F1), Color(0xFF4338CA)],
         );
       }
       return const LinearGradient(
-        colors: [Color(0xFF10B981), Color(0xFF059669)],
+        colors: [Color(0xFF059669), Color(0xFF047857)],
       );
     }
 
     Color shadowColorForTab(String tabId) {
-      if (tabId == 'all') return const Color(0xFF6366F1);
+      if (tabId == 'all') return const Color(0xFF4F46E5);
       if (tabId == 'kyiv') {
-        return isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7);
+        return isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
       }
-      if (tabId == 'vienna') return const Color(0xFFA855F7);
-      return const Color(0xFF10B981);
+      if (tabId == 'vienna') return const Color(0xFF6366F1);
+      return const Color(0xFF059669);
     }
 
     Widget buildTabChip(Map<String, String> tab, {required bool isScrollable}) {
@@ -910,7 +1050,7 @@ class _OwnerMainState extends ConsumerState<OwnerMain> {
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: isDark
-              ? const Color(0xFF00E5FF).withValues(alpha: 0.25)
+              ? const Color(0xFF38BDF8).withValues(alpha: 0.25)
               : const Color(0xFFBAE6FD),
           width: 1.1,
         ),
@@ -1009,7 +1149,7 @@ class _OwnerMainState extends ConsumerState<OwnerMain> {
                           .map((s) => '${s.flagEmoji} ${s.clientCount}')
                           .join(' • ')
                     : 'owner.active_visitors'.tr(),
-                accentColor: const Color(0xFF00E5FF),
+                accentColor: const Color(0xFF38BDF8),
                 themeConfig: themeConfig,
               ),
             ),
@@ -1136,7 +1276,7 @@ class _OwnerMainState extends ConsumerState<OwnerMain> {
                     ? summaries.map((s) => s.formatLtv()).join(' / ')
                     : currentSummary.formatLtv(),
                 sublabel: 'owner.avg_revenue_per_client'.tr(),
-                accentColor: const Color(0xFF00E5FF),
+                accentColor: const Color(0xFF38BDF8),
                 themeConfig: themeConfig,
               ),
             ),
@@ -1176,7 +1316,7 @@ class _OwnerMainState extends ConsumerState<OwnerMain> {
                     ? summaries.map((s) => '${s.newSubscriptions}').join(' / ')
                     : '${currentSummary.newSubscriptions}',
                 sublabel: periodSublabel,
-                accentColor: const Color(0xFFA855F7),
+                accentColor: const Color(0xFF818CF8),
                 themeConfig: themeConfig,
               ),
             ),
@@ -1207,15 +1347,19 @@ class _OwnerMainState extends ConsumerState<OwnerMain> {
   Widget _buildBottomNav(AppThemeConfig themeConfig) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16.0, 0, 16.0, 20.0),
-      child: Container(
+      child: Center(
+        heightFactor: 1.0,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 500),
+          child: Container(
         height: 70,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(32),
           boxShadow: themeConfig.isDark
               ? [
                   BoxShadow(
-                    color: const Color(0xFF00E5FF).withValues(alpha: 0.22),
-                    blurRadius: 28,
+                    color: themeConfig.accentPrimary.withValues(alpha: 0.12),
+                    blurRadius: 24,
                     spreadRadius: -1,
                     offset: const Offset(0, 6),
                   ),
@@ -1253,7 +1397,7 @@ class _OwnerMainState extends ConsumerState<OwnerMain> {
               ),
               border: Border.all(
                 color: themeConfig.isDark
-                    ? const Color(0xFF00E5FF).withValues(alpha: 0.40)
+                    ? themeConfig.accentPrimary.withValues(alpha: 0.24)
                     : const Color(0xFFBAE6FD),
                 width: 1.2,
               ),
@@ -1278,7 +1422,7 @@ class _OwnerMainState extends ConsumerState<OwnerMain> {
               tabBorderRadius: 20,
               tabActiveBorder: Border.all(
                 color: themeConfig.isDark
-                    ? const Color(0xFF00E5FF).withValues(alpha: 0.50)
+                    ? themeConfig.accentPrimary.withValues(alpha: 0.35)
                     : const Color(0xFF38BDF8).withValues(alpha: 0.50),
                 width: 1.0,
               ),
@@ -1311,6 +1455,8 @@ class _OwnerMainState extends ConsumerState<OwnerMain> {
                 setState(() => _selectedTabIndex = i);
               },
             ),
+          ),
+        ),
           ),
         ),
       ),

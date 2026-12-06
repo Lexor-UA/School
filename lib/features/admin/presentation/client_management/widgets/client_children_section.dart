@@ -256,7 +256,7 @@ class ClientChildrenSection extends ConsumerWidget {
                 icon: Icon(
                   LucideIcons.plus,
                   color: isDark
-                      ? const Color(0xFF00E5FF)
+                      ? const Color(0xFF38BDF8)
                       : const Color(0xFF0284C7),
                   size: 15,
                 ),
@@ -264,7 +264,7 @@ class ClientChildrenSection extends ConsumerWidget {
                   'admin.add'.tr(),
                   style: TextStyle(
                     color: isDark
-                        ? const Color(0xFF00E5FF)
+                        ? const Color(0xFF38BDF8)
                         : const Color(0xFF0284C7),
                     fontWeight: FontWeight.w700,
                     fontSize: 13,
@@ -272,7 +272,7 @@ class ClientChildrenSection extends ConsumerWidget {
                 ),
                 style: TextButton.styleFrom(
                   backgroundColor:
-                      (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                      (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                           .withValues(alpha: 0.12),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
@@ -463,7 +463,7 @@ class ClientChildrenSection extends ConsumerWidget {
                                     : 'admin.age_not_specified'.tr(),
                                 style: TextStyle(
                                   color: isDark
-                                      ? const Color(0xFF00E5FF)
+                                      ? const Color(0xFF38BDF8)
                                       : const Color(0xFF0284C7),
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,

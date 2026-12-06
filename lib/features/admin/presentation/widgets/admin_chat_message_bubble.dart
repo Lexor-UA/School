@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -6,6 +5,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
 import 'package:swimming_school_app/features/chat/models/chat_message.dart';
+import 'package:swimming_school_app/shared/utils/decoded_image_cache.dart';
 
 class AdminChatMessageBubble extends StatelessWidget {
   final ChatMessage msg;
@@ -48,23 +48,11 @@ class AdminChatMessageBubble extends StatelessWidget {
                 child: InteractiveViewer(
                   minScale: 0.8,
                   maxScale: 4.5,
-                  child: imageUrl.startsWith('data:image')
-                      ? Image.memory(
-                          base64Decode(imageUrl.split(',').last),
-                          fit: BoxFit.contain,
-                        )
-                      : Image.network(
-                          imageUrl,
-                          fit: BoxFit.contain,
-                          loadingBuilder: (context, child, progress) {
-                            if (progress == null) return child;
-                            return const Center(
-                              child: CircularProgressIndicator(
-                                color: Color(0xFF00E5FF),
-                              ),
-                            );
-                          },
-                        ),
+                  child: CachedChatImage(
+                    imageUrl: imageUrl,
+                    fit: BoxFit.contain,
+                    isDark: true,
+                  ),
                 ),
               ),
               Positioned(
@@ -123,7 +111,7 @@ class AdminChatMessageBubble extends StatelessWidget {
                 : [Colors.white, const Color(0xFFF0F9FF)]))
         : (isMe
             ? (isDark
-                ? [const Color(0xFF00E5FF), const Color(0xFF0077B6)]
+                ? [const Color(0xFF38BDF8), const Color(0xFF0077B6)]
                 : [const Color(0xFF0284C7), const Color(0xFF0369A1)])
             : (isDark
                 ? [Colors.white.withValues(alpha: 0.22), Colors.white.withValues(alpha: 0.12)]
@@ -189,7 +177,7 @@ class AdminChatMessageBubble extends StatelessWidget {
                         ? const Color(0xFF10B981).withValues(alpha: isDark ? 0.25 : 0.12)
                         : const Color(0xFF0284C7).withValues(alpha: isDark ? 0.25 : 0.12))
                     : (isMe
-                        ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                        ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                             .withValues(alpha: isDark ? 0.40 : 0.30)
                         : const Color(0xFF0284C7).withValues(alpha: isDark ? 0.20 : 0.08)),
                 blurRadius: 12,
@@ -265,30 +253,14 @@ class AdminChatMessageBubble extends StatelessWidget {
                             borderRadius: BorderRadius.circular(15),
                             child: Stack(
                               children: [
-                                msg.imageUrl!.startsWith('data:image')
-                                    ? Image.memory(
-                                        base64Decode(msg.imageUrl!.split(',').last),
-                                        fit: BoxFit.cover,
-                                        width: double.infinity,
-                                      )
-                                    : Image.network(
-                                        msg.imageUrl!,
-                                        fit: BoxFit.cover,
-                                        width: double.infinity,
-                                        loadingBuilder: (context, child, progress) {
-                                          if (progress == null) return child;
-                                          return Container(
-                                            height: 180,
-                                            color: isDark ? const Color(0xFF071B2C) : const Color(0xFFE0F2FE),
-                                            child: const Center(
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 2,
-                                                color: Color(0xFF00E5FF),
-                                              ),
-                                            ),
-                                          );
-                                        },
-                                      ),
+                                CachedChatImage(
+                                  imageUrl: msg.imageUrl!,
+                                  fit: BoxFit.cover,
+                                  width: double.infinity,
+                                  cacheWidth: 720,
+                                  isDark: isDark,
+                                  loadingHeight: 180,
+                                ),
                                 Positioned(
                                   bottom: 6,
                                   right: 6,

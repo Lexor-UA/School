@@ -10,6 +10,7 @@ import 'package:swimming_school_app/features/subscription/models/subscription.da
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
 import 'package:swimming_school_app/features/tenancy/models/branch_config.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:swimming_school_app/shared/widgets/premium_shimmer_skeleton.dart';
 
 enum ClassAudienceFilter { all, adults, kids, split }
 
@@ -236,7 +237,7 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
   @override
   Widget build(BuildContext context) {
     final isDark = ref.watch(appThemeControllerProvider).isDark;
-    final accentColor = isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7);
+    final accentColor = isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
     final textSecondary = isDark ? Colors.white70 : const Color(0xFF475569);
     final textMuted = isDark ? Colors.white54 : const Color(0xFF64748B);
@@ -604,7 +605,10 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
                   stream: _getClassesStream(isAllLocations, activeBranchId),
                   builder: (context, snapshot) {
                     if (!snapshot.hasData) {
-                      return Center(child: CircularProgressIndicator(color: accentColor));
+                      return PremiumListSkeleton(
+                        isDark: isDark,
+                        variant: SkeletonCardVariant.schedule,
+                      );
                     }
 
                     final allClasses = <GroupClass>[];
@@ -848,7 +852,7 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
             child: ElevatedButton(
               onPressed: _selectedClassId != null && _selectedChildId != null && !_isBooking ? _book : null,
               style: ElevatedButton.styleFrom(
-                backgroundColor: accentColor,
+                backgroundColor: isDark ? const Color(0xFF0EA5E9) : const Color(0xFF0284C7),
                 disabledBackgroundColor: isDark
                     ? Colors.white.withValues(alpha: 0.10)
                     : const Color(0xFFE2E8F0),
@@ -856,11 +860,11 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
                 elevation: 0,
               ),
               child: _isBooking
-                  ? SizedBox(
+                  ? const SizedBox(
                       width: 24,
                       height: 24,
                       child: CircularProgressIndicator(
-                        color: isDark ? const Color(0xFF041E3A) : Colors.white,
+                        color: Colors.white,
                         strokeWidth: 2.5,
                       ),
                     )
@@ -868,7 +872,7 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
                       'admin.book_btn'.tr(),
                       style: TextStyle(
                         color: _selectedClassId != null
-                            ? (isDark ? const Color(0xFF041E3A) : Colors.white)
+                            ? Colors.white
                             : textMuted,
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
@@ -883,7 +887,7 @@ class _AdminBookingSheetState extends ConsumerState<AdminBookingSheet> {
 
   Widget _buildFilterChip(String label, ClassAudienceFilter filter, {required bool isDark}) {
     final isSelected = _audienceFilter == filter;
-    final accentColor = isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7);
+    final accentColor = isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
     return Expanded(
       child: GestureDetector(
         onTap: () => setState(() {

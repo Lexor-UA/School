@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -10,6 +9,8 @@ import 'package:swimming_school_app/features/parent/presentation/parent_chat_scr
 import 'package:swimming_school_app/features/parent/presentation/parent_main.dart';
 import 'package:swimming_school_app/features/parent/controllers/family_controller.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
+import 'package:swimming_school_app/features/subscription/models/subscription_package.dart';
+import 'package:swimming_school_app/features/tenancy/models/branch_config.dart';
 
 class ParentNotificationsSheet extends ConsumerStatefulWidget {
   const ParentNotificationsSheet({super.key});
@@ -30,6 +31,39 @@ class ParentNotificationsSheet extends ConsumerStatefulWidget {
 }
 
 class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSheet> {
+  String _localizeNotificationText(String text, String langCode) {
+    if (langCode == 'uk' || text.isEmpty) return text;
+    var result = text;
+    const phrases = <String>[
+      'Індивідуальні тренування для дорослих',
+      'Індивідуальні тренування для дітей',
+      'Спліт-тренування (2 особи)',
+      'Плавання для дорослих',
+      'Дитяча група (6-8 років)',
+      'Дитяча група (9-15 років)',
+      'Індивідуальне тренування',
+      'Групове тренування',
+      'Спліт-тренування',
+      'Дитяча група',
+      'Пробне заняття',
+      'Аквааеробіка',
+      'Стрибки',
+    ];
+    for (final phrase in phrases) {
+      if (result.contains(phrase)) {
+        result = result.replaceAll(
+          phrase,
+          SubscriptionPackageCatalog.localizeServiceName(phrase, langCode),
+        );
+      }
+    }
+    result = result.replaceAllMapped(
+      RegExp(r'Доріжка\s*\d+'),
+      (m) => BranchConfig.localizeLaneName(m.group(0)!, langCode),
+    );
+    return result;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -78,16 +112,16 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
             borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
             border: Border.all(
               color: isDarkMode
-                  ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                  ? const Color(0xFF38BDF8).withValues(alpha: 0.24)
                   : Colors.white,
               width: isDarkMode ? 1.1 : 1.5,
             ),
             boxShadow: [
               BoxShadow(
                 color: isDarkMode
-                    ? const Color(0xFF00E5FF).withValues(alpha: 0.16)
-                    : const Color(0xFF0284C7).withValues(alpha: 0.18),
-                blurRadius: 36,
+                    ? const Color(0xFF0284C7).withValues(alpha: 0.16)
+                    : const Color(0xFF0284C7).withValues(alpha: 0.16),
+                blurRadius: 30,
                 offset: const Offset(0, -6),
               ),
               BoxShadow(
@@ -100,9 +134,7 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
           child: ClipRRect(
             borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
             clipBehavior: Clip.antiAlias,
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16, tileMode: TileMode.decal),
-              child: SafeArea(
+            child: SafeArea(
                     top: false,
                     bottom: true,
                     child: Padding(
@@ -133,7 +165,7 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
                                 decoration: BoxDecoration(
                                   gradient: LinearGradient(
                                     colors: isDarkMode
-                                        ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                                        ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                                         : const [Color(0xFF38BDF8), Color(0xFF0284C7)],
                                     begin: Alignment.topLeft,
                                     end: Alignment.bottomRight,
@@ -147,9 +179,7 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
                                         ),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: isDarkMode
-                                          ? const Color(0xFF00E5FF).withValues(alpha: 0.45)
-                                          : const Color(0xFF0284C7).withValues(alpha: 0.30),
+                                      color: const Color(0xFF0284C7).withValues(alpha: isDarkMode ? 0.24 : 0.24),
                                       blurRadius: 10,
                                       offset: const Offset(0, 3),
                                     ),
@@ -228,6 +258,7 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
                                 ),
                               ),
                               if (notifications.isNotEmpty) ...[
+                                const SizedBox(width: 8),
                                 Tooltip(
                                   message: 'notifications.clear_all_tooltip'.tr(),
                                   child: InkWell(
@@ -318,13 +349,13 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
                                             padding: const EdgeInsets.all(18),
                                             decoration: BoxDecoration(
                                               color: (isDarkMode
-                                                      ? const Color(0xFF00E5FF)
+                                                      ? const Color(0xFF38BDF8)
                                                       : const Color(0xFF0284C7))
                                                   .withValues(alpha: 0.14),
                                               shape: BoxShape.circle,
                                               border: Border.all(
                                                 color: (isDarkMode
-                                                        ? const Color(0xFF00E5FF)
+                                                        ? const Color(0xFF38BDF8)
                                                         : const Color(0xFF0284C7))
                                                     .withValues(alpha: 0.35),
                                                 width: 1.1,
@@ -334,7 +365,7 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
                                               LucideIcons.bellOff,
                                               size: 38,
                                               color: isDarkMode
-                                                  ? const Color(0xFF00E5FF)
+                                                  ? const Color(0xFF38BDF8)
                                                   : const Color(0xFF0284C7),
                                             ),
                                           ),
@@ -427,15 +458,13 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
                                   color: isDarkMode
-                                      ? const Color(0xFF00E5FF).withValues(alpha: 0.65)
+                                      ? const Color(0xFF38BDF8).withValues(alpha: 0.40)
                                       : const Color(0xFF93C5FD),
                                   width: isDarkMode ? 1.1 : 1.2,
                                 ),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: isDarkMode
-                                        ? const Color(0xFF00E5FF).withValues(alpha: 0.22)
-                                        : const Color(0xFF0284C7).withValues(alpha: 0.10),
+                                    color: const Color(0xFF0284C7).withValues(alpha: isDarkMode ? 0.18 : 0.10),
                                     blurRadius: 12,
                                     offset: const Offset(0, 2),
                                   ),
@@ -464,7 +493,6 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
                       ),
                     ),
                   ),
-                ),
               ),
             ),
           ),
@@ -493,12 +521,12 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
       badgeGlow = const Color(0xFF10B981);
     } else if (notif.actionType == 'calendar' || lowerTitle.contains('тренуван') || lowerTitle.contains('розклад')) {
       badgeColors = isDark
-          ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+          ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
           : const [Color(0xFF38BDF8), Color(0xFF0284C7)];
-      badgeGlow = isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7);
+      badgeGlow = isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
     } else if (lowerTitle.contains('досягнен') || lowerTitle.contains('бейдж') || lowerTitle.contains('нагород') || lowerMsg.contains('акула')) {
-      badgeColors = const [Color(0xFFA855F7), Color(0xFF6366F1)];
-      badgeGlow = const Color(0xFFA855F7);
+      badgeColors = const [Color(0xFF6366F1), Color(0xFF4F46E5)];
+      badgeGlow = const Color(0xFF6366F1);
     } else if (notif.actionType == 'subscription' || lowerTitle.contains('абонемент') || lowerTitle.contains('оплат')) {
       badgeColors = const [Color(0xFFF59E0B), Color(0xFFD97706)];
       badgeGlow = const Color(0xFFF59E0B);
@@ -536,10 +564,10 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
         border: Border.all(
           color: notif.isRead
               ? (isDark
-                  ? const Color(0xFF00E5FF).withValues(alpha: 0.24)
+                  ? const Color(0xFF38BDF8).withValues(alpha: 0.18)
                   : Colors.white)
               : (isDark
-                  ? const Color(0xFF00E5FF).withValues(alpha: 0.55)
+                  ? const Color(0xFF38BDF8).withValues(alpha: 0.42)
                   : const Color(0xFF7DD3FC)),
           width: isDark ? (notif.isRead ? 1.1 : 1.2) : 1.4,
         ),
@@ -604,7 +632,7 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
                   children: [
                     Expanded(
                       child: Text(
-                        notif.title,
+                        _localizeNotificationText(notif.title, context.locale.languageCode),
                         style: TextStyle(
                           color: textColor,
                           fontWeight: notif.isRead ? FontWeight.w700 : FontWeight.w800,
@@ -619,11 +647,11 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
                         height: 8,
                         margin: const EdgeInsets.only(left: 6),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                          color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                           shape: BoxShape.circle,
                           boxShadow: [
                             BoxShadow(
-                              color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.60 : 0.40),
+                              color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.45 : 0.35),
                               blurRadius: 6,
                             ),
                           ],
@@ -633,7 +661,7 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  notif.message,
+                  _localizeNotificationText(notif.message, context.locale.languageCode),
                   style: TextStyle(
                     color: isDark ? const Color(0xFFCBD5E1) : textSubColor,
                     fontSize: 13.5,
@@ -647,112 +675,120 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
                   _buildFamilyInviteActions(context, ref, notif, isDark),
 
                 const SizedBox(height: 10),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      _formatTimeAgo(notif.timestamp),
-                      style: TextStyle(
-                        color: isDark ? Colors.white54 : const Color(0xFF94A3B8),
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    if (!isFamilyInvite && notif.actionType != null)
-                      InkWell(
-                        onTap: () {
-                          final user = ref.read(authControllerProvider);
-                          Navigator.pop(context);
-                          if (notif.actionType == 'coach_chat') {
-                            final cName = (notif.senderName != null && notif.senderName!.trim().isNotEmpty)
-                                ? notif.senderName!.trim()
-                                : 'common.coach_fallback'.tr();
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => ParentChatScreen(
-                                  dialogId: notif.dialogId,
-                                  recipientId: notif.senderId ?? '',
-                                  recipientName: cName,
-                                  coachId: notif.senderId,
-                                  coachName: cName,
-                                  clientId: user?.id,
-                                  clientName: user?.name,
-                                  type: 'coach_client',
-                                  title: cName,
-                                  subtitle: 'parent.pool_coach_subtitle'.tr(),
-                                ),
-                              ),
-                            );
-                          } else if (notif.actionType == 'chat') {
-                            final explicitDialogId =
-                                (notif.dialogId != null && notif.dialogId!.trim().isNotEmpty)
-                                    ? notif.dialogId!.trim()
-                                    : null;
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => ParentChatScreen(
-                                  dialogId: explicitDialogId,
-                                ),
-                              ),
-                            );
-                          } else if (notif.actionType == 'calendar') {
-                            ref.read(parentTabProvider.notifier).setTab(1);
-                          } else if (notif.actionType == 'subscription') {
-                            ref.read(parentTabProvider.notifier).setTab(2);
-                          }
-                        },
-                        borderRadius: BorderRadius.circular(10),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                          decoration: BoxDecoration(
-                            gradient: isDark
-                                ? null
-                                : const LinearGradient(
-                                    colors: [Color(0xFFDCEFFE), Color(0xFFBAE6FD)],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
-                                  ),
-                            color: isDark
-                                ? const Color(0xFF00E5FF).withValues(alpha: 0.14)
-                                : null,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: isDark
-                                  ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
-                                  : const Color(0xFF7DD3FC),
-                              width: 1.1,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                (notif.actionType == 'chat' || notif.actionType == 'coach_chat')
-                                    ? 'notifications.go_to_chat'.tr()
-                                    : (notif.actionType == 'calendar'
-                                        ? 'notifications.go_to_schedule'.tr()
-                                        : (notif.actionType == 'subscription'
-                                            ? 'notifications.go_to_subscriptions'.tr()
-                                            : 'notifications.details'.tr())),
-                                style: TextStyle(
-                                  color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              Icon(
-                                LucideIcons.arrowRight,
-                                size: 13,
-                                color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
-                              ),
-                            ],
-                          ),
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      Text(
+                        _formatTimeAgo(notif.timestamp),
+                        style: TextStyle(
+                          color: isDark ? Colors.white54 : const Color(0xFF94A3B8),
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
-                  ],
+                      if (!isFamilyInvite && notif.actionType != null)
+                        InkWell(
+                          onTap: () {
+                            final user = ref.read(authControllerProvider);
+                            Navigator.pop(context);
+                            if (notif.actionType == 'coach_chat') {
+                              final cName = (notif.senderName != null && notif.senderName!.trim().isNotEmpty)
+                                  ? notif.senderName!.trim()
+                                  : 'common.coach_fallback'.tr();
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => ParentChatScreen(
+                                    dialogId: notif.dialogId,
+                                    recipientId: notif.senderId ?? '',
+                                    recipientName: cName,
+                                    coachId: notif.senderId,
+                                    coachName: cName,
+                                    clientId: user?.id,
+                                    clientName: user?.name,
+                                    type: 'coach_client',
+                                    title: cName,
+                                    subtitle: 'parent.pool_coach_subtitle'.tr(),
+                                  ),
+                                ),
+                              );
+                            } else if (notif.actionType == 'chat') {
+                              final explicitDialogId =
+                                  (notif.dialogId != null && notif.dialogId!.trim().isNotEmpty)
+                                      ? notif.dialogId!.trim()
+                                      : null;
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => ParentChatScreen(
+                                    dialogId: explicitDialogId,
+                                  ),
+                                ),
+                              );
+                            } else if (notif.actionType == 'calendar') {
+                              ref.read(parentTabProvider.notifier).setTab(1);
+                            } else if (notif.actionType == 'subscription') {
+                              ref.read(parentTabProvider.notifier).setTab(2);
+                            }
+                          },
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                              gradient: isDark
+                                  ? null
+                                  : const LinearGradient(
+                                      colors: [Color(0xFFDCEFFE), Color(0xFFBAE6FD)],
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                    ),
+                              color: isDark
+                                  ? const Color(0xFF38BDF8).withValues(alpha: 0.14)
+                                  : null,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: isDark
+                                    ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
+                                    : const Color(0xFF7DD3FC),
+                                width: 1.1,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    (notif.actionType == 'chat' || notif.actionType == 'coach_chat')
+                                        ? 'notifications.go_to_chat'.tr()
+                                        : (notif.actionType == 'calendar'
+                                            ? 'notifications.go_to_schedule'.tr()
+                                            : (notif.actionType == 'subscription'
+                                                ? 'notifications.go_to_subscriptions'.tr()
+                                                : 'notifications.details'.tr())),
+                                    style: TextStyle(
+                                      color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Icon(
+                                  LucideIcons.arrowRight,
+                                  size: 13,
+                                  color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -856,7 +892,7 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
                   if (context.mounted) {
                     if (error != null) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(error), backgroundColor: Colors.redAccent),
+                        SnackBar(content: Text(error), backgroundColor: const Color(0xFFE11D48), behavior: SnackBarBehavior.floating),
                       );
                     } else {
                       HapticFeedback.heavyImpact();
@@ -864,7 +900,7 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
                         SnackBar(
                           content: Row(
                             children: [
-                              const Icon(LucideIcons.heartHandshake, color: Colors.greenAccent, size: 20),
+                              const Icon(LucideIcons.heartHandshake, color: Color(0xFF34D399), size: 20),
                               const SizedBox(width: 8),
                               Expanded(child: Text('family.accounts_linked_success'.tr())),
                             ],
@@ -943,7 +979,7 @@ class _ParentNotificationsSheetState extends ConsumerState<ParentNotificationsSh
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
           side: BorderSide(
-            color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.25) : const Color(0xFFBAE6FD),
+            color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.25) : const Color(0xFFBAE6FD),
             width: 1.2,
           ),
         ),

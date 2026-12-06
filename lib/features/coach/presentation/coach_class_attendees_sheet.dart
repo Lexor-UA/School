@@ -17,6 +17,7 @@ import 'package:swimming_school_app/features/admin/presentation/admin_chat_scree
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
 import 'package:swimming_school_app/features/auth/models/app_user.dart';
 import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
+import 'package:swimming_school_app/core/utils/display_formatters.dart';
 import 'package:swimming_school_app/features/tenancy/models/branch_config.dart';
 import 'package:swimming_school_app/features/tenancy/utils/branch_timezone_helper.dart';
 
@@ -454,7 +455,7 @@ class _CoachClassAttendeesSheetState
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text('coach.no_branch_attendance_access'.tr()),
-              backgroundColor: Colors.redAccent,
+              backgroundColor: const Color(0xFFE11D48),
               behavior: SnackBarBehavior.floating,
             ),
           );
@@ -607,7 +608,7 @@ class _CoachClassAttendeesSheetState
           children: [
             const Icon(
               LucideIcons.phoneCall,
-              color: Color(0xFF00E5FF),
+              color: Color(0xFF38BDF8),
               size: 18,
             ),
             const SizedBox(width: 10),
@@ -700,7 +701,8 @@ class _CoachClassAttendeesSheetState
     final freeSlots = (maxCap - enrolledCount).clamp(0, maxCap);
     final fillFraction = (enrolledCount / maxCap).clamp(0.0, 1.0);
 
-    final cleanedTitle = _currentClass.title
+    final localizedClassTitle = _currentClass.localizedTitle(context.locale.languageCode);
+    final cleanedTitle = localizedClassTitle
         .replaceFirst(_classPrefixRegex, '')
         .trim();
 
@@ -767,7 +769,7 @@ class _CoachClassAttendeesSheetState
                                 gradient: LinearGradient(
                                   colors: isDark
                                       ? const [
-                                          Color(0xFF00E5FF),
+                                          Color(0xFF0EA5E9),
                                           Color(0xFF0284C7),
                                         ]
                                       : const [
@@ -793,7 +795,7 @@ class _CoachClassAttendeesSheetState
                                   maxLines: 1,
                                   style: TextStyle(
                                     color: isDark
-                                        ? const Color(0xFF00E5FF)
+                                        ? const Color(0xFF38BDF8)
                                         : const Color(0xFF0284C7),
                                     fontSize: 12,
                                     fontWeight: FontWeight.w800,
@@ -858,7 +860,7 @@ class _CoachClassAttendeesSheetState
                   gradient: LinearGradient(
                     colors: isDark
                         ? [
-                            const Color(0xFF00E5FF).withValues(alpha: 0.16),
+                            const Color(0xFF38BDF8).withValues(alpha: 0.16),
                             const Color(0xFF0284C7).withValues(alpha: 0.08),
                           ]
                         : [const Color(0xFFF0F9FF), Colors.white],
@@ -868,7 +870,7 @@ class _CoachClassAttendeesSheetState
                   borderRadius: BorderRadius.circular(22),
                   border: Border.all(
                     color: isDark
-                        ? const Color(0xFF00E5FF).withValues(alpha: 0.3)
+                        ? const Color(0xFF38BDF8).withValues(alpha: 0.3)
                         : const Color(0xFFBAE6FD),
                     width: 1.2,
                   ),
@@ -891,17 +893,22 @@ class _CoachClassAttendeesSheetState
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Expanded(
-                          child: Text(
-                            cleanedTitle.isNotEmpty
-                                ? cleanedTitle
-                                : _currentClass.title,
-                            style: TextStyle(
-                              color: isDark
-                                  ? Colors.white
-                                  : currentTheme.textPrimary,
-                              fontSize: 17.5,
-                              fontWeight: FontWeight.w800,
-                              height: 1.2,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              cleanedTitle.isNotEmpty
+                                  ? cleanedTitle
+                                  : localizedClassTitle,
+                              maxLines: 1,
+                              style: TextStyle(
+                                color: isDark
+                                    ? Colors.white
+                                    : currentTheme.textPrimary,
+                                fontSize: 17.5,
+                                fontWeight: FontWeight.w800,
+                                height: 1.2,
+                              ),
                             ),
                           ),
                         ),
@@ -913,13 +920,13 @@ class _CoachClassAttendeesSheetState
                           ),
                           decoration: BoxDecoration(
                             color: isDark
-                                ? const Color(0xFF00E5FF).withValues(alpha: 0.2)
+                                ? const Color(0xFF38BDF8).withValues(alpha: 0.2)
                                 : const Color(0xFFE0F2FE),
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
                               color: isDark
                                   ? const Color(
-                                      0xFF00E5FF,
+                                      0xFF38BDF8,
                                     ).withValues(alpha: 0.45)
                                   : const Color(0xFFBAE6FD),
                             ),
@@ -928,7 +935,7 @@ class _CoachClassAttendeesSheetState
                             '$startTimeStr - $endTimeStr',
                             style: TextStyle(
                               color: isDark
-                                  ? const Color(0xFF00E5FF)
+                                  ? const Color(0xFF38BDF8)
                                   : const Color(0xFF0284C7),
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
@@ -1048,7 +1055,7 @@ class _CoachClassAttendeesSheetState
                           fillFraction > 0.85
                               ? const Color(0xFFF59E0B)
                               : (isDark
-                                    ? const Color(0xFF00E5FF)
+                                    ? const Color(0xFF38BDF8)
                                     : const Color(0xFF0284C7)),
                         ),
                       ),
@@ -1112,7 +1119,7 @@ class _CoachClassAttendeesSheetState
                   ? Center(
                       child: CircularProgressIndicator(
                         color: isDark
-                            ? const Color(0xFF00E5FF)
+                            ? const Color(0xFF38BDF8)
                             : const Color(0xFF0284C7),
                       ),
                     )
@@ -1250,7 +1257,7 @@ class _CoachClassAttendeesSheetState
                           ? [const Color(0xFF10B981), const Color(0xFF047857)]
                           : (isDark
                                 ? [
-                                    const Color(0xFF00E5FF),
+                                    const Color(0xFF0EA5E9),
                                     const Color(0xFF0284C7),
                                   ]
                                 : [
@@ -1264,7 +1271,7 @@ class _CoachClassAttendeesSheetState
                             (isPresent
                                     ? const Color(0xFF10B981)
                                     : (isDark
-                                          ? const Color(0xFF00E5FF)
+                                          ? const Color(0xFF38BDF8)
                                           : const Color(0xFF0284C7)))
                                 .withValues(alpha: isDark ? 0.35 : 0.22),
                         blurRadius: 10,
@@ -1318,26 +1325,27 @@ class _CoachClassAttendeesSheetState
                               decoration: BoxDecoration(
                                 color: isDark
                                     ? const Color(
-                                        0xFF00E5FF,
+                                        0xFF38BDF8,
                                       ).withValues(alpha: 0.16)
                                     : const Color(0xFFE0F2FE),
                                 borderRadius: BorderRadius.circular(6),
                                 border: Border.all(
                                   color: isDark
                                       ? const Color(
-                                          0xFF00E5FF,
+                                          0xFF38BDF8,
                                         ).withValues(alpha: 0.35)
                                       : const Color(0xFFBAE6FD),
                                   width: 0.8,
                                 ),
                               ),
                               child: Text(
-                                'parent.years_short'.tr(
-                                  args: ['${attendee.age}'],
+                                DisplayFormatters.formatAgeLocalized(
+                                  attendee.age ?? 0,
+                                  context.locale.languageCode,
                                 ),
                                 style: TextStyle(
                                   color: isDark
-                                      ? const Color(0xFF00E5FF)
+                                      ? const Color(0xFF38BDF8)
                                       : const Color(0xFF0284C7),
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w800,
@@ -1383,7 +1391,7 @@ class _CoachClassAttendeesSheetState
                             ? const Color(0xFF10B981)
                             : (isDark
                                   ? const Color(
-                                      0xFF00E5FF,
+                                      0xFF38BDF8,
                                     ).withValues(alpha: 0.12)
                                   : const Color(0xFFE0F2FE)),
                         borderRadius: BorderRadius.circular(12),
@@ -1392,7 +1400,7 @@ class _CoachClassAttendeesSheetState
                               ? const Color(0xFF10B981)
                               : (isDark
                                     ? const Color(
-                                        0xFF00E5FF,
+                                        0xFF38BDF8,
                                       ).withValues(alpha: 0.40)
                                     : const Color(0xFFBAE6FD)),
                           width: 1.1,
@@ -1420,19 +1428,19 @@ class _CoachClassAttendeesSheetState
                             color: isPresent
                                 ? Colors.white
                                 : (isDark
-                                      ? const Color(0xFF00E5FF)
+                                      ? const Color(0xFF38BDF8)
                                       : const Color(0xFF0284C7)),
                           ),
                           const SizedBox(width: 5.5),
                           Text(
                             isPresent
-                                ? 'coach.present_btn'.tr()
+                                ? 'coach.present_btn'.tr().replaceAll('✓', '').trim()
                                 : 'coach.mark_btn'.tr(),
                             style: TextStyle(
                               color: isPresent
                                   ? Colors.white
                                   : (isDark
-                                        ? const Color(0xFF00E5FF)
+                                        ? const Color(0xFF38BDF8)
                                         : const Color(0xFF0284C7)),
                               fontSize: 11.5,
                               fontWeight: FontWeight.w800,
@@ -1474,22 +1482,27 @@ class _CoachClassAttendeesSheetState
                       LucideIcons.phone,
                       size: 14,
                       color: isDark
-                          ? const Color(0xFF00E5FF)
+                          ? const Color(0xFF38BDF8)
                           : const Color(0xFF0284C7),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: GestureDetector(
                         onTap: () => _copyPhone(attendee.phone!),
-                        child: Text(
-                          attendee.phone!,
-                          style: TextStyle(
-                            color: isDark
-                                ? Colors.white
-                                : const Color(0xFF0F172A),
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 0.3,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            DisplayFormatters.formatPhoneDisplay(attendee.phone!),
+                            maxLines: 1,
+                            style: TextStyle(
+                              color: isDark
+                                  ? Colors.white
+                                  : const Color(0xFF0F172A),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 0.3,
+                            ),
                           ),
                         ),
                       ),
@@ -1504,7 +1517,7 @@ class _CoachClassAttendeesSheetState
                         ),
                         decoration: BoxDecoration(
                           color: isDark
-                              ? const Color(0xFF00E5FF).withValues(alpha: 0.16)
+                              ? const Color(0xFF38BDF8).withValues(alpha: 0.16)
                               : const Color(0xFFE0F2FE),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
@@ -1519,7 +1532,7 @@ class _CoachClassAttendeesSheetState
                               LucideIcons.copy,
                               size: 12,
                               color: isDark
-                                  ? const Color(0xFF00E5FF)
+                                  ? const Color(0xFF38BDF8)
                                   : const Color(0xFF0284C7),
                             ),
                             const SizedBox(width: 4),
@@ -1527,7 +1540,7 @@ class _CoachClassAttendeesSheetState
                               'common.copy'.tr(),
                               style: TextStyle(
                                 color: isDark
-                                    ? const Color(0xFF00E5FF)
+                                    ? const Color(0xFF38BDF8)
                                     : const Color(0xFF0284C7),
                                 fontSize: 11,
                                 fontWeight: FontWeight.bold,
@@ -1606,7 +1619,7 @@ class _CoachClassAttendeesSheetState
                             LucideIcons.ticket,
                             size: 13,
                             color: isDark
-                                ? const Color(0xFF00E5FF)
+                                ? const Color(0xFF38BDF8)
                                 : const Color(0xFF0284C7),
                           ),
                           const SizedBox(width: 6),

@@ -3,11 +3,14 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
     function isSignedInNonAnon() {
-      return request.auth != null && (
-        !('firebase' in request.auth.token) ||
-        !('sign_in_provider' in request.auth.token.firebase) ||
-        request.auth.token.firebase.sign_in_provider != 'anonymous'
-      );
+      return request.auth != null
+          && request.auth.token.get('recoveryOnly', false) != true
+          && request.auth.token.get('role', '') != 'recovery_guest'
+          && (
+            !('firebase' in request.auth.token) ||
+            !('sign_in_provider' in request.auth.token.firebase) ||
+            request.auth.token.firebase.sign_in_provider != 'anonymous'
+          );
     }
 
     function effectiveUserId() {
@@ -18,14 +21,14 @@ service firebase.storage {
 
     function hasFirestoreUser() {
       return isSignedInNonAnon() &&
-          firestore.exists(/databases/(default)/documents/users/$(request.auth.uid));
+          firestore.exists(/databases/(default)/documents/users/$(effectiveUserId()));
     }
 
     function isStaffMember() {
       return isSignedInNonAnon() && (
         ('role' in request.auth.token && request.auth.token.role in ['coach', 'admin', 'owner', 'superAdmin']) ||
         (hasFirestoreUser() &&
-          firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role in ['coach', 'admin', 'owner', 'superAdmin'])
+          firestore.get(/databases/(default)/documents/users/$(effectiveUserId())).data.role in ['coach', 'admin', 'owner', 'superAdmin'])
       );
     }
 
@@ -33,15 +36,32 @@ service firebase.storage {
       return isSignedInNonAnon() && (
         ('role' in request.auth.token && request.auth.token.role in ['admin', 'owner', 'superAdmin']) ||
         (hasFirestoreUser() &&
-          firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role in ['admin', 'owner', 'superAdmin'])
+          firestore.get(/databases/(default)/documents/users/$(effectiveUserId())).data.role in ['admin', 'owner', 'superAdmin'])
       );
+    }
+
+    function canAccessChatFolder(chatId) {
+      let uid = effectiveUserId();
+      return request.auth.uid == chatId
+          || uid == chatId
+          || chatId == ('support_admin_' + request.auth.uid)
+          || chatId == ('support_admin_' + uid)
+          || chatId.matches('^coach_.*_' + uid + '$')
+          || (
+            firestore.exists(/databases/(default)/documents/chats/$(chatId)) && (
+              firestore.get(/databases/(default)/documents/chats/$(chatId)).data.get('clientId', '') == uid ||
+              firestore.get(/databases/(default)/documents/chats/$(chatId)).data.get('coachId', '') == uid ||
+              uid in firestore.get(/databases/(default)/documents/chats/$(chatId)).data.get('participantIds', [])
+            )
+          )
+          || isStaffMember();
     }
 
     function isValidImageUpload() {
       // Allow delete (request.resource == null) or image upload <= 5 MB
       return request.resource == null || (
         request.resource.size <= 5 * 1024 * 1024 &&
-        request.resource.contentType.matches('image/(jpeg|jpg|png|webp|gif)')
+        request.resource.contentType.matches('image/(jpeg|jpg|png|webp|gif|heic)')
       );
     }
 
@@ -53,14 +73,9 @@ service firebase.storage {
     }
 
     match /chats/{chatId}/{fileName} {
-      allow read: if isSignedInNonAnon();
+      allow read: if isSignedInNonAnon() && canAccessChatFolder(chatId);
       allow write: if isSignedInNonAnon()
-          && (
-            request.auth.uid == chatId ||
-            effectiveUserId() == chatId ||
-            chatId.matches('^coach_.*_' + effectiveUserId() + '$') ||
-            isStaffMember()
-          )
+          && canAccessChatFolder(chatId)
           && isValidImageUpload();
     }
 

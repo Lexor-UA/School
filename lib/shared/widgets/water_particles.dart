@@ -147,9 +147,9 @@ class _ParticlePainter extends CustomPainter {
     final Color highlightColor;
 
     if (theme.isDark) {
-      rimColor = const Color(0xFF00E5FF).withValues(alpha: 0.55);
-      bodyColor = const Color(0xFF0284C7).withValues(alpha: 0.22);
-      highlightColor = Colors.white.withValues(alpha: 0.90);
+      rimColor = const Color(0xFF38BDF8).withValues(alpha: 0.28);
+      bodyColor = const Color(0xFF0284C7).withValues(alpha: 0.12);
+      highlightColor = Colors.white.withValues(alpha: 0.45);
     } else {
       // Crystal Lagoon (Light): Subtle translucent water rings (never looking like white dust specks)
       rimColor = const Color(0xFF0EA5E9).withValues(alpha: 0.14);

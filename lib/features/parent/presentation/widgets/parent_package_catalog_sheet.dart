@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:collection/collection.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -15,6 +14,7 @@ import 'package:swimming_school_app/features/parent/controllers/family_controlle
 import 'package:swimming_school_app/features/payment/presentation/widgets/branch_payment_modal.dart';
 import 'package:swimming_school_app/features/schedule/models/group_class.dart';
 import 'package:swimming_school_app/features/subscription/controllers/subscription_controller.dart';
+import 'package:swimming_school_app/features/subscription/controllers/tariff_catalog_controller.dart';
 import 'package:swimming_school_app/features/subscription/models/subscription_discount.dart';
 import 'package:swimming_school_app/features/subscription/models/subscription_package.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
@@ -42,7 +42,12 @@ class ParentPersonalDiscountPromoBanner extends ConsumerWidget {
 
     final primaryDiscount = discounts.first;
     final branch = ref.watch(effectiveBranchProvider);
-    final currencySymbol = branch.currencySymbol;
+    final langCode = context.locale.languageCode;
+    final currencySymbol = (branch.currencyCode.toUpperCase() == 'UAH' &&
+            langCode != 'uk' &&
+            langCode != 'ru')
+        ? '₴'
+        : branch.currencySymbol;
     final localizedDiscountServiceName = SubscriptionPackageCatalog.localizeServiceName(
       primaryDiscount.serviceName,
       context.locale.languageCode,
@@ -70,9 +75,7 @@ class ParentPersonalDiscountPromoBanner extends ConsumerWidget {
       onTap: onTap,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16, tileMode: TileMode.decal),
-          child: Container(
+        child: Container(
             margin: const EdgeInsets.symmetric(horizontal: 4.0),
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -216,7 +219,6 @@ class ParentPersonalDiscountPromoBanner extends ConsumerWidget {
               ],
             ),
           ),
-        ),
       ),
     ).animate().fadeIn(duration: 350.ms).slideY(begin: -0.05);
   }
@@ -347,7 +349,7 @@ Future<bool?> _showPartnerPaymentConfirmationDialog({
           Text(
             'parent.amount_to_pay_label'.tr(args: [price.toString(), currencySymbol]),
             style: TextStyle(
-              color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+              color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
               fontSize: 15,
               fontWeight: FontWeight.w800,
             ),
@@ -406,7 +408,7 @@ Widget _buildModalCategoryTab(
           gradient: isSelected
               ? LinearGradient(
                   colors: isDark
-                      ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                      ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                       : const [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                 )
               : null,
@@ -417,7 +419,7 @@ Widget _buildModalCategoryTab(
           border: Border.all(
             color: isSelected
                 ? Colors.white.withValues(alpha: 0.35)
-                : (isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.20) : const Color(0xFFCBD5E1)),
+                : (isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.20) : const Color(0xFFCBD5E1)),
             width: 1,
           ),
         ),
@@ -477,8 +479,14 @@ void showParentSubscriptionCatalogSheet({
     builder: (ctx) {
       return Consumer(
         builder: (ctx, sheetRef, _) {
+          sheetRef.watch(tariffCatalogControllerProvider);
           final effectiveBranch = sheetRef.watch(effectiveBranchProvider);
-          final currencySymbol = effectiveBranch.currencySymbol;
+          final langCode = ctx.locale.languageCode;
+          final currencySymbol = (effectiveBranch.currencyCode.toUpperCase() == 'UAH' &&
+                  langCode != 'uk' &&
+                  langCode != 'ru')
+              ? '₴'
+              : effectiveBranch.currencySymbol;
           final services = SubscriptionPackageCatalog.getServicesMapForBranch(effectiveBranch.id);
 
           return StatefulBuilder(
@@ -560,7 +568,7 @@ void showParentSubscriptionCatalogSheet({
                     ),
                     borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
                     border: Border.all(
-                      color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
+                      color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.35) : const Color(0xFFBAE6FD),
                       width: 1.2,
                     ),
                     boxShadow: [
@@ -623,7 +631,7 @@ void showParentSubscriptionCatalogSheet({
                                   style: TextStyle(
                                     color: isPartner
                                         ? const Color(0xFFA78BFA)
-                                        : (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)),
+                                        : (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)),
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -831,15 +839,15 @@ void showParentSubscriptionCatalogSheet({
                                   ),
                                   border: Border.all(
                                     color: isSelected
-                                        ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-                                        : (isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.22) : const Color(0xFFBAE6FD)),
+                                        ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
+                                        : (isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.22) : const Color(0xFFBAE6FD)),
                                     width: isSelected ? 1.6 : 1.0,
                                   ),
                                   borderRadius: BorderRadius.circular(16),
                                   boxShadow: isSelected
                                       ? [
                                           BoxShadow(
-                                            color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.30 : 0.18),
+                                            color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.30 : 0.18),
                                             blurRadius: 14,
                                             offset: const Offset(0, 3),
                                           ),
@@ -950,7 +958,7 @@ void showParentSubscriptionCatalogSheet({
                                                           ),
                                                     borderRadius: BorderRadius.circular(8),
                                                     border: Border.all(
-                                                      color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.5) : const Color(0xFF38BDF8),
+                                                      color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.5) : const Color(0xFF38BDF8),
                                                       width: 1,
                                                     ),
                                                   ),
@@ -960,13 +968,13 @@ void showParentSubscriptionCatalogSheet({
                                                       Icon(
                                                         LucideIcons.users,
                                                         size: 11,
-                                                        color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                                        color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                                       ),
                                                       const SizedBox(width: 4),
                                                       Text(
                                                         'parent.age_group_years'.tr(args: [ageGroup]),
                                                         style: TextStyle(
-                                                          color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0369A1),
+                                                          color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0369A1),
                                                           fontSize: 10.5,
                                                           fontWeight: FontWeight.bold,
                                                         ),
@@ -1048,7 +1056,7 @@ void showParentSubscriptionCatalogSheet({
                                                   gradient: LinearGradient(
                                                     colors: isDark
                                                         ? [
-                                                            const Color(0xFF00E5FF).withValues(alpha: 0.22),
+                                                            const Color(0xFF38BDF8).withValues(alpha: 0.22),
                                                             const Color(0xFF10B981).withValues(alpha: 0.22),
                                                           ]
                                                         : [
@@ -1058,14 +1066,14 @@ void showParentSubscriptionCatalogSheet({
                                                   ),
                                                   borderRadius: BorderRadius.circular(10),
                                                   border: Border.all(
-                                                    color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.50) : const Color(0xFF0284C7),
+                                                    color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.50) : const Color(0xFF0284C7),
                                                     width: 1.2,
                                                   ),
                                                 ),
                                                 child: Text(
                                                   CurrencyFormatter.format(discountedPrice, currencySymbol: currencySymbol),
                                                   style: TextStyle(
-                                                    color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0369A1),
+                                                    color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0369A1),
                                                     fontSize: 13.5,
                                                     fontWeight: FontWeight.w900,
                                                   ),
@@ -1120,7 +1128,7 @@ void showParentSubscriptionCatalogSheet({
                           borderRadius: BorderRadius.circular(18),
                           border: selectedService != null && (totalPrice > 0 || activeDiscount != null)
                               ? Border.all(
-                                  color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.65) : Colors.white.withValues(alpha: 0.35),
+                                  color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.65) : Colors.white.withValues(alpha: 0.35),
                                   width: 1.4,
                                 )
                               : null,
@@ -1128,7 +1136,7 @@ void showParentSubscriptionCatalogSheet({
                               ? [
                                   BoxShadow(
                                     color: isDark
-                                        ? const Color(0xFF00E5FF).withValues(alpha: 0.30)
+                                        ? const Color(0xFF38BDF8).withValues(alpha: 0.30)
                                         : const Color(0xFF0284C7).withValues(alpha: 0.22),
                                     blurRadius: 16,
                                     offset: const Offset(0, 4),
@@ -1151,7 +1159,7 @@ void showParentSubscriptionCatalogSheet({
                                         context.locale.languageCode,
                                       ),
                                       price: totalPrice,
-                                      currencySymbol: branch.currencySymbol,
+                                      currencySymbol: currencySymbol,
                                       isDark: isDark,
                                       themeConfig: themeConfig,
                                     );

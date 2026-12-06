@@ -17,6 +17,7 @@ import '../services/branch_invitation_service.dart';
 import '../utils/branch_timezone_helper.dart';
 import '../../subscription/models/subscription_package.dart';
 import '../../../shared/utils/currency_formatter.dart';
+import '../../../shared/utils/password_security_helper.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -546,7 +547,9 @@ class TenancyNotifier extends Notifier<TenancyState> {
         await AuthGatewayClient.manageCredentials(
           targetUserId: adminDocId,
           loginId: 'admin.${branch.id}@cityswim.at',
-          password: '1',
+          password: PasswordSecurityHelper.generateSecureTemporaryPassword(
+            length: 10,
+          ),
           role: 'admin',
           branchId: branch.id,
           branchIds: [branch.id],

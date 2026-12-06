@@ -161,6 +161,28 @@ class AdminClientOperationsController {
         addOperation((batch) => batch.delete(dDoc.reference));
       }
 
+      if (survivingSpouseId == null) {
+        try {
+          final freezeSnap = await db
+              .collection('subscription_freeze_requests')
+              .where('userId', isEqualTo: clientId)
+              .get();
+          for (final fDoc in freezeSnap.docs) {
+            addOperation((batch) => batch.delete(fDoc.reference));
+          }
+        } catch (_) {}
+      }
+
+      try {
+        final waitlistSnap = await db
+            .collection('class_waitlist')
+            .where('userId', isEqualTo: clientId)
+            .get();
+        for (final wDoc in waitlistSnap.docs) {
+          addOperation((batch) => batch.delete(wDoc.reference));
+        }
+      } catch (_) {}
+
       for (final relId in allRelatedIds) {
         if (relId == clientId) continue;
         final childSubs = await db.collection('subscriptions').where('childId', isEqualTo: relId).get();

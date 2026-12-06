@@ -85,6 +85,7 @@ class _FakeChatRepository extends ChatRepository {
   Stream<List<ChatMessage>> streamMessages(
     String dialogId, {
     Duration initialEmptyFallbackTimeout = const Duration(milliseconds: 2500),
+    int limit = ChatRepository.defaultMessagePageSize,
   }) {
     streamSubscriptionCount++;
     if (shouldFailNextStream) {
@@ -94,15 +95,24 @@ class _FakeChatRepository extends ChatRepository {
       );
     }
 
+    List<ChatMessage> sliceTail(List<ChatMessage> items) {
+      if (limit > 0 && items.length > limit) {
+        return List<ChatMessage>.unmodifiable(
+          items.sublist(items.length - limit),
+        );
+      }
+      return List<ChatMessage>.unmodifiable(items);
+    }
+
     late final StreamController<List<ChatMessage>> subController;
     StreamSubscription<List<ChatMessage>>? innerSub;
     subController = StreamController<List<ChatMessage>>(
       onListen: () {
-        subController.add(List<ChatMessage>.unmodifiable(_storedMessages));
+        subController.add(sliceTail(_storedMessages));
         innerSub = _messagesController.stream.listen(
           (items) {
             if (!subController.isClosed) {
-              subController.add(items);
+              subController.add(sliceTail(items));
             }
           },
         );

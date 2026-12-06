@@ -12,6 +12,8 @@ import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
 import 'package:swimming_school_app/core/utils/display_formatters.dart';
 import 'package:swimming_school_app/features/schedule/models/group_class.dart';
 import 'package:swimming_school_app/features/subscription/models/subscription.dart';
+import 'package:swimming_school_app/features/subscription/models/subscription_package.dart';
+import 'package:swimming_school_app/features/tenancy/models/branch_config.dart';
 
 /// Safe translation helper with clean Ukrainian fallback
 String coachTr(String key, String fallback, {List<String>? args}) {
@@ -154,7 +156,7 @@ void showSwimmerDetailsSheet(
                             Text(
                               'coach.swimmer_details_title'.tr(),
                               style: TextStyle(
-                                color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                                color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                 fontSize: 12,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: 1.4,
@@ -223,15 +225,15 @@ void showSwimmerDetailsSheet(
                                     colors: isAdult
                                         ? const [Color(0xFF38BDF8), Color(0xFF0284C7)]
                                         : (isDark
-                                            ? const [Color(0xFF00E5FF), Color(0xFF0077B6)]
+                                            ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                                             : const [Color(0xFF0284C7), Color(0xFF0369A1)]),
                                   ),
                                   boxShadow: [
                                     BoxShadow(
                                       color: (isAdult
                                               ? const Color(0xFF0284C7)
-                                              : (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)))
-                                          .withValues(alpha: isDark ? 0.35 : 0.22),
+                                              : (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)))
+                                          .withValues(alpha: isDark ? 0.26 : 0.22),
                                       blurRadius: 14,
                                       offset: const Offset(0, 3),
                                     ),
@@ -262,37 +264,41 @@ void showSwimmerDetailsSheet(
                                     if (isAdult)
                                       Row(
                                         children: [
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
-                                            decoration: BoxDecoration(
-                                              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFE0F2FE),
-                                              borderRadius: BorderRadius.circular(8),
-                                              border: Border.all(
-                                                color: isDark
-                                                    ? const Color(0xFF38BDF8).withValues(alpha: 0.6)
-                                                    : const Color(0xFF7DD3FC),
-                                                width: 1.0,
+                                          Flexible(
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+                                              decoration: BoxDecoration(
+                                                color: isDark ? const Color(0xFF0F172A) : const Color(0xFFE0F2FE),
+                                                borderRadius: BorderRadius.circular(8),
+                                                border: Border.all(
+                                                  color: isDark
+                                                      ? const Color(0xFF38BDF8).withValues(alpha: 0.6)
+                                                      : const Color(0xFF7DD3FC),
+                                                  width: 1.0,
+                                                ),
                                               ),
-                                            ),
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                Icon(
-                                                  LucideIcons.user,
-                                                  size: 11,
-                                                  color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
-                                                ),
-                                                const SizedBox(width: 5),
-                                                Text(
-                                                  '${'coach.adult_swimmer_upper'.tr()}${((child.currentAge ?? child.age ?? 0) > 0) ? ' • ${DisplayFormatters.formatAgeLocalized(child.currentAge ?? child.age ?? 0, context.locale.languageCode)}' : ''}',
-                                                  style: TextStyle(
-                                                    color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0369A1),
-                                                    fontSize: 11,
-                                                    fontWeight: FontWeight.w800,
-                                                    letterSpacing: 0.4,
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Icon(
+                                                    LucideIcons.user,
+                                                    size: 11,
+                                                    color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                                                   ),
-                                                ),
-                                              ],
+                                                  const SizedBox(width: 5),
+                                                  Flexible(
+                                                    child: Text(
+                                                      '${'coach.adult_swimmer_upper'.tr()}${((child.currentAge ?? child.age ?? 0) > 0) ? ' • ${DisplayFormatters.formatAgeLocalized(child.currentAge ?? child.age ?? 0, context.locale.languageCode)}' : ''}',
+                                                      style: TextStyle(
+                                                        color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0369A1),
+                                                        fontSize: 11,
+                                                        fontWeight: FontWeight.w800,
+                                                        letterSpacing: 0.4,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
                                             ),
                                           ),
                                         ],
@@ -318,7 +324,7 @@ void showSwimmerDetailsSheet(
                                                     )
                                                   : 'coach.student_role'.tr(),
                                               style: TextStyle(
-                                                color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0369A1),
+                                                color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0369A1),
                                                 fontSize: 11,
                                                 fontWeight: FontWeight.w800,
                                               ),
@@ -336,12 +342,19 @@ void showSwimmerDetailsSheet(
                                             color: isDark ? Colors.white54 : const Color(0xFF0284C7),
                                           ),
                                           const SizedBox(width: 5),
-                                          Text(
-                                            DisplayFormatters.formatPhoneDisplay(phone),
-                                            style: TextStyle(
-                                              color: isDark ? Colors.white70 : const Color(0xFF475569),
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w500,
+                                          Flexible(
+                                            child: FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              alignment: Alignment.centerLeft,
+                                              child: Text(
+                                                DisplayFormatters.formatPhoneDisplay(phone),
+                                                maxLines: 1,
+                                                style: TextStyle(
+                                                  color: isDark ? Colors.white70 : const Color(0xFF475569),
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w500,
+                                                ),
+                                              ),
                                             ),
                                           ),
                                         ],
@@ -413,7 +426,8 @@ void _confirmCoachLogout(BuildContext context, WidgetRef ref) {
         ),
         ElevatedButton(
           style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.redAccent,
+            backgroundColor: const Color(0xFFE11D48),
+            foregroundColor: Colors.white,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
           onPressed: () async {
@@ -463,7 +477,7 @@ class _CoachSwimmerDetailsBody extends StatelessWidget {
         Text(
           'coach.swimmer_sub_section'.tr(),
           style: TextStyle(
-            color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+            color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
             fontSize: 11,
             fontWeight: FontWeight.w800,
             letterSpacing: 1.2,
@@ -550,7 +564,10 @@ class _CoachSwimmerDetailsBody extends StatelessWidget {
                       Expanded(
                         child: Text(
                           sub.serviceName?.isNotEmpty == true
-                              ? sub.serviceName!
+                              ? SubscriptionPackageCatalog.localizeServiceName(
+                                  sub.serviceName!,
+                                  context.locale.languageCode,
+                                )
                               : 'admin.sub_default_name'.tr(),
                           style: TextStyle(
                             color: textPrimary,
@@ -595,7 +612,7 @@ class _CoachSwimmerDetailsBody extends StatelessWidget {
         Text(
           'coach.swimmer_groups_section'.tr(),
           style: TextStyle(
-            color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+            color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
             fontSize: 11,
             fontWeight: FontWeight.w800,
             letterSpacing: 1.2,
@@ -661,14 +678,14 @@ class _CoachSwimmerDetailsBody extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.all(7),
                         decoration: BoxDecoration(
-                          color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                          color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                               .withValues(alpha: 0.14),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Icon(
                           LucideIcons.waves,
                           size: 15,
-                          color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                          color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -676,17 +693,25 @@ class _CoachSwimmerDetailsBody extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              cls.title,
-                              style: TextStyle(
-                                color: textPrimary,
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                cls.localizedTitle(context.locale.languageCode),
+                                maxLines: 1,
+                                style: TextStyle(
+                                  color: textPrimary,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
                             if (cls.lane.isNotEmpty)
                               Text(
-                                cls.lane,
+                                BranchConfig.translatePoolOrLane(
+                                  cls.lane,
+                                  context.locale.languageCode,
+                                ),
                                 style: TextStyle(color: textSecondary, fontSize: 11.5),
                               ),
                           ],

@@ -13,7 +13,8 @@ import 'package:swimming_school_app/features/auth/models/app_user.dart';
 import 'package:swimming_school_app/shared/widgets/premium_loading_indicator.dart';
 import 'package:swimming_school_app/shared/widgets/premium_language_switcher.dart';
 import 'package:swimming_school_app/features/auth/presentation/password_recovery_screen.dart';
-import 'package:swimming_school_app/core/providers/shared_prefs_provider.dart' as swimming_school_app;
+import 'package:swimming_school_app/core/providers/shared_prefs_provider.dart'
+    as swimming_school_app;
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
 import 'package:swimming_school_app/features/tenancy/models/branch.dart';
 import 'package:swimming_school_app/features/schedule/controllers/schedule_controller.dart';
@@ -62,7 +63,11 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
   final LocalAuthentication _auth = LocalAuthentication();
   OverlayEntry? _activeModalSnack;
 
-  void _showModalToast(BuildContext ctx, String message, {Color color = const Color(0xFFEF4444)}) {
+  void _showModalToast(
+    BuildContext ctx,
+    String message, {
+    Color color = const Color(0xFFEF4444),
+  }) {
     _clearModalToast();
     if (!ctx.mounted) return;
     final overlay = Overlay.of(ctx, rootOverlay: true);
@@ -259,8 +264,11 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
     ScaffoldMessenger.of(context).clearSnackBars();
     final prefs = ref.read(swimming_school_app.sharedPrefsProvider);
     final needsOnboardingPref = prefs.getBool('needsOnboarding');
-    final needsOnboarding = needsOnboardingPref == true ||
-        (needsOnboardingPref == null && user != null && (user.phone == null || user.phone!.trim().isEmpty));
+    final needsOnboarding =
+        needsOnboardingPref == true ||
+        (needsOnboardingPref == null &&
+            user != null &&
+            (user.phone == null || user.phone!.trim().isEmpty));
 
     if (role == UserRole.parent && needsOnboarding) {
       context.go('/onboarding');
@@ -294,13 +302,16 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
     final splashOffset =
         screenHeight * 0.28; // Відступ для старту логотипу знизу екрану
 
-
     ref.listen(authControllerProvider, (previous, next) {
       if (!_splashFinished) return;
 
       // Only navigate from ref.listen if an external manual login occurred (e.g. from modal)
       // Do not navigate while Google Sign-In is loading (_isLoading == true), as Google Sign-In handles its own navigation on completion.
-      if (next != null && !_isLoading && (previous == null || previous.id != next.id || previous.role != next.role)) {
+      if (next != null &&
+          !_isLoading &&
+          (previous == null ||
+              previous.id != next.id ||
+              previous.role != next.role)) {
         _clearModalToast();
         ScaffoldMessenger.of(context).clearSnackBars();
         final rootNav = Navigator.of(context, rootNavigator: true);
@@ -319,258 +330,299 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          // Background Image
-          Image.asset(
-            'assets/images/new_background.jpg',
-            fit: BoxFit.cover,
-            errorBuilder: (context, error, stackTrace) =>
-                Container(color: const Color(0xFF003B73)),
-          ),
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Background Image
+            Image.asset(
+              'assets/images/new_background.jpg',
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) =>
+                  Container(color: const Color(0xFF003B73)),
+            ),
 
-          // Gradient overlay for better text readability at the bottom
-          Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Colors.transparent,
-                  Colors.transparent,
-                  const Color(0xFF001F3F).withValues(alpha: 0.5),
-                  const Color(0xFF001F3F).withValues(alpha: 0.95),
-                ],
-                stops: const [0.0, 0.4, 0.7, 1.0],
+            // Gradient overlay for better text readability at the bottom
+            Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.transparent,
+                    Colors.transparent,
+                    const Color(0xFF001F3F).withValues(alpha: 0.5),
+                    const Color(0xFF001F3F).withValues(alpha: 0.95),
+                  ],
+                  stops: const [0.0, 0.4, 0.7, 1.0],
+                ),
               ),
             ),
-          ),
 
-          SafeArea(
-            child: Column(
-              children: [
-                // Top Bar with Language Selector
-                IgnorePointer(
-                  ignoring: !_splashFinished,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20.0,
-                      vertical: 12.0,
-                    ),
-                    child: Align(
-                      alignment: Alignment.topRight,
-                      child: PremiumLanguageSwitcher(
-                        onLocaleChanged: (_) {
-                          if (mounted) setState(() {});
-                        },
-                      ),
-                    ),
-                  )
-                      .animate()
-                      .fadeIn(
-                        delay: widget.skipSplash ? 0.ms : 2250.ms,
-                        duration: widget.skipSplash ? 250.ms : 650.ms,
-                        curve: Curves.easeOutCubic,
-                      )
-                      .slideY(
-                        begin: widget.skipSplash ? 0 : -0.15,
-                        end: 0,
-                        delay: widget.skipSplash ? 0.ms : 2250.ms,
-                        duration: widget.skipSplash ? 250.ms : 650.ms,
-                        curve: Curves.easeOutCubic,
-                      ),
-                ),
-
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (layoutContext, constraints) {
-                      return SingleChildScrollView(
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            minHeight: constraints.maxHeight,
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 24.0,
-                            ),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const SizedBox(height: 30),
-                                // Logo
-                                ClipRect(
-                                      child: Align(
-                                        alignment: Alignment.topCenter,
-                                        heightFactor:
-                                            0.8, // Відрізаємо нижні 20% логотипу, де написано "KYIV"
-                                        child: Image.asset(
-                                          'assets/images/logo_light.png',
-                                          height: 75, // Збільшений розмір логотипу
-                                          fit: BoxFit.contain,
-                                          errorBuilder:
-                                              (
-                                                context,
-                                                error,
-                                                stackTrace,
-                                              ) => const Text(
-                                                'CITY SWIM',
-                                                style: TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 40,
-                                                  fontWeight: FontWeight.bold,
-                                                  fontStyle: FontStyle.italic,
-                                                ),
-                                              ),
-                                        ),
-                                      ),
-                                    )
-                                    .animate()
-                                    .fadeIn(
-                                      duration: widget.skipSplash ? 0.ms : 900.ms,
-                                      curve: Curves.easeOutCubic,
-                                    )
-                                    .moveY(
-                                      begin: widget.skipSplash ? 0 : splashOffset,
-                                      end: 0,
-                                      duration: widget.skipSplash ? 0.ms : 1400.ms,
-                                      delay: widget.skipSplash ? 0.ms : 1050.ms,
-                                      curve: Curves.easeInOutCubic,
-                                    )
-                                    .scaleXY(
-                                      begin: widget.skipSplash ? 1.0 : 1.35,
-                                      end: 1.0,
-                                      duration: widget.skipSplash ? 0.ms : 1400.ms,
-                                      delay: widget.skipSplash ? 0.ms : 1050.ms,
-                                      curve: Curves.easeInOutCubic,
-                                    ),
-
-                                const SizedBox(height: 50),
-
-                                IgnorePointer(
-                                  ignoring: !_splashFinished,
-                                  child: _buildStandardLoginView(context),
+            SafeArea(
+              child: Column(
+                children: [
+                  // Top Bar with Language Selector
+                  IgnorePointer(
+                    ignoring: !_splashFinished,
+                    child:
+                        Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20.0,
+                                vertical: 12.0,
+                              ),
+                              child: Align(
+                                alignment: Alignment.topRight,
+                                child: PremiumLanguageSwitcher(
+                                  onLocaleChanged: (_) {
+                                    if (mounted) setState(() {});
+                                  },
                                 ),
-
-                                const SizedBox(height: 20),
-                              ],
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-
-                // Bottom Isolated Staff Access Portal Button + Legal Footer
-                IgnorePointer(
-                  ignoring: !_splashFinished,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 4, 24, 10),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        TextButton.icon(
-                          style: TextButton.styleFrom(
-                            foregroundColor: Colors.white.withValues(alpha: 0.85),
-                            backgroundColor: Colors.white.withValues(alpha: 0.08),
-                            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 9),
-                            minimumSize: const Size(0, 38),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(22),
-                              side: BorderSide(
-                                color: Colors.white.withValues(alpha: 0.2),
-                                width: 1,
-                              ),
-                            ),
-                          ),
-                          onPressed: () {
-                            HapticFeedback.lightImpact();
-                            showStaffLoginModal(
-                              context: context,
-                              ref: ref,
-                              showModalToast: _showModalToast,
-                              clearModalToast: _clearModalToast,
-                            );
-                          },
-                          icon: const Icon(LucideIcons.shieldCheck, size: 15, color: Color(0xFFFFB300)),
-                          label: AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 180),
-                            transitionBuilder: (child, anim) =>
-                                FadeTransition(opacity: anim, child: child),
-                            child: Text(
-                              staffPortalLabel,
-                              key: ValueKey('staff_$staffPortalLabel'),
-                              style: const TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        const LegalLinksFooter(
-                          forceDarkStyle: true,
-                          showConsentPrefix: true,
-                          fontSize: 11.5,
-                        ),
-                      ],
-                    ),
-                  )
-                      .animate()
-                      .fadeIn(
-                        delay: widget.skipSplash ? 0.ms : 2300.ms,
-                        duration: widget.skipSplash ? 250.ms : 650.ms,
-                        curve: Curves.easeOutCubic,
-                      )
-                      .slideY(
-                        begin: widget.skipSplash ? 0 : 0.25,
-                        end: 0,
-                        delay: widget.skipSplash ? 0.ms : 2300.ms,
-                        duration: widget.skipSplash ? 250.ms : 650.ms,
-                        curve: Curves.easeOutCubic,
-                      ),
-                ),
-              ],
-            ),
-          ),
-
-          // Loading Overlay (Thematic)
-          if (_isLoading)
-            Positioned.fill(
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-                child: Container(
-                  color: const Color(0xFF001F3F).withValues(alpha: 0.7),
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const PremiumLoadingIndicator(
-                          size: 80,
-                          color: Colors.cyanAccent,
-                        ),
-                        const SizedBox(height: 32),
-                        const Text(
-                              'CITY SWIM',
-                              style: TextStyle(
-                                color: Colors.cyanAccent,
-                                fontSize: 24,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 4,
                               ),
                             )
-                            .animate(onPlay: (c) => c.repeat(reverse: true))
-                            .shimmer(duration: 1500.ms, color: Colors.white),
-                      ],
+                            .animate()
+                            .fadeIn(
+                              delay: widget.skipSplash ? 0.ms : 2250.ms,
+                              duration: widget.skipSplash ? 250.ms : 650.ms,
+                              curve: Curves.easeOutCubic,
+                            )
+                            .slideY(
+                              begin: widget.skipSplash ? 0 : -0.15,
+                              end: 0,
+                              delay: widget.skipSplash ? 0.ms : 2250.ms,
+                              duration: widget.skipSplash ? 250.ms : 650.ms,
+                              curve: Curves.easeOutCubic,
+                            ),
+                  ),
+
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (layoutContext, constraints) {
+                        return SingleChildScrollView(
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: constraints.maxHeight,
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 24.0,
+                              ),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const SizedBox(height: 30),
+                                  // Logo
+                                  ClipRect(
+                                        child: Align(
+                                          alignment: Alignment.topCenter,
+                                          heightFactor:
+                                              0.8, // Відрізаємо нижні 20% логотипу, де написано "KYIV"
+                                          child: Image.asset(
+                                            'assets/images/logo_light.png',
+                                            height:
+                                                75, // Збільшений розмір логотипу
+                                            fit: BoxFit.contain,
+                                            errorBuilder:
+                                                (
+                                                  context,
+                                                  error,
+                                                  stackTrace,
+                                                ) => const Text(
+                                                  'CITY SWIM',
+                                                  style: TextStyle(
+                                                    color: Colors.white,
+                                                    fontSize: 40,
+                                                    fontWeight: FontWeight.bold,
+                                                    fontStyle: FontStyle.italic,
+                                                  ),
+                                                ),
+                                          ),
+                                        ),
+                                      )
+                                      .animate()
+                                      .fadeIn(
+                                        duration: widget.skipSplash
+                                            ? 0.ms
+                                            : 900.ms,
+                                        curve: Curves.easeOutCubic,
+                                      )
+                                      .moveY(
+                                        begin: widget.skipSplash
+                                            ? 0
+                                            : splashOffset,
+                                        end: 0,
+                                        duration: widget.skipSplash
+                                            ? 0.ms
+                                            : 1400.ms,
+                                        delay: widget.skipSplash
+                                            ? 0.ms
+                                            : 1050.ms,
+                                        curve: Curves.easeInOutCubic,
+                                      )
+                                      .scaleXY(
+                                        begin: widget.skipSplash ? 1.0 : 1.35,
+                                        end: 1.0,
+                                        duration: widget.skipSplash
+                                            ? 0.ms
+                                            : 1400.ms,
+                                        delay: widget.skipSplash
+                                            ? 0.ms
+                                            : 1050.ms,
+                                        curve: Curves.easeInOutCubic,
+                                      ),
+
+                                  const SizedBox(height: 50),
+
+                                  IgnorePointer(
+                                    ignoring: !_splashFinished,
+                                    child: ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 480,
+                                      ),
+                                      child: _buildStandardLoginView(context),
+                                    ),
+                                  ),
+
+                                  const SizedBox(height: 20),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+
+                  // Bottom Isolated Staff Access Portal Button + Legal Footer
+                  IgnorePointer(
+                    ignoring: !_splashFinished,
+                    child:
+                        Padding(
+                              padding: const EdgeInsets.fromLTRB(24, 4, 24, 10),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  TextButton.icon(
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: Colors.white.withValues(
+                                        alpha: 0.85,
+                                      ),
+                                      backgroundColor: Colors.white.withValues(
+                                        alpha: 0.08,
+                                      ),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 18,
+                                        vertical: 9,
+                                      ),
+                                      minimumSize: const Size(0, 38),
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(22),
+                                        side: BorderSide(
+                                          color: Colors.white.withValues(
+                                            alpha: 0.2,
+                                          ),
+                                          width: 1,
+                                        ),
+                                      ),
+                                    ),
+                                    onPressed: () {
+                                      HapticFeedback.lightImpact();
+                                      showStaffLoginModal(
+                                        context: context,
+                                        ref: ref,
+                                        showModalToast: _showModalToast,
+                                        clearModalToast: _clearModalToast,
+                                      );
+                                    },
+                                    icon: const Icon(
+                                      LucideIcons.shieldCheck,
+                                      size: 15,
+                                      color: Color(0xFFFFB300),
+                                    ),
+                                    label: AnimatedSwitcher(
+                                      duration: const Duration(
+                                        milliseconds: 180,
+                                      ),
+                                      transitionBuilder: (child, anim) =>
+                                          FadeTransition(
+                                            opacity: anim,
+                                            child: child,
+                                          ),
+                                      child: Text(
+                                        staffPortalLabel,
+                                        key: ValueKey(
+                                          'staff_$staffPortalLabel',
+                                        ),
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  const LegalLinksFooter(
+                                    forceDarkStyle: true,
+                                    showConsentPrefix: true,
+                                    fontSize: 11.5,
+                                  ),
+                                ],
+                              ),
+                            )
+                            .animate()
+                            .fadeIn(
+                              delay: widget.skipSplash ? 0.ms : 2300.ms,
+                              duration: widget.skipSplash ? 250.ms : 650.ms,
+                              curve: Curves.easeOutCubic,
+                            )
+                            .slideY(
+                              begin: widget.skipSplash ? 0 : 0.25,
+                              end: 0,
+                              delay: widget.skipSplash ? 0.ms : 2300.ms,
+                              duration: widget.skipSplash ? 250.ms : 650.ms,
+                              curve: Curves.easeOutCubic,
+                            ),
+                  ),
+                ],
+              ),
+            ),
+
+            // Loading Overlay (Thematic)
+            if (_isLoading)
+              Positioned.fill(
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                  child: Container(
+                    color: const Color(0xFF001F3F).withValues(alpha: 0.7),
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const PremiumLoadingIndicator(
+                            size: 80,
+                            color: Color(0xFF38BDF8),
+                          ),
+                          const SizedBox(height: 32),
+                          const Text(
+                                'CITY SWIM',
+                                style: TextStyle(
+                                  color: Color(0xFF38BDF8),
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.bold,
+                                  letterSpacing: 4,
+                                ),
+                              )
+                              .animate(onPlay: (c) => c.repeat(reverse: true))
+                              .shimmer(duration: 1500.ms, color: Colors.white),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ).animate().fadeIn(duration: 300.ms),
-        ],
-      ),
+              ).animate().fadeIn(duration: 300.ms),
+          ],
+        ),
       ),
     );
   }
@@ -581,66 +633,82 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
       mainAxisSize: MainAxisSize.min,
       children: [
         _buildPremiumAuthButton(
-          context,
-          title: 'auth.login_google'.tr(context: context),
-          imageAsset: 'assets/images/google_logo.png',
-          borderColor: Colors.blue.withValues(alpha: 0.5),
-          onPressed: () async {
-            HapticFeedback.lightImpact();
-            try {
-              setState(() => _isLoading = true);
-              await ref.read(authControllerProvider.notifier).signInWithGoogle();
-              if (!mounted) return;
-              final authUser = ref.read(authControllerProvider);
-              if (authUser != null) {
-                _navigateBasedOnRole(authUser.role, authUser);
-              }
-            } catch (e) {
-              if (!context.mounted) return;
-              final errStr = e.toString();
-              if (errStr.contains('canceled') || errStr.contains('cancelled') || errStr.contains('sign_in_canceled')) {
-                return;
-              }
-              final localizedErr = AuthErrorLocalizer.localize(
-                e,
-                languageCode: context.locale.languageCode,
-              );
-              String friendlyMsg = 'auth.google_signin_error'.tr(
-                context: context,
-                args: [localizedErr],
-              );
-              if (errStr.contains('-1017') ||
-                  errStr.contains('Connection error') ||
-                  errStr.contains('org.openid.appauth.general: -5') ||
-                  errStr.contains('network_error') ||
-                  errStr.contains('kCFErrorDomainCFNetwork')) {
-                friendlyMsg = 'auth.google_network_error'.tr(context: context);
-              }
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Row(
-                    children: [
-                      const Icon(LucideIcons.alertTriangle, color: Colors.white, size: 20),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          friendlyMsg,
-                          style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.3),
-                        ),
+              context,
+              title: 'auth.login_google'.tr(context: context),
+              imageAsset: 'assets/images/google_logo.png',
+              borderColor: Colors.blue.withValues(alpha: 0.5),
+              onPressed: () async {
+                HapticFeedback.lightImpact();
+                try {
+                  setState(() => _isLoading = true);
+                  await ref
+                      .read(authControllerProvider.notifier)
+                      .signInWithGoogle();
+                  if (!mounted) return;
+                  final authUser = ref.read(authControllerProvider);
+                  if (authUser != null) {
+                    _navigateBasedOnRole(authUser.role, authUser);
+                  }
+                } catch (e) {
+                  if (!context.mounted) return;
+                  final errStr = e.toString();
+                  if (errStr.contains('canceled') ||
+                      errStr.contains('cancelled') ||
+                      errStr.contains('sign_in_canceled')) {
+                    return;
+                  }
+                  final localizedErr = AuthErrorLocalizer.localize(
+                    e,
+                    languageCode: context.locale.languageCode,
+                  );
+                  String friendlyMsg = 'auth.google_signin_error'.tr(
+                    context: context,
+                    args: [localizedErr],
+                  );
+                  if (errStr.contains('-1017') ||
+                      errStr.contains('Connection error') ||
+                      errStr.contains('org.openid.appauth.general: -5') ||
+                      errStr.contains('network_error') ||
+                      errStr.contains('kCFErrorDomainCFNetwork')) {
+                    friendlyMsg = 'auth.google_network_error'.tr(
+                      context: context,
+                    );
+                  }
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Row(
+                        children: [
+                          const Icon(
+                            LucideIcons.alertTriangle,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              friendlyMsg,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 13,
+                                height: 1.3,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                  backgroundColor: const Color(0xFFE11D48),
-                  behavior: SnackBarBehavior.floating,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  duration: const Duration(seconds: 5),
-                ),
-              );
-            } finally {
-              if (mounted) setState(() => _isLoading = false);
-            }
-          },
-        )
+                      backgroundColor: const Color(0xFFE11D48),
+                      behavior: SnackBarBehavior.floating,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      duration: const Duration(seconds: 5),
+                    ),
+                  );
+                } finally {
+                  if (mounted) setState(() => _isLoading = false);
+                }
+              },
+            )
             .animate()
             .fadeIn(
               delay: widget.skipSplash ? 0.ms : 1850.ms,
@@ -657,60 +725,74 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
         const SizedBox(height: 16),
 
         _buildPremiumAuthButton(
-          context,
-          title: 'auth.login_apple'.tr(context: context),
-          imageAsset: 'assets/images/apple_logo.png',
-          borderColor: Colors.white.withValues(alpha: 0.5),
-          backgroundColor: Colors.white.withValues(alpha: 0.04),
-          onPressed: () async {
-            HapticFeedback.lightImpact();
-            try {
-              setState(() => _isLoading = true);
-              await ref.read(authControllerProvider.notifier).signInWithApple();
-              if (!mounted) return;
-              final authUser = ref.read(authControllerProvider);
-              if (authUser != null) {
-                _navigateBasedOnRole(authUser.role, authUser);
-              }
-            } catch (e) {
-              if (!context.mounted) return;
-              final errStr = e.toString();
-              if (errStr.contains('canceled') || errStr.contains('cancelled') || errStr.contains('sign_in_canceled')) {
-                return;
-              }
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Row(
-                    children: [
-                      const Icon(LucideIcons.alertTriangle, color: Colors.white, size: 20),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          'auth.apple_signin_error'.tr(
-                            context: context,
-                            args: [
-                              AuthErrorLocalizer.localize(
-                                e,
-                                languageCode: context.locale.languageCode,
-                              ),
-                            ],
+              context,
+              title: 'auth.login_apple'.tr(context: context),
+              imageAsset: 'assets/images/apple_logo.png',
+              borderColor: Colors.white.withValues(alpha: 0.5),
+              backgroundColor: Colors.white.withValues(alpha: 0.04),
+              onPressed: () async {
+                HapticFeedback.lightImpact();
+                try {
+                  setState(() => _isLoading = true);
+                  await ref
+                      .read(authControllerProvider.notifier)
+                      .signInWithApple();
+                  if (!mounted) return;
+                  final authUser = ref.read(authControllerProvider);
+                  if (authUser != null) {
+                    _navigateBasedOnRole(authUser.role, authUser);
+                  }
+                } catch (e) {
+                  if (!context.mounted) return;
+                  final errStr = e.toString();
+                  if (errStr.contains('canceled') ||
+                      errStr.contains('cancelled') ||
+                      errStr.contains('sign_in_canceled')) {
+                    return;
+                  }
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Row(
+                        children: [
+                          const Icon(
+                            LucideIcons.alertTriangle,
+                            color: Colors.white,
+                            size: 20,
                           ),
-                          style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.3),
-                        ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'auth.apple_signin_error'.tr(
+                                context: context,
+                                args: [
+                                  AuthErrorLocalizer.localize(
+                                    e,
+                                    languageCode: context.locale.languageCode,
+                                  ),
+                                ],
+                              ),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 13,
+                                height: 1.3,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                  backgroundColor: const Color(0xFFE11D48),
-                  behavior: SnackBarBehavior.floating,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  duration: const Duration(seconds: 4),
-                ),
-              );
-            } finally {
-              if (mounted) setState(() => _isLoading = false);
-            }
-          },
-        )
+                      backgroundColor: const Color(0xFFE11D48),
+                      behavior: SnackBarBehavior.floating,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      duration: const Duration(seconds: 4),
+                    ),
+                  );
+                } finally {
+                  if (mounted) setState(() => _isLoading = false);
+                }
+              },
+            )
             .animate()
             .fadeIn(
               delay: widget.skipSplash ? 0.ms : 1960.ms,
@@ -724,27 +806,33 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
               duration: widget.skipSplash ? 250.ms : 650.ms,
               curve: Curves.easeOutCubic,
             ),
-        
+
         const SizedBox(height: 24),
         Row(
-          children: [
-            Expanded(child: Divider(color: Colors.white.withValues(alpha: 0.2))),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 180),
-                transitionBuilder: (child, anim) =>
-                    FadeTransition(opacity: anim, child: child),
-                child: Text(
-                  orLabel,
-                  key: ValueKey('or_$orLabel'),
-                  style: TextStyle(color: Colors.white.withValues(alpha: 0.6)),
+              children: [
+                Expanded(
+                  child: Divider(color: Colors.white.withValues(alpha: 0.2)),
                 ),
-              ),
-            ),
-            Expanded(child: Divider(color: Colors.white.withValues(alpha: 0.2))),
-          ],
-        )
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 180),
+                    transitionBuilder: (child, anim) =>
+                        FadeTransition(opacity: anim, child: child),
+                    child: Text(
+                      orLabel,
+                      key: ValueKey('or_$orLabel'),
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.6),
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Divider(color: Colors.white.withValues(alpha: 0.2)),
+                ),
+              ],
+            )
             .animate()
             .fadeIn(
               delay: widget.skipSplash ? 0.ms : 2070.ms,
@@ -761,17 +849,17 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
         const SizedBox(height: 24),
 
         _buildPremiumAuthButton(
-          context,
-          title: 'auth.login_email'.tr(context: context),
-          icon: LucideIcons.user,
-          iconColor: Colors.white,
-          borderColor: Colors.cyanAccent.withValues(alpha: 0.5),
-          backgroundColor: Colors.cyanAccent.withValues(alpha: 0.05),
-          onPressed: () {
-            HapticFeedback.lightImpact();
-            _showClientAuthModal(context, ref, initialTab: 0);
-          },
-        )
+              context,
+              title: 'auth.login_email'.tr(context: context),
+              icon: LucideIcons.user,
+              iconColor: Colors.white,
+              borderColor: const Color(0xFF38BDF8).withValues(alpha: 0.5),
+              backgroundColor: const Color(0xFF38BDF8).withValues(alpha: 0.05),
+              onPressed: () {
+                HapticFeedback.lightImpact();
+                _showClientAuthModal(context, ref, initialTab: 0);
+              },
+            )
             .animate()
             .fadeIn(
               delay: widget.skipSplash ? 0.ms : 2180.ms,
@@ -834,11 +922,12 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                   Image.asset(
                     imageAsset,
                     height: 24,
-                    errorBuilder: (c, e, s) => Icon(LucideIcons.globe, color: borderColor),
+                    errorBuilder: (c, e, s) =>
+                        Icon(LucideIcons.globe, color: borderColor),
                   )
                 else if (icon != null)
                   Icon(icon, size: 22, color: iconColor ?? Colors.white),
-                
+
                 const SizedBox(width: 12),
                 Flexible(
                   child: AnimatedSwitcher(
@@ -869,7 +958,11 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
     );
   }
 
-  void _showClientAuthModal(BuildContext context, WidgetRef ref, {int initialTab = 0}) {
+  void _showClientAuthModal(
+    BuildContext context,
+    WidgetRef ref, {
+    int initialTab = 0,
+  }) {
     final loginController = TextEditingController();
     final loginPasswordController = TextEditingController();
 
@@ -878,7 +971,8 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
     final regPasswordController = TextEditingController();
 
     int activeTab = initialTab;
-    String selectedBranchId = widget.initialBranchId ?? ref.read(effectiveBranchProvider).id;
+    String selectedBranchId =
+        widget.initialBranchId ?? ref.read(effectiveBranchProvider).id;
     bool isModalLoading = false;
     bool obscureLoginPassword = true;
     bool obscureRegPassword = true;
@@ -895,7 +989,11 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
               final login = loginController.text.trim();
               final password = loginPasswordController.text.trim();
               if (login.isEmpty || password.isEmpty) {
-                _showModalToast(modalContext, 'auth.fill_all_login_fields'.tr(), color: Colors.amber.shade800);
+                _showModalToast(
+                  modalContext,
+                  'auth.fill_all_login_fields'.tr(),
+                  color: Colors.amber.shade800,
+                );
                 return;
               }
 
@@ -924,17 +1022,31 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
               final password = regPasswordController.text.trim();
 
               if (name.isEmpty) {
-                _showModalToast(modalContext, 'auth.enter_full_name'.tr(), color: Colors.amber.shade800);
+                _showModalToast(
+                  modalContext,
+                  'auth.enter_full_name'.tr(),
+                  color: Colors.amber.shade800,
+                );
                 return;
               }
 
-              if (email.isEmpty || !email.contains('@') || !email.contains('.')) {
-                _showModalToast(modalContext, 'auth.enter_valid_email'.tr(), color: Colors.amber.shade800);
+              if (email.isEmpty ||
+                  !email.contains('@') ||
+                  !email.contains('.')) {
+                _showModalToast(
+                  modalContext,
+                  'auth.enter_valid_email'.tr(),
+                  color: Colors.amber.shade800,
+                );
                 return;
               }
 
               if (password.length < 6) {
-                _showModalToast(modalContext, 'auth.password_min_length'.tr(), color: Colors.amber.shade800);
+                _showModalToast(
+                  modalContext,
+                  'auth.password_min_length'.tr(),
+                  color: Colors.amber.shade800,
+                );
                 return;
               }
 
@@ -989,14 +1101,18 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                       ),
                       border: Border(
                         top: BorderSide(
-                          color: const Color(0xFF00E5FF).withValues(alpha: 0.45),
+                          color: const Color(
+                            0xFF38BDF8,
+                          ).withValues(alpha: 0.32),
                           width: 1.5,
                         ),
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF00E5FF).withValues(alpha: 0.15),
-                          blurRadius: 36,
+                          color: const Color(
+                            0xFF0284C7,
+                          ).withValues(alpha: 0.14),
+                          blurRadius: 32,
                           offset: const Offset(0, -10),
                         ),
                       ],
@@ -1018,13 +1134,18 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                                 margin: const EdgeInsets.only(bottom: 16),
                                 decoration: BoxDecoration(
                                   gradient: const LinearGradient(
-                                    colors: [Color(0xFF00E5FF), Color(0xFF0072FF)],
+                                    colors: [
+                                      Color(0xFF38BDF8),
+                                      Color(0xFF0284C7),
+                                    ],
                                   ),
                                   borderRadius: BorderRadius.circular(2),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: const Color(0xFF00E5FF).withValues(alpha: 0.45),
-                                      blurRadius: 10,
+                                      color: const Color(
+                                        0xFF0284C7,
+                                      ).withValues(alpha: 0.30),
+                                      blurRadius: 8,
                                       offset: const Offset(0, 1),
                                     ),
                                   ],
@@ -1040,10 +1161,14 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                                     height: 44,
                                     padding: const EdgeInsets.all(3.5),
                                     decoration: BoxDecoration(
-                                      color: Colors.white.withValues(alpha: 0.08),
+                                      color: Colors.white.withValues(
+                                        alpha: 0.08,
+                                      ),
                                       borderRadius: BorderRadius.circular(22),
                                       border: Border.all(
-                                        color: Colors.white.withValues(alpha: 0.14),
+                                        color: Colors.white.withValues(
+                                          alpha: 0.14,
+                                        ),
                                         width: 1,
                                       ),
                                     ),
@@ -1053,23 +1178,36 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                                           child: GestureDetector(
                                             onTap: () {
                                               if (activeTab != 0) {
-                                                setModalState(() => activeTab = 0);
+                                                setModalState(
+                                                  () => activeTab = 0,
+                                                );
                                               }
                                             },
                                             child: AnimatedContainer(
-                                              duration: const Duration(milliseconds: 220),
+                                              duration: const Duration(
+                                                milliseconds: 220,
+                                              ),
                                               curve: Curves.easeOutCubic,
                                               decoration: BoxDecoration(
                                                 gradient: activeTab == 0
                                                     ? const LinearGradient(
-                                                        colors: [Color(0xFF00E5FF), Color(0xFF0072FF)],
+                                                        colors: [
+                                                          Color(0xFF0EA5E9),
+                                                          Color(0xFF0284C7),
+                                                        ],
                                                       )
                                                     : null,
-                                                borderRadius: BorderRadius.circular(18),
+                                                borderRadius:
+                                                    BorderRadius.circular(18),
                                                 boxShadow: activeTab == 0
                                                     ? [
                                                         BoxShadow(
-                                                          color: const Color(0xFF00E5FF).withValues(alpha: 0.35),
+                                                          color:
+                                                              const Color(
+                                                                0xFF0284C7,
+                                                              ).withValues(
+                                                                alpha: 0.26,
+                                                              ),
                                                           blurRadius: 8,
                                                         ),
                                                       ]
@@ -1077,24 +1215,35 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                                               ),
                                               alignment: Alignment.center,
                                               child: Padding(
-                                                padding: const EdgeInsets.symmetric(horizontal: 8),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                    ),
                                                 child: FittedBox(
                                                   fit: BoxFit.scaleDown,
                                                   child: Row(
-                                                    mainAxisSize: MainAxisSize.min,
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
                                                     children: [
                                                       Icon(
                                                         LucideIcons.logIn,
                                                         size: 15,
-                                                        color: activeTab == 0 ? Colors.white : Colors.white60,
+                                                        color: activeTab == 0
+                                                            ? Colors.white
+                                                            : Colors.white60,
                                                       ),
                                                       const SizedBox(width: 5),
                                                       Text(
                                                         'auth.tab_login'.tr(),
                                                         style: TextStyle(
-                                                          color: activeTab == 0 ? Colors.white : Colors.white60,
+                                                          color: activeTab == 0
+                                                              ? Colors.white
+                                                              : Colors.white60,
                                                           fontSize: 13.5,
-                                                          fontWeight: activeTab == 0 ? FontWeight.bold : FontWeight.w600,
+                                                          fontWeight:
+                                                              activeTab == 0
+                                                              ? FontWeight.bold
+                                                              : FontWeight.w600,
                                                           letterSpacing: 0.2,
                                                         ),
                                                       ),
@@ -1109,23 +1258,36 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                                           child: GestureDetector(
                                             onTap: () {
                                               if (activeTab != 1) {
-                                                setModalState(() => activeTab = 1);
+                                                setModalState(
+                                                  () => activeTab = 1,
+                                                );
                                               }
                                             },
                                             child: AnimatedContainer(
-                                              duration: const Duration(milliseconds: 220),
+                                              duration: const Duration(
+                                                milliseconds: 220,
+                                              ),
                                               curve: Curves.easeOutCubic,
                                               decoration: BoxDecoration(
                                                 gradient: activeTab == 1
                                                     ? const LinearGradient(
-                                                        colors: [Color(0xFF00E5FF), Color(0xFF0072FF)],
+                                                        colors: [
+                                                          Color(0xFF0EA5E9),
+                                                          Color(0xFF0284C7),
+                                                        ],
                                                       )
                                                     : null,
-                                                borderRadius: BorderRadius.circular(18),
+                                                borderRadius:
+                                                    BorderRadius.circular(18),
                                                 boxShadow: activeTab == 1
                                                     ? [
                                                         BoxShadow(
-                                                          color: const Color(0xFF00E5FF).withValues(alpha: 0.35),
+                                                          color:
+                                                              const Color(
+                                                                0xFF0284C7,
+                                                              ).withValues(
+                                                                alpha: 0.26,
+                                                              ),
                                                           blurRadius: 8,
                                                         ),
                                                       ]
@@ -1133,24 +1295,36 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                                               ),
                                               alignment: Alignment.center,
                                               child: Padding(
-                                                padding: const EdgeInsets.symmetric(horizontal: 8),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                    ),
                                                 child: FittedBox(
                                                   fit: BoxFit.scaleDown,
                                                   child: Row(
-                                                    mainAxisSize: MainAxisSize.min,
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
                                                     children: [
                                                       Icon(
                                                         LucideIcons.userPlus,
                                                         size: 15,
-                                                        color: activeTab == 1 ? Colors.white : Colors.white60,
+                                                        color: activeTab == 1
+                                                            ? Colors.white
+                                                            : Colors.white60,
                                                       ),
                                                       const SizedBox(width: 5),
                                                       Text(
-                                                        'auth.tab_register'.tr(),
+                                                        'auth.tab_register'
+                                                            .tr(),
                                                         style: TextStyle(
-                                                          color: activeTab == 1 ? Colors.white : Colors.white60,
+                                                          color: activeTab == 1
+                                                              ? Colors.white
+                                                              : Colors.white60,
                                                           fontSize: 13.5,
-                                                          fontWeight: activeTab == 1 ? FontWeight.bold : FontWeight.w600,
+                                                          fontWeight:
+                                                              activeTab == 1
+                                                              ? FontWeight.bold
+                                                              : FontWeight.w600,
                                                           letterSpacing: 0.2,
                                                         ),
                                                       ),
@@ -1167,13 +1341,20 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                                 ),
                                 const SizedBox(width: 10),
                                 IconButton(
-                                  icon: const Icon(LucideIcons.x, size: 20, color: Colors.white70),
+                                  icon: const Icon(
+                                    LucideIcons.x,
+                                    size: 20,
+                                    color: Colors.white70,
+                                  ),
                                   style: IconButton.styleFrom(
-                                    backgroundColor: Colors.white.withValues(alpha: 0.08),
+                                    backgroundColor: Colors.white.withValues(
+                                      alpha: 0.08,
+                                    ),
                                     shape: const CircleBorder(),
                                     padding: const EdgeInsets.all(7),
                                   ),
-                                  onPressed: () => Navigator.of(modalContext).pop(),
+                                  onPressed: () =>
+                                      Navigator.of(modalContext).pop(),
                                 ),
                               ],
                             ),
@@ -1197,51 +1378,83 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                                         key: const ValueKey<int>(0),
                                         child: Column(
                                           mainAxisSize: MainAxisSize.min,
-                                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
                                           children: [
                                             // Login, Phone, or Email
                                             TextField(
                                               controller: loginController,
-                                              style: const TextStyle(color: Colors.white, fontSize: 14.5),
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 14.5,
+                                              ),
                                               keyboardType: TextInputType.text,
                                               autocorrect: false,
-                                              textInputAction: TextInputAction.next,
+                                              textInputAction:
+                                                  TextInputAction.next,
                                               decoration: _modalInputDecoration(
-                                                hintText: 'auth.email_login'.tr(),
+                                                hintText: 'auth.email_login'
+                                                    .tr(),
                                                 prefixIcon: LucideIcons.user,
-                                                suffixIcon: loginController.text.isNotEmpty
+                                                suffixIcon:
+                                                    loginController
+                                                        .text
+                                                        .isNotEmpty
                                                     ? IconButton(
-                                                        icon: Icon(LucideIcons.circleX, color: Colors.white.withValues(alpha: 0.5), size: 18),
+                                                        icon: Icon(
+                                                          LucideIcons.circleX,
+                                                          color: Colors.white
+                                                              .withValues(
+                                                                alpha: 0.5,
+                                                              ),
+                                                          size: 18,
+                                                        ),
                                                         onPressed: () {
-                                                          loginController.clear();
+                                                          loginController
+                                                              .clear();
                                                           setModalState(() {});
                                                         },
                                                       )
                                                     : null,
                                               ),
-                                              onChanged: (_) => setModalState(() {}),
+                                              onChanged: (_) =>
+                                                  setModalState(() {}),
                                             ),
 
                                             const SizedBox(height: 12),
 
                                             // Password
                                             TextField(
-                                              controller: loginPasswordController,
+                                              controller:
+                                                  loginPasswordController,
                                               obscureText: obscureLoginPassword,
-                                              style: const TextStyle(color: Colors.white, fontSize: 14.5),
-                                              textInputAction: TextInputAction.done,
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 14.5,
+                                              ),
+                                              textInputAction:
+                                                  TextInputAction.done,
                                               onSubmitted: (_) => submitLogin(),
                                               decoration: _modalInputDecoration(
-                                                hintText: 'auth.password_hint'.tr(),
+                                                hintText: 'auth.password_hint'
+                                                    .tr(),
                                                 prefixIcon: LucideIcons.lock,
                                                 suffixIcon: IconButton(
                                                   icon: Icon(
-                                                    obscureLoginPassword ? LucideIcons.eyeOff : LucideIcons.eye,
-                                                    color: Colors.white.withValues(alpha: 0.65),
+                                                    obscureLoginPassword
+                                                        ? LucideIcons.eyeOff
+                                                        : LucideIcons.eye,
+                                                    color: Colors.white
+                                                        .withValues(
+                                                          alpha: 0.65,
+                                                        ),
                                                     size: 19,
                                                   ),
                                                   onPressed: () {
-                                                    setModalState(() => obscureLoginPassword = !obscureLoginPassword);
+                                                    setModalState(
+                                                      () => obscureLoginPassword =
+                                                          !obscureLoginPassword,
+                                                    );
                                                   },
                                                 ),
                                               ),
@@ -1254,24 +1467,43 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                                               alignment: Alignment.centerRight,
                                               child: TextButton.icon(
                                                 style: TextButton.styleFrom(
-                                                  foregroundColor: const Color(0xFF00E5FF),
-                                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                                                  visualDensity: VisualDensity.compact,
+                                                  foregroundColor: const Color(
+                                                    0xFF38BDF8,
+                                                  ),
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 4,
+                                                        vertical: 2,
+                                                      ),
+                                                  visualDensity:
+                                                      VisualDensity.compact,
                                                 ),
                                                 onPressed: () {
-                                                  final initialLogin = loginController.text.trim();
-                                                  Navigator.of(modalContext).pop();
+                                                  final initialLogin =
+                                                      loginController.text
+                                                          .trim();
+                                                  Navigator.of(
+                                                    modalContext,
+                                                  ).pop();
                                                   Navigator.of(context).push(
                                                     MaterialPageRoute(
-                                                      builder: (_) => PasswordRecoveryScreen(initialLogin: initialLogin),
+                                                      builder: (_) =>
+                                                          PasswordRecoveryScreen(
+                                                            initialLogin:
+                                                                initialLogin,
+                                                          ),
                                                     ),
                                                   );
                                                 },
-                                                icon: const Icon(LucideIcons.keyRound, size: 13),
+                                                icon: const Icon(
+                                                  LucideIcons.keyRound,
+                                                  size: 13,
+                                                ),
                                                 label: Text(
-                                                  'auth.forgot_password_btn'.tr(),
+                                                  'auth.forgot_password_btn'
+                                                      .tr(),
                                                   style: const TextStyle(
-                                                    color: Color(0xFF00E5FF),
+                                                    color: Color(0xFF38BDF8),
                                                     fontSize: 12.5,
                                                     fontWeight: FontWeight.w600,
                                                   ),
@@ -1300,29 +1532,51 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                                         key: const ValueKey<int>(1),
                                         child: Column(
                                           mainAxisSize: MainAxisSize.min,
-                                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
                                           children: [
                                             // Branch / School Location Selector
                                             Column(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
                                               children: [
                                                 Padding(
-                                                  padding: const EdgeInsets.only(left: 4, bottom: 6),
+                                                  padding:
+                                                      const EdgeInsets.only(
+                                                        left: 4,
+                                                        bottom: 6,
+                                                      ),
                                                   child: Row(
-                                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
                                                     children: [
                                                       const Padding(
-                                                        padding: EdgeInsets.only(top: 2),
-                                                        child: Icon(LucideIcons.mapPin, size: 13, color: Color(0xFF00E5FF)),
+                                                        padding:
+                                                            EdgeInsets.only(
+                                                              top: 2,
+                                                            ),
+                                                        child: Icon(
+                                                          LucideIcons.mapPin,
+                                                          size: 13,
+                                                          color: Color(
+                                                            0xFF38BDF8,
+                                                          ),
+                                                        ),
                                                       ),
                                                       const SizedBox(width: 5),
                                                       Expanded(
                                                         child: Text(
-                                                          'auth.select_training_branch'.tr(),
+                                                          'auth.select_training_branch'
+                                                              .tr(),
                                                           style: TextStyle(
-                                                            color: Colors.white.withValues(alpha: 0.85),
+                                                            color: Colors.white
+                                                                .withValues(
+                                                                  alpha: 0.85,
+                                                                ),
                                                             fontSize: 12.5,
-                                                            fontWeight: FontWeight.w600,
+                                                            fontWeight:
+                                                                FontWeight.w600,
                                                             height: 1.25,
                                                           ),
                                                         ),
@@ -1332,46 +1586,107 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                                                 ),
                                                 Consumer(
                                                   builder: (context, ref, _) {
-                                                    final branches = ref.watch(tenancyControllerProvider).availableBranches;
-                                                    final useExpanded = branches.length <= 2;
+                                                    final branches = ref
+                                                        .watch(
+                                                          tenancyControllerProvider,
+                                                        )
+                                                        .availableBranches;
+                                                    final useExpanded =
+                                                        branches.length <= 2;
 
-                                                    Widget buildBranchItem(Branch b) {
-                                                      final isSelected = selectedBranchId == b.id;
+                                                    Widget buildBranchItem(
+                                                      Branch b,
+                                                    ) {
+                                                      final isSelected =
+                                                          selectedBranchId ==
+                                                          b.id;
                                                       return GestureDetector(
-                                                        onTap: () => setModalState(() => selectedBranchId = b.id),
+                                                        onTap: () => setModalState(
+                                                          () =>
+                                                              selectedBranchId =
+                                                                  b.id,
+                                                        ),
                                                         child: AnimatedContainer(
-                                                          duration: const Duration(milliseconds: 200),
-                                                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                                                          duration:
+                                                              const Duration(
+                                                                milliseconds:
+                                                                    200,
+                                                              ),
+                                                          padding:
+                                                              const EdgeInsets.symmetric(
+                                                                horizontal: 14,
+                                                                vertical: 9,
+                                                              ),
                                                           decoration: BoxDecoration(
                                                             gradient: isSelected
                                                                 ? const LinearGradient(
-                                                                    colors: [Color(0xFF00E5FF), Color(0xFF0072FF)],
+                                                                    colors: [
+                                                                      Color(
+                                                                        0xFF0EA5E9,
+                                                                      ),
+                                                                      Color(
+                                                                        0xFF0284C7,
+                                                                      ),
+                                                                    ],
                                                                   )
                                                                 : null,
-                                                            borderRadius: BorderRadius.circular(13),
-                                                            boxShadow: isSelected
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                  13,
+                                                                ),
+                                                            boxShadow:
+                                                                isSelected
                                                                 ? [
                                                                     BoxShadow(
-                                                                      color: const Color(0xFF00E5FF).withValues(alpha: 0.40),
-                                                                      blurRadius: 8,
+                                                                      color:
+                                                                          const Color(
+                                                                            0xFF0284C7,
+                                                                          ).withValues(
+                                                                            alpha:
+                                                                                0.28,
+                                                                          ),
+                                                                      blurRadius:
+                                                                          8,
                                                                     ),
                                                                   ]
                                                                 : null,
                                                           ),
                                                           child: FittedBox(
-                                                            fit: BoxFit.scaleDown,
+                                                            fit: BoxFit
+                                                                .scaleDown,
                                                             child: Row(
-                                                              mainAxisAlignment: MainAxisAlignment.center,
-                                                              mainAxisSize: MainAxisSize.min,
+                                                              mainAxisAlignment:
+                                                                  MainAxisAlignment
+                                                                      .center,
+                                                              mainAxisSize:
+                                                                  MainAxisSize
+                                                                      .min,
                                                               children: [
-                                                                Text(b.flagEmoji, style: const TextStyle(fontSize: 15)),
-                                                                const SizedBox(width: 6),
                                                                 Text(
-                                                                  b.localizedCity(context.locale.languageCode),
+                                                                  b.flagEmoji,
+                                                                  style:
+                                                                      const TextStyle(
+                                                                        fontSize:
+                                                                            15,
+                                                                      ),
+                                                                ),
+                                                                const SizedBox(
+                                                                  width: 6,
+                                                                ),
+                                                                Text(
+                                                                  b.localizedCity(
+                                                                    context
+                                                                        .locale
+                                                                        .languageCode,
+                                                                  ),
                                                                   style: const TextStyle(
-                                                                    color: Colors.white,
-                                                                    fontSize: 13,
-                                                                    fontWeight: FontWeight.w700,
+                                                                    color: Colors
+                                                                        .white,
+                                                                    fontSize:
+                                                                        13,
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .w700,
                                                                   ),
                                                                 ),
                                                               ],
@@ -1382,26 +1697,58 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                                                     }
 
                                                     return Container(
-                                                      padding: const EdgeInsets.all(3.5),
+                                                      padding:
+                                                          const EdgeInsets.all(
+                                                            3.5,
+                                                          ),
                                                       decoration: BoxDecoration(
-                                                        color: Colors.white.withValues(alpha: 0.08),
-                                                        borderRadius: BorderRadius.circular(16),
+                                                        color: Colors.white
+                                                            .withValues(
+                                                              alpha: 0.08,
+                                                            ),
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              16,
+                                                            ),
                                                         border: Border.all(
-                                                          color: Colors.white.withValues(alpha: 0.16),
+                                                          color: Colors.white
+                                                              .withValues(
+                                                                alpha: 0.16,
+                                                              ),
                                                         ),
                                                       ),
                                                       child: useExpanded
                                                           ? Row(
-                                                              children: branches.map((b) => Expanded(child: buildBranchItem(b))).toList(),
+                                                              children: branches
+                                                                  .map(
+                                                                    (
+                                                                      b,
+                                                                    ) => Expanded(
+                                                                      child:
+                                                                          buildBranchItem(
+                                                                            b,
+                                                                          ),
+                                                                    ),
+                                                                  )
+                                                                  .toList(),
                                                             )
                                                           : SingleChildScrollView(
-                                                              scrollDirection: Axis.horizontal,
+                                                              scrollDirection:
+                                                                  Axis.horizontal,
                                                               child: Row(
                                                                 children: branches
                                                                     .map(
-                                                                      (b) => Padding(
-                                                                        padding: const EdgeInsets.symmetric(horizontal: 2),
-                                                                        child: buildBranchItem(b),
+                                                                      (
+                                                                        b,
+                                                                      ) => Padding(
+                                                                        padding: const EdgeInsets.symmetric(
+                                                                          horizontal:
+                                                                              2,
+                                                                        ),
+                                                                        child:
+                                                                            buildBranchItem(
+                                                                              b,
+                                                                            ),
                                                                       ),
                                                                     )
                                                                     .toList(),
@@ -1418,11 +1765,17 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                                             // Full Name
                                             TextField(
                                               controller: regNameController,
-                                              textCapitalization: TextCapitalization.words,
-                                              style: const TextStyle(color: Colors.white, fontSize: 14.5),
-                                              textInputAction: TextInputAction.next,
+                                              textCapitalization:
+                                                  TextCapitalization.words,
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 14.5,
+                                              ),
+                                              textInputAction:
+                                                  TextInputAction.next,
                                               decoration: _modalInputDecoration(
-                                                hintText: 'auth.full_name_hint'.tr(),
+                                                hintText: 'auth.full_name_hint'
+                                                    .tr(),
                                                 prefixIcon: LucideIcons.user,
                                               ),
                                             ),
@@ -1432,24 +1785,42 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                                             // Email
                                             TextField(
                                               controller: regLoginController,
-                                              keyboardType: TextInputType.emailAddress,
+                                              keyboardType:
+                                                  TextInputType.emailAddress,
                                               autocorrect: false,
-                                              style: const TextStyle(color: Colors.white, fontSize: 14.5),
-                                              textInputAction: TextInputAction.next,
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 14.5,
+                                              ),
+                                              textInputAction:
+                                                  TextInputAction.next,
                                               decoration: _modalInputDecoration(
-                                                hintText: 'auth.email_hint'.tr(),
+                                                hintText: 'auth.email_hint'
+                                                    .tr(),
                                                 prefixIcon: LucideIcons.mail,
-                                                suffixIcon: regLoginController.text.isNotEmpty
+                                                suffixIcon:
+                                                    regLoginController
+                                                        .text
+                                                        .isNotEmpty
                                                     ? IconButton(
-                                                        icon: Icon(LucideIcons.circleX, color: Colors.white.withValues(alpha: 0.5), size: 18),
+                                                        icon: Icon(
+                                                          LucideIcons.circleX,
+                                                          color: Colors.white
+                                                              .withValues(
+                                                                alpha: 0.5,
+                                                              ),
+                                                          size: 18,
+                                                        ),
                                                         onPressed: () {
-                                                          regLoginController.clear();
+                                                          regLoginController
+                                                              .clear();
                                                           setModalState(() {});
                                                         },
                                                       )
                                                     : null,
                                               ),
-                                              onChanged: (_) => setModalState(() {}),
+                                              onChanged: (_) =>
+                                                  setModalState(() {}),
                                             ),
 
                                             const SizedBox(height: 12),
@@ -1458,20 +1829,34 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
                                             TextField(
                                               controller: regPasswordController,
                                               obscureText: obscureRegPassword,
-                                              style: const TextStyle(color: Colors.white, fontSize: 14.5),
-                                              textInputAction: TextInputAction.done,
-                                              onSubmitted: (_) => submitRegister(),
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 14.5,
+                                              ),
+                                              textInputAction:
+                                                  TextInputAction.done,
+                                              onSubmitted: (_) =>
+                                                  submitRegister(),
                                               decoration: _modalInputDecoration(
-                                                hintText: 'auth.password_hint'.tr(),
+                                                hintText: 'auth.password_hint'
+                                                    .tr(),
                                                 prefixIcon: LucideIcons.lock,
                                                 suffixIcon: IconButton(
                                                   icon: Icon(
-                                                    obscureRegPassword ? LucideIcons.eyeOff : LucideIcons.eye,
-                                                    color: Colors.white.withValues(alpha: 0.65),
+                                                    obscureRegPassword
+                                                        ? LucideIcons.eyeOff
+                                                        : LucideIcons.eye,
+                                                    color: Colors.white
+                                                        .withValues(
+                                                          alpha: 0.65,
+                                                        ),
                                                     size: 19,
                                                   ),
                                                   onPressed: () {
-                                                    setModalState(() => obscureRegPassword = !obscureRegPassword);
+                                                    setModalState(
+                                                      () => obscureRegPassword =
+                                                          !obscureRegPassword,
+                                                    );
                                                   },
                                                 ),
                                               ),
@@ -1481,7 +1866,8 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
 
                                             // Register Submit Button
                                             _buildSubmitButton(
-                                              title: 'auth.register_submit_btn'.tr(),
+                                              title: 'auth.register_submit_btn'
+                                                  .tr(),
                                               icon: LucideIcons.userCheck,
                                               isLoading: isModalLoading,
                                               onPressed: submitRegister,
@@ -1514,7 +1900,7 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
     required String hintText,
     required IconData prefixIcon,
     Widget? suffixIcon,
-    Color accentColor = const Color(0xFF00E5FF),
+    Color accentColor = const Color(0xFF38BDF8),
   }) {
     return buildAuthModalInputDecoration(
       hintText: hintText,
@@ -1529,7 +1915,7 @@ class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
     required IconData icon,
     required bool isLoading,
     required VoidCallback onPressed,
-    List<Color> accentColors = const [Color(0xFF00E5FF), Color(0xFF0072FF)],
+    List<Color> accentColors = const [Color(0xFF38BDF8), Color(0xFF0284C7)],
   }) {
     return buildAuthModalSubmitButton(
       title: title,

@@ -272,7 +272,7 @@ class AdminActivityLogSheetState extends ConsumerState<AdminActivityLogSheet> {
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           border: Border.all(
             color: isDark
-                ? const Color(0xFF00E5FF).withValues(alpha: 0.25)
+                ? const Color(0xFF38BDF8).withValues(alpha: 0.25)
                 : currentTheme.cardBorder,
             width: 1.2,
           ),
@@ -686,7 +686,7 @@ class AdminActivityLogSheetState extends ConsumerState<AdminActivityLogSheet> {
             border: Border.all(
               color: isSelected
                   ? (isDark
-                        ? const Color(0xFF00E5FF).withValues(alpha: 0.70)
+                        ? const Color(0xFF38BDF8).withValues(alpha: 0.70)
                         : Colors.white.withValues(alpha: 0.45))
                   : Colors.transparent,
               width: 1.2,
@@ -696,7 +696,7 @@ class AdminActivityLogSheetState extends ConsumerState<AdminActivityLogSheet> {
                     BoxShadow(
                       color:
                           (isDark
-                                  ? const Color(0xFF00E5FF)
+                                  ? const Color(0xFF38BDF8)
                                   : const Color(0xFF0284C7))
                               .withValues(alpha: isDark ? 0.25 : 0.20),
                       blurRadius: 8,
@@ -730,7 +730,7 @@ class AdminActivityLogSheetState extends ConsumerState<AdminActivityLogSheet> {
                 decoration: BoxDecoration(
                   color: isSelected
                       ? (isDark
-                            ? const Color(0xFF00E5FF).withValues(alpha: 0.20)
+                            ? const Color(0xFF38BDF8).withValues(alpha: 0.20)
                             : Colors.white.withValues(alpha: 0.25))
                       : (isDark
                             ? Colors.white.withValues(alpha: 0.12)
@@ -739,7 +739,7 @@ class AdminActivityLogSheetState extends ConsumerState<AdminActivityLogSheet> {
                   border: Border.all(
                     color: isSelected
                         ? (isDark
-                              ? const Color(0xFF00E5FF).withValues(alpha: 0.40)
+                              ? const Color(0xFF38BDF8).withValues(alpha: 0.40)
                               : Colors.white.withValues(alpha: 0.35))
                         : (isDark
                               ? Colors.transparent
@@ -751,7 +751,7 @@ class AdminActivityLogSheetState extends ConsumerState<AdminActivityLogSheet> {
                   '$count',
                   style: TextStyle(
                     color: isSelected
-                        ? (isDark ? const Color(0xFF00E5FF) : Colors.white)
+                        ? (isDark ? const Color(0xFF38BDF8) : Colors.white)
                         : (isDark
                               ? const Color(0xFFB0D4EC)
                               : const Color(0xFF0284C7)),

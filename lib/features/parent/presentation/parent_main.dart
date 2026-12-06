@@ -80,16 +80,32 @@ class _ParentMainState extends ConsumerState<ParentMain> {
             ),
             SafeArea(
               bottom: false,
-              child: IndexedStack(
-                index: selectedIndex,
-                children: _tabs,
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: IndexedStack(
+                    index: selectedIndex,
+                    children: [
+                      for (int i = 0; i < _tabs.length; i++)
+                        TickerMode(
+                          enabled: selectedIndex == i,
+                          child: RepaintBoundary(child: _tabs[i]),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ],
         ),
       ),
       bottomNavigationBar: SafeArea(
-        child: Container(
+        child: Center(
+          heightFactor: 1.0,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 500),
+            child: Container(
           margin: const EdgeInsets.only(left: 16, right: 16, bottom: 12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(32),
@@ -97,8 +113,8 @@ class _ParentMainState extends ConsumerState<ParentMain> {
                 ? [
                     // Ambient ocean cyan aura
                     BoxShadow(
-                      color: const Color(0xFF00E5FF).withValues(alpha: 0.22),
-                      blurRadius: 28,
+                      color: themeConfig.accentPrimary.withValues(alpha: 0.12),
+                      blurRadius: 24,
                       spreadRadius: -1,
                       offset: const Offset(0, 6),
                     ),
@@ -146,7 +162,7 @@ class _ParentMainState extends ConsumerState<ParentMain> {
                 ),
                 border: Border.all(
                   color: themeConfig.isDark
-                      ? const Color(0xFF00E5FF).withValues(alpha: 0.40)
+                      ? themeConfig.accentPrimary.withValues(alpha: 0.22)
                       : Colors.white,
                   width: themeConfig.isDark ? 1.1 : 1.5,
                 ),
@@ -167,11 +183,11 @@ class _ParentMainState extends ConsumerState<ParentMain> {
                 tabBorderRadius: 20,
                 tabActiveBorder: Border.all(
                   color: themeConfig.isDark
-                      ? const Color(0xFF00E5FF).withValues(alpha: 0.50)
+                      ? themeConfig.accentPrimary.withValues(alpha: 0.35)
                       : const Color(0xFF0284C7).withValues(alpha: 0.25),
                   width: 1.0,
                 ),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
                 duration: const Duration(milliseconds: 300),
                 tabBackgroundGradient: themeConfig.isDark
                     ? null
@@ -196,6 +212,8 @@ class _ParentMainState extends ConsumerState<ParentMain> {
                 },
               ),
             ),
+          ),
+        ),
           ),
         ),
       ),

@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:swimming_school_app/features/admin/controllers/admin_dashboard_controller.dart';
 import 'package:swimming_school_app/features/auth/controllers/auth_controller.dart';
+import 'package:swimming_school_app/features/auth/utils/auth_error_localizer.dart';
 import 'package:swimming_school_app/features/owner/controllers/owner_analytics_controller.dart';
 import 'package:swimming_school_app/features/owner/presentation/owner_edit_salary_sheet.dart';
 import 'package:swimming_school_app/features/owner/presentation/widgets/owner_payout_item_card.dart';
@@ -19,6 +20,7 @@ import 'package:swimming_school_app/shared/widgets/theme_header_button.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
 import 'package:swimming_school_app/features/tenancy/models/branch.dart';
 import 'package:go_router/go_router.dart';
+import 'package:swimming_school_app/shared/widgets/premium_shimmer_skeleton.dart';
 
 class OwnerPayoutsScreen extends ConsumerStatefulWidget {
   final bool isEmbedded;
@@ -150,11 +152,16 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
         );
       }
     } catch (e) {
+      debugPrint('Error registering payout: $e');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('owner.payout_register_error'.tr(namedArgs: {'error': '$e'})),
-            backgroundColor: Colors.redAccent,
+            content: Text(
+              'owner.payout_register_error'.tr(
+                namedArgs: {'error': 'common.retry'.tr()},
+              ),
+            ),
+            backgroundColor: const Color(0xFFE11D48),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -192,12 +199,14 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
               child: const Icon(LucideIcons.undo2, color: Color(0xFFF43F5E), size: 20),
             ),
             const SizedBox(width: 12),
-            Text(
-              'owner.cancel_payout_title'.tr(),
-              style: TextStyle(
-                color: isDark ? Colors.white : const Color(0xFF0F172A),
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
+            Expanded(
+              child: Text(
+                'owner.cancel_payout_title'.tr(),
+                style: TextStyle(
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ],
@@ -246,7 +255,7 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
             SnackBar(
               content: Row(
                 children: [
-                  const Icon(LucideIcons.info, color: Colors.cyanAccent, size: 20),
+                  const Icon(LucideIcons.info, color: Color(0xFF38BDF8), size: 20),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -260,17 +269,22 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
               behavior: SnackBarBehavior.floating,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
-                side: const BorderSide(color: Color(0xFF00E5FF), width: 1),
+                side: const BorderSide(color: Color(0xFF38BDF8), width: 1),
               ),
             ),
           );
         }
       } catch (e) {
+        debugPrint('Error cancelling payout: $e');
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('owner.cancel_error_msg'.tr(namedArgs: {'error': '$e'})),
-              backgroundColor: Colors.redAccent,
+              content: Text(
+                'owner.cancel_error_msg'.tr(
+                  namedArgs: {'error': 'common.retry'.tr()},
+                ),
+              ),
+              backgroundColor: const Color(0xFFE11D48),
               behavior: SnackBarBehavior.floating,
             ),
           );
@@ -369,7 +383,7 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
                       Text(
                         'owner.persons_count'.tr(namedArgs: {'count': '$count'}),
                         style: TextStyle(
-                          color: isDark ? Colors.cyanAccent : const Color(0xFF0284C7),
+                          color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                           fontWeight: FontWeight.bold,
                           fontSize: 14,
                         ),
@@ -512,11 +526,16 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
           );
         }
       } catch (e) {
+        debugPrint('Error registering batch payout: $e');
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text('owner.payout_register_error'.tr(namedArgs: {'error': '$e'})),
-              backgroundColor: Colors.redAccent,
+              content: Text(
+                'owner.payout_register_error'.tr(
+                  namedArgs: {'error': 'common.retry'.tr()},
+                ),
+              ),
+              backgroundColor: const Color(0xFFE11D48),
               behavior: SnackBarBehavior.floating,
             ),
           );
@@ -581,21 +600,21 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
           (!tenancyState.isAllLocations && tenancyState.activeBranch?.id == tabId);
 
       final LinearGradient selectedGradient = tabId == 'all'
-          ? const LinearGradient(colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)])
+          ? const LinearGradient(colors: [Color(0xFF4F46E5), Color(0xFF6366F1)])
           : (tabId == 'kyiv'
               ? LinearGradient(
                   colors: isDark
-                      ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                      ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                       : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                 )
               : (tabId == 'vienna'
-                  ? const LinearGradient(colors: [Color(0xFFA855F7), Color(0xFF7C3AED)])
-                  : const LinearGradient(colors: [Color(0xFF10B981), Color(0xFF059669)])));
+                  ? const LinearGradient(colors: [Color(0xFF6366F1), Color(0xFF4338CA)])
+                  : const LinearGradient(colors: [Color(0xFF059669), Color(0xFF047857)])));
       final Color glowColor = tabId == 'all'
-          ? const Color(0xFF6366F1)
+          ? const Color(0xFF4F46E5)
           : (tabId == 'kyiv'
-              ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
-              : (tabId == 'vienna' ? const Color(0xFFA855F7) : const Color(0xFF10B981)));
+              ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
+              : (tabId == 'vienna' ? const Color(0xFF6366F1) : const Color(0xFF059669)));
 
       return GestureDetector(
         onTap: () {
@@ -666,7 +685,7 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
         color: isDark ? const Color(0xFF07182C).withValues(alpha: 0.94) : Colors.white.withValues(alpha: 0.95),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: isDark ? const Color(0xFFF43F5E).withValues(alpha: 0.25) : const Color(0xFFFECDD3),
+          color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.18) : const Color(0xFFBAE6FD),
           width: 1.1,
         ),
         boxShadow: [
@@ -825,24 +844,27 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'owner.payout_calculation_section'.tr(),
-                      style: TextStyle(
-                        color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF0F172A),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.2,
-                        shadows: isDark
-                            ? null
-                            : [
-                                Shadow(
-                                  color: Colors.white.withValues(alpha: 0.9),
-                                  blurRadius: 4,
-                                  offset: const Offset(0, 1),
-                                ),
-                              ],
+                    Expanded(
+                      child: Text(
+                        'owner.payout_calculation_section'.tr(),
+                        style: TextStyle(
+                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF0F172A),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1.2,
+                          shadows: isDark
+                              ? null
+                              : [
+                                  Shadow(
+                                    color: Colors.white.withValues(alpha: 0.9),
+                                    blurRadius: 4,
+                                    offset: const Offset(0, 1),
+                                  ),
+                                ],
+                        ),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Text(
                       periodName,
                       style: TextStyle(
@@ -960,7 +982,12 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
               itemCount: displayedHistory.length,
               itemBuilder: (context, index) {
                 final d = displayedHistory[index];
-                final sName = d['staffName'] ?? 'owner.staff_fallback'.tr();
+                final rawName = (d['staffName'] as String?) ?? 'owner.staff_fallback'.tr();
+                final sName = AuthErrorLocalizer.localizeStaffOrRoleName(
+                  rawName,
+                  role: (d['role'] as String?) ?? 'admin',
+                  languageCode: context.locale.languageCode,
+                );
                 final amount = (d['amount'] as num?)?.toInt() ?? 0;
                 final period = (d['period'] as String?) ?? '';
                 final itemBranch = (d['branchId'] as String?) ?? 'kyiv';
@@ -970,7 +997,7 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
                       branchCurrencies,
                     );
                 return OwnerPayoutHistoryItem(
-                  title: 'owner.payout_history_item_title'.tr(namedArgs: {'name': '$sName'}),
+                  title: 'owner.payout_history_item_title'.tr(namedArgs: {'name': sName}),
                   date: period,
                   amount: '- ${_formatMoney(amount, itemCur)}',
                   themeConfig: themeConfig,
@@ -996,12 +1023,12 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
                     icon: Icon(
                       LucideIcons.chevronDown,
                       size: 16,
-                      color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                      color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                     ),
                     label: Text(
                       'owner.load_more_history'.tr(),
                       style: TextStyle(
-                        color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                        color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                       ),
@@ -1009,7 +1036,7 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                       side: BorderSide(
-                        color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                        color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                             .withValues(alpha: 0.35),
                       ),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -1083,7 +1110,10 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
                 ),
                 Expanded(
                   child: staffAsync.isLoading && !staffAsync.hasValue
-                      ? const Center(child: CircularProgressIndicator(color: Colors.pinkAccent))
+                      ? PremiumListSkeleton(
+                          isDark: themeConfig.isDark,
+                          variant: SkeletonCardVariant.payout,
+                        )
                       : extendedStream == null
                           ? _buildVirtualizedPayoutContent(
                               now: now,
@@ -1159,14 +1189,14 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
                     height: 44,
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [Color(0xFFF43F5E), Color(0xFFBE185D)],
+                        colors: [Color(0xFFE11D48), Color(0xFF9F1239)],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
                       borderRadius: BorderRadius.circular(14),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFFF43F5E).withValues(alpha: isDark ? 0.38 : 0.22),
+                          color: const Color(0xFFE11D48).withValues(alpha: isDark ? 0.24 : 0.16),
                           blurRadius: 10,
                           offset: const Offset(0, 3),
                         ),
@@ -1189,13 +1219,18 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
                           letterSpacing: 1.2,
                         ),
                       ),
-                      Text(
-                        'owner.staff_payouts_title'.tr(),
-                        style: TextStyle(
-                          color: themeConfig.textPrimary,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -0.2,
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'owner.staff_payouts_title'.tr(),
+                          maxLines: 1,
+                          style: TextStyle(
+                            color: themeConfig.textPrimary,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -0.2,
+                          ),
                         ),
                       ),
                     ],
@@ -1223,7 +1258,7 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
         color: isDark ? const Color(0xFF07182C).withValues(alpha: 0.94) : Colors.white.withValues(alpha: 0.95),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: isDark ? const Color(0xFFF43F5E).withValues(alpha: 0.25) : const Color(0xFFFECDD3),
+          color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.18) : const Color(0xFFBAE6FD),
           width: 1.1,
         ),
         boxShadow: [
@@ -1274,7 +1309,7 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
         decoration: BoxDecoration(
           gradient: isSelected
               ? const LinearGradient(
-                  colors: [Color(0xFFF43F5E), Color(0xFFBE185D)],
+                  colors: [Color(0xFF0EA5E9), Color(0xFF0284C7)],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 )
@@ -1286,7 +1321,7 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
           boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: const Color(0xFFF43F5E).withValues(alpha: isDark ? 0.38 : 0.24),
+                    color: const Color(0xFF0284C7).withValues(alpha: isDark ? 0.28 : 0.20),
                     blurRadius: 10,
                     offset: const Offset(0, 2),
                   ),
@@ -1412,15 +1447,20 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
                           ),
                           const SizedBox(width: 10),
                           Flexible(
-                            child: Text(
-                              allPaid ? 'owner.all_salaries_paid_badge'.tr() : 'owner.to_pay_badge'.tr(),
-                              style: TextStyle(
-                                color: allPaid
-                                    ? const Color(0xFF10B981)
-                                    : (isDark ? const Color(0xFFFB7185) : const Color(0xFFE11D48)),
-                                fontSize: 11,
-                                letterSpacing: 1.0,
-                                fontWeight: FontWeight.w800,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                allPaid ? 'owner.all_salaries_paid_badge'.tr() : 'owner.to_pay_badge'.tr(),
+                                maxLines: 1,
+                                style: TextStyle(
+                                  color: allPaid
+                                      ? const Color(0xFF10B981)
+                                      : (isDark ? const Color(0xFFFB7185) : const Color(0xFFE11D48)),
+                                  fontSize: 11,
+                                  letterSpacing: 1.0,
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
                             ),
                           ),
@@ -1440,7 +1480,7 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(LucideIcons.calendar, size: 12, color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)),
+                          Icon(LucideIcons.calendar, size: 12, color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)),
                           const SizedBox(width: 5),
                           Text(
                             periodName,
@@ -1539,16 +1579,16 @@ class _OwnerPayoutsScreenState extends ConsumerState<OwnerPayoutsScreen> {
                     width: double.infinity,
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [Color(0xFFF43F5E), Color(0xFFBE185D)],
+                        colors: [Color(0xFFE11D48), Color(0xFF9F1239)],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFFF43F5E).withValues(alpha: isDark ? 0.35 : 0.22),
-                          blurRadius: 16,
-                          offset: const Offset(0, 5),
+                          color: const Color(0xFFE11D48).withValues(alpha: isDark ? 0.24 : 0.16),
+                          blurRadius: 14,
+                          offset: const Offset(0, 4),
                         ),
                       ],
                     ),

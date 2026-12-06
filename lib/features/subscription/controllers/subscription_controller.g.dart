@@ -42,7 +42,7 @@ final class SubscriptionControllerProvider
 }
 
 String _$subscriptionControllerHash() =>
-    r'484dcbe0bb7692842a79c8b7ba79ae076343a423';
+    r'e7085ff1a86cb7b9837079efb0cee3ecb55f5476';
 
 abstract class _$SubscriptionController extends $Notifier<List<Subscription>> {
   List<Subscription> build();

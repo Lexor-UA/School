@@ -92,14 +92,14 @@ class ParentCalendarCard extends ConsumerWidget {
           borderRadius: BorderRadius.circular(24),
           border: Border.all(
             color: isDark
-                ? const Color(0xFF00E5FF).withValues(alpha: 0.32)
+                ? const Color(0xFF38BDF8).withValues(alpha: 0.32)
                 : Colors.white,
             width: isDark ? 1.1 : 1.5,
           ),
           boxShadow: isDark
               ? [
                   BoxShadow(
-                    color: const Color(0xFF00E5FF).withValues(alpha: 0.10),
+                    color: const Color(0xFF38BDF8).withValues(alpha: 0.10),
                     blurRadius: 24,
                     offset: const Offset(0, 6),
                   ),
@@ -225,7 +225,7 @@ class ParentCalendarCard extends ConsumerWidget {
                             d,
                             style: TextStyle(
                               color: (idx == 5 || idx == 6)
-                                  ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                                  ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                                   : (isDark ? const Color(0xFFB0D4EC) : const Color(0xFF1E3A5F)),
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
@@ -320,7 +320,7 @@ class ParentCalendarCard extends ConsumerWidget {
                                 ? null
                                 : (isToday
                                     ? (isDark
-                                        ? const Color(0xFF00E5FF).withValues(alpha: 0.18)
+                                        ? const Color(0xFF38BDF8).withValues(alpha: 0.18)
                                         : const Color(0xFFDCEFFE))
                                     : (isDark
                                         ? Colors.transparent
@@ -329,11 +329,11 @@ class ParentCalendarCard extends ConsumerWidget {
                             border: Border.all(
                               color: isSelected
                                   ? (isDark
-                                      ? const Color(0xFF00E5FF).withValues(alpha: 0.85)
+                                      ? const Color(0xFF38BDF8).withValues(alpha: 0.85)
                                       : Colors.white.withValues(alpha: 0.85))
                                   : (isToday
                                       ? (isDark
-                                          ? const Color(0xFF00E5FF).withValues(alpha: 0.75)
+                                          ? const Color(0xFF38BDF8).withValues(alpha: 0.75)
                                           : const Color(0xFF7DD3FC))
                                       : (isDark
                                           ? Colors.transparent
@@ -343,7 +343,7 @@ class ParentCalendarCard extends ConsumerWidget {
                             boxShadow: isSelected
                                 ? [
                                     BoxShadow(
-                                      color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0EA5E9)).withValues(alpha: isDark ? 0.35 : 0.24),
+                                      color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0EA5E9)).withValues(alpha: isDark ? 0.35 : 0.24),
                                       blurRadius: 10,
                                       offset: const Offset(0, 2),
                                     ),
@@ -359,7 +359,7 @@ class ParentCalendarCard extends ConsumerWidget {
                                   color: isSelected
                                       ? Colors.white
                                       : (isToday
-                                          ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                                          ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                                           : (isDark ? Colors.white : currentTheme.textPrimary)),
                                   fontWeight: (isSelected || isToday) ? FontWeight.w800 : FontWeight.w600,
                                   fontSize: 13.5,
@@ -476,7 +476,7 @@ class ParentCalendarCard extends ConsumerWidget {
               borderRadius: BorderRadius.circular(10),
               border: Border.all(
                 color: isDark
-                    ? const Color(0xFF00E5FF).withValues(alpha: isEnabled ? 0.35 : 0.15)
+                    ? const Color(0xFF38BDF8).withValues(alpha: isEnabled ? 0.35 : 0.15)
                     : const Color(0xFF93C5FD),
                 width: 1.0,
               ),
@@ -495,7 +495,7 @@ class ParentCalendarCard extends ConsumerWidget {
                 icon,
                 size: 16,
                 color: isEnabled
-                    ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7))
+                    ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7))
                     : (isDark ? Colors.white38 : const Color(0xFF64748B)),
               ),
             ),

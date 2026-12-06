@@ -92,12 +92,17 @@ class ClientBranchSelector extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Text(
-                    'CitySwim $cityText ($currencyText)',
-                    style: TextStyle(
-                      color: isDark ? Colors.white : const Color(0xFF0F172A),
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'CitySwim $cityText ($currencyText)',
+                      maxLines: 1,
+                      style: TextStyle(
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                 ],
@@ -251,7 +256,7 @@ class ClientBranchSelector extends ConsumerWidget {
                   colors: isVienna
                       ? [const Color(0xFFEF4444), const Color(0xFFB91C1C)]
                       : (isDark
-                          ? [const Color(0xFF00E5FF), const Color(0xFF0284C7)]
+                          ? [const Color(0xFF0EA5E9), const Color(0xFF0284C7)]
                           : [const Color(0xFF0284C7), const Color(0xFF0369A1)]),
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
@@ -275,7 +280,7 @@ class ClientBranchSelector extends ConsumerWidget {
                     color:
                         (isVienna
                                 ? const Color(0xFFEF4444)
-                                : (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)))
+                                : (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)))
                             .withValues(alpha: isDark ? 0.35 : 0.20),
                     blurRadius: 10,
                     offset: const Offset(0, 3),

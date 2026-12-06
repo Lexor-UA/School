@@ -43,8 +43,14 @@ class CoachJournalScreen extends ConsumerWidget {
           ),
 
           // 3. Journal Tab Content
-          const SafeArea(
-            child: CoachJournalTab(),
+          SafeArea(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: const RepaintBoundary(child: CoachJournalTab()),
+              ),
+            ),
           ),
         ],
       ),

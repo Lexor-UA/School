@@ -15,6 +15,7 @@ import 'package:swimming_school_app/features/auth/controllers/auth_controller.da
 import 'package:swimming_school_app/features/auth/services/auth_gateway_client.dart';
 import 'package:swimming_school_app/features/parent/models/family.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
+import 'package:swimming_school_app/features/subscription/controllers/tariff_catalog_controller.dart';
 import 'package:swimming_school_app/features/subscription/models/subscription_package.dart';
 import 'package:swimming_school_app/features/admin/presentation/client_management/widgets/client_children_section.dart';
 import 'package:swimming_school_app/features/admin/presentation/client_management/widgets/client_subscriptions_section.dart';
@@ -65,6 +66,7 @@ class _EditClientSheetState extends ConsumerState<EditClientSheet> {
   bool _isSuccess = false;
 
   List<Map<String, dynamic>> get _services {
+    ref.watch(tariffCatalogControllerProvider);
     final effectiveBranch = ref.watch(effectiveBranchProvider);
     final targetBranchId = _selectedBranchId.trim().isNotEmpty
         ? _selectedBranchId.trim()
@@ -322,7 +324,7 @@ class _EditClientSheetState extends ConsumerState<EditClientSheet> {
           ),
           BoxShadow(
             color: const Color(
-              0xFF00E5FF,
+              0xFF38BDF8,
             ).withValues(alpha: isDark ? 0.20 : 0.08),
             blurRadius: 28,
           ),
@@ -665,7 +667,7 @@ class _EditClientSheetState extends ConsumerState<EditClientSheet> {
         ),
         prefixIcon: Icon(
           icon,
-          color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+          color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
           size: 18,
         ),
         filled: true,
@@ -693,7 +695,7 @@ class _EditClientSheetState extends ConsumerState<EditClientSheet> {
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
           borderSide: BorderSide(
-            color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+            color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
             width: 1.5,
           ),
         ),

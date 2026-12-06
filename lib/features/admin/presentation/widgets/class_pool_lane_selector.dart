@@ -63,10 +63,10 @@ class ClassPoolLaneSelector extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.14) : const Color(0xFFE0F2FE),
+                  color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.14) : const Color(0xFFE0F2FE),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
-                    color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.40) : const Color(0xFF7DD3FC),
+                    color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.40) : const Color(0xFF7DD3FC),
                     width: 0.9,
                   ),
                 ),
@@ -82,7 +82,7 @@ class ClassPoolLaneSelector extends StatelessWidget {
                       child: Text(
                         location?.name ?? activeBranch.name,
                         style: TextStyle(
-                          color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0369A1),
+                          color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0369A1),
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                         ),
@@ -139,14 +139,14 @@ class ClassPoolLaneSelector extends StatelessWidget {
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: isSelected
-                              ? (isDark ? const Color(0xFF00E5FF) : const Color(0xFF38BDF8))
+                              ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF38BDF8))
                               : (isDark ? Colors.white.withValues(alpha: 0.16) : const Color(0xFFCBD5E1)),
                           width: isSelected ? 1.3 : 1.0,
                         ),
                         boxShadow: isSelected
                             ? [
                                 BoxShadow(
-                                  color: (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.28 : 0.20),
+                                  color: (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)).withValues(alpha: isDark ? 0.28 : 0.20),
                                   blurRadius: 10,
                                   offset: const Offset(0, 2),
                                 ),
@@ -160,7 +160,7 @@ class ClassPoolLaneSelector extends StatelessWidget {
                             isWellen ? LucideIcons.baby : LucideIcons.waves,
                             size: 16,
                             color: isSelected
-                                ? (isDark ? const Color(0xFF00E5FF) : Colors.white)
+                                ? (isDark ? const Color(0xFF38BDF8) : Colors.white)
                                 : (isDark ? const Color(0xFFB0D4EC) : const Color(0xFF64748B)),
                           ),
                           const SizedBox(width: 7),
@@ -209,7 +209,7 @@ class ClassPoolLaneSelector extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
                   color: isDark
-                      ? const Color(0xFF00E5FF).withValues(alpha: 0.15)
+                      ? const Color(0xFF38BDF8).withValues(alpha: 0.15)
                       : const Color(0xFFE0F2FE),
                   borderRadius: BorderRadius.circular(6),
                 ),
@@ -219,7 +219,7 @@ class ClassPoolLaneSelector extends StatelessWidget {
                     context.locale.languageCode,
                   ),
                   style: TextStyle(
-                    color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+                    color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
                   ),
@@ -285,7 +285,7 @@ class ClassPoolLaneSelector extends StatelessWidget {
                             color: isSelected
                                 ? (isLaneBusy
                                     ? const Color(0xFFF87171)
-                                    : (isDark ? const Color(0xFF00E5FF) : const Color(0xFF38BDF8)))
+                                    : (isDark ? const Color(0xFF38BDF8) : const Color(0xFF38BDF8)))
                                 : (isLaneBusy
                                     ? (isDark ? Colors.orangeAccent : const Color(0xFFD97706)).withValues(alpha: isDark ? 0.6 : 0.45)
                                     : (isDark ? Colors.white.withValues(alpha: 0.16) : const Color(0xFFCBD5E1))),
@@ -296,7 +296,7 @@ class ClassPoolLaneSelector extends StatelessWidget {
                                   BoxShadow(
                                     color: (isLaneBusy
                                             ? const Color(0xFFEF4444)
-                                            : (isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7)))
+                                            : (isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7)))
                                         .withValues(alpha: isDark ? 0.28 : 0.20),
                                     blurRadius: 10,
                                     offset: const Offset(0, 2),
@@ -313,7 +313,7 @@ class ClassPoolLaneSelector extends StatelessWidget {
                                 size: 13,
                                 color: isLaneBusy
                                     ? Colors.white
-                                    : (isDark ? const Color(0xFF00E5FF) : Colors.white),
+                                    : (isDark ? const Color(0xFF38BDF8) : Colors.white),
                               ),
                               const SizedBox(width: 5),
                             ],

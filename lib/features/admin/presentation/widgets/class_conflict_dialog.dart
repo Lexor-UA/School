@@ -132,7 +132,7 @@ class ClassConflictDialog extends StatelessWidget {
           child: Text(
             'admin.close'.tr(),
             style: TextStyle(
-              color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+              color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
               fontWeight: FontWeight.bold,
             ),
           ),

@@ -286,7 +286,7 @@ class _AppleTimeWheelPickerState extends State<AppleTimeWheelPicker> {
                       child: Icon(
                         LucideIcons.clock,
                         color: effectiveIsDark
-                            ? const Color(0xFF00E5FF)
+                            ? const Color(0xFF38BDF8)
                             : const Color(0xFF0284C7),
                         size: 15,
                       ),
@@ -325,14 +325,14 @@ class _AppleTimeWheelPickerState extends State<AppleTimeWheelPicker> {
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
                       color: effectiveIsDark
-                          ? const Color(0xFF00E5FF)
+                          ? const Color(0xFF38BDF8)
                           : const Color(0xFF38BDF8),
                       width: 1.2,
                     ),
                     boxShadow: [
                       BoxShadow(
                         color: const Color(
-                          0xFF00E5FF,
+                          0xFF38BDF8,
                         ).withValues(alpha: effectiveIsDark ? 0.28 : 0.15),
                         blurRadius: 10,
                       ),
@@ -344,7 +344,7 @@ class _AppleTimeWheelPickerState extends State<AppleTimeWheelPicker> {
                       '$formattedStart – $formattedEnd · $durationLabel',
                       style: TextStyle(
                         color: effectiveIsDark
-                            ? const Color(0xFF00E5FF)
+                            ? const Color(0xFF38BDF8)
                             : Colors.white,
                         fontSize: 12.5,
                         fontWeight: FontWeight.w900,
@@ -417,7 +417,7 @@ class _AppleTimeWheelPickerState extends State<AppleTimeWheelPicker> {
                         border: Border.all(
                           color: isSelected
                               ? (effectiveIsDark
-                                    ? const Color(0xFF00E5FF)
+                                    ? const Color(0xFF38BDF8)
                                     : const Color(0xFF38BDF8))
                               : (effectiveIsDark
                                     ? Colors.white.withValues(alpha: 0.16)
@@ -429,7 +429,7 @@ class _AppleTimeWheelPickerState extends State<AppleTimeWheelPicker> {
                                 BoxShadow(
                                   color:
                                       (effectiveIsDark
-                                              ? const Color(0xFF00E5FF)
+                                              ? const Color(0xFF38BDF8)
                                               : const Color(0xFF0284C7))
                                           .withValues(
                                             alpha: effectiveIsDark
@@ -449,7 +449,7 @@ class _AppleTimeWheelPickerState extends State<AppleTimeWheelPicker> {
                             style: TextStyle(
                               color: isSelected
                                   ? (effectiveIsDark
-                                        ? const Color(0xFF00E5FF)
+                                        ? const Color(0xFF38BDF8)
                                         : Colors.white)
                                   : (effectiveIsDark
                                         ? Colors.white.withValues(alpha: 0.88)
@@ -488,7 +488,7 @@ class _AppleTimeWheelPickerState extends State<AppleTimeWheelPicker> {
                       color: !_isEditingEndTime
                           ? (effectiveIsDark
                                 ? const Color(
-                                    0xFF00E5FF,
+                                    0xFF38BDF8,
                                   ).withValues(alpha: 0.14)
                                 : const Color(0xFFE0F2FE))
                           : (effectiveIsDark
@@ -498,7 +498,7 @@ class _AppleTimeWheelPickerState extends State<AppleTimeWheelPicker> {
                       border: Border.all(
                         color: !_isEditingEndTime
                             ? (effectiveIsDark
-                                  ? const Color(0xFF00E5FF)
+                                  ? const Color(0xFF38BDF8)
                                   : const Color(0xFF0284C7))
                             : (effectiveIsDark
                                   ? Colors.white.withValues(alpha: 0.14)
@@ -518,7 +518,7 @@ class _AppleTimeWheelPickerState extends State<AppleTimeWheelPicker> {
                               style: TextStyle(
                                 color: !_isEditingEndTime
                                     ? (effectiveIsDark
-                                          ? const Color(0xFF00E5FF)
+                                          ? const Color(0xFF38BDF8)
                                           : const Color(0xFF0284C7))
                                     : (effectiveIsDark
                                           ? const Color(0xFF94A3B8)
@@ -667,14 +667,14 @@ class _AppleTimeWheelPickerState extends State<AppleTimeWheelPicker> {
                         ),
                         decoration: BoxDecoration(
                           color: isSelected
-                              ? const Color(0xFF00E5FF).withValues(alpha: 0.25)
+                              ? const Color(0xFF38BDF8).withValues(alpha: 0.25)
                               : (effectiveIsDark
                                     ? const Color(0xFF0A1625)
                                     : const Color(0xFFF0F9FF)),
                           borderRadius: BorderRadius.circular(9),
                           border: Border.all(
                             color: isSelected
-                                ? const Color(0xFF00E5FF)
+                                ? const Color(0xFF38BDF8)
                                 : (effectiveIsDark
                                       ? Colors.white.withValues(alpha: 0.16)
                                       : const Color(0xFFBAE6FD)),
@@ -687,7 +687,7 @@ class _AppleTimeWheelPickerState extends State<AppleTimeWheelPicker> {
                             style: TextStyle(
                               color: isSelected
                                   ? (effectiveIsDark
-                                        ? const Color(0xFF00E5FF)
+                                        ? const Color(0xFF38BDF8)
                                         : const Color(0xFF0284C7))
                                   : (effectiveIsDark
                                         ? Colors.white.withValues(alpha: 0.88)
@@ -769,7 +769,7 @@ class _AppleTimeWheelPickerState extends State<AppleTimeWheelPicker> {
                           (_isEditingEndTime
                                   ? const Color(0xFF10B981)
                                   : (effectiveIsDark
-                                        ? const Color(0xFF00E5FF)
+                                        ? const Color(0xFF38BDF8)
                                         : const Color(0xFF0EA5E9)))
                               .withValues(alpha: effectiveIsDark ? 0.16 : 0.10),
                       borderRadius: BorderRadius.circular(12),
@@ -778,7 +778,7 @@ class _AppleTimeWheelPickerState extends State<AppleTimeWheelPicker> {
                             (_isEditingEndTime
                                     ? const Color(0xFF10B981)
                                     : (effectiveIsDark
-                                          ? const Color(0xFF00E5FF)
+                                          ? const Color(0xFF38BDF8)
                                           : const Color(0xFF0284C7)))
                                 .withValues(alpha: 0.45),
                         width: 1.2,
@@ -789,7 +789,7 @@ class _AppleTimeWheelPickerState extends State<AppleTimeWheelPicker> {
                               (_isEditingEndTime
                                       ? const Color(0xFF10B981)
                                       : (effectiveIsDark
-                                            ? const Color(0xFF00E5FF)
+                                            ? const Color(0xFF38BDF8)
                                             : const Color(0xFF0EA5E9)))
                                   .withValues(alpha: 0.18),
                           blurRadius: 10,

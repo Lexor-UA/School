@@ -14,6 +14,7 @@ import 'package:swimming_school_app/features/chat/repositories/chat_repository.d
 import 'package:swimming_school_app/features/subscription/models/subscription.dart';
 import 'package:swimming_school_app/features/tenancy/controllers/tenancy_controller.dart';
 import 'package:swimming_school_app/shared/utils/app_snack_bar.dart';
+import 'package:swimming_school_app/shared/widgets/premium_shimmer_skeleton.dart';
 
 final pendingSubscriptionsProvider = StreamProvider.autoDispose<Map<String, Map<String, dynamic>>>((ref) {
   final tenancy = ref.watch(tenancyControllerProvider);
@@ -197,8 +198,10 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
         color: isDark ? const Color(0xFF071426) : Colors.white,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
-      child: Center(
-        child: CircularProgressIndicator(color: currentTheme.accentPrimary),
+      child: PremiumListSkeleton(
+        isDark: isDark,
+        variant: SkeletonCardVariant.schedule,
+        padding: const EdgeInsets.all(20),
       ),
     );
   }
@@ -367,14 +370,14 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
           borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
           border: Border.all(
             color: isDark
-                ? const Color(0xFF00E5FF).withValues(alpha: 0.38)
+                ? const Color(0xFF38BDF8).withValues(alpha: 0.38)
                 : const Color(0xFFBAE6FD),
             width: 1.2,
           ),
           boxShadow: [
             BoxShadow(
               color: isDark
-                  ? const Color(0xFF00E5FF).withValues(alpha: 0.12)
+                  ? const Color(0xFF38BDF8).withValues(alpha: 0.12)
                   : const Color(0xFF0284C7).withValues(alpha: 0.12),
               blurRadius: 28,
               offset: const Offset(0, -6),
@@ -459,13 +462,13 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
               height: 5,
               decoration: BoxDecoration(
                 color: currentTheme.isDark
-                    ? const Color(0xFF00E5FF).withValues(alpha: 0.40)
+                    ? const Color(0xFF38BDF8).withValues(alpha: 0.40)
                     : const Color(0xFFBAE6FD),
                 borderRadius: BorderRadius.circular(10),
                 boxShadow: currentTheme.isDark
                     ? [
                         BoxShadow(
-                          color: const Color(0xFF00E5FF).withValues(alpha: 0.35),
+                          color: const Color(0xFF38BDF8).withValues(alpha: 0.35),
                           blurRadius: 8,
                         ),
                       ]
@@ -482,7 +485,7 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: currentTheme.isDark
-                        ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                        ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                         : const [Color(0xFF0284C7), Color(0xFF0369A1)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
@@ -495,7 +498,7 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
                   boxShadow: [
                     BoxShadow(
                       color: (currentTheme.isDark
-                              ? const Color(0xFF00E5FF)
+                              ? const Color(0xFF38BDF8)
                               : const Color(0xFF0284C7))
                           .withValues(alpha: currentTheme.isDark ? 0.40 : 0.24),
                       blurRadius: 14,
@@ -530,12 +533,12 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
                           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
                           decoration: BoxDecoration(
                             color: currentTheme.isDark
-                                ? const Color(0xFF00E5FF).withValues(alpha: 0.14)
+                                ? const Color(0xFF38BDF8).withValues(alpha: 0.14)
                                 : const Color(0xFFE0F2FE),
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(
                               color: currentTheme.isDark
-                                  ? const Color(0xFF00E5FF).withValues(alpha: 0.40)
+                                  ? const Color(0xFF38BDF8).withValues(alpha: 0.40)
                                   : const Color(0xFF38BDF8).withValues(alpha: 0.50),
                               width: 0.9,
                             ),
@@ -549,7 +552,7 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
                                 branchName,
                                 style: TextStyle(
                                   color: currentTheme.isDark
-                                      ? const Color(0xFF00E5FF)
+                                      ? const Color(0xFF38BDF8)
                                       : const Color(0xFF0284C7),
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w700,
@@ -571,7 +574,7 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
                         fontWeight: FontWeight.w500,
                         height: 1.25,
                       ),
-                      maxLines: 2,
+                      maxLines: 4,
                     ),
                   ],
                 ),
@@ -588,13 +591,13 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
                     shape: BoxShape.circle,
                     border: Border.all(
                       color: currentTheme.isDark
-                          ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                          ? const Color(0xFF38BDF8).withValues(alpha: 0.35)
                           : const Color(0xFFBAE6FD),
                       width: 1.2,
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF00E5FF)
+                        color: const Color(0xFF38BDF8)
                             .withValues(alpha: currentTheme.isDark ? 0.15 : 0.08),
                         blurRadius: 8,
                         offset: const Offset(0, 2),
@@ -637,7 +640,7 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
             child: _buildTelemetryCard(
               count: '$totalCount',
               label: 'admin.tab_total'.tr(),
-              color: const Color(0xFF00E5FF),
+              color: const Color(0xFF38BDF8),
               icon: LucideIcons.layers,
               isSelected: _selectedTab == 0 && _activeFilterMode == 0,
               currentTheme: currentTheme,
@@ -719,7 +722,7 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
 
     final Color effectiveColor = isDark
         ? color
-        : (color == const Color(0xFF00E5FF)
+        : (color == const Color(0xFF38BDF8)
             ? const Color(0xFF0284C7)
             : (color == const Color(0xFF10B981)
                 ? const Color(0xFF059669)
@@ -727,7 +730,7 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
                     ? const Color(0xFFD97706)
                     : const Color(0xFFE11D48))));
 
-    final Color lightBg = color == const Color(0xFF00E5FF)
+    final Color lightBg = color == const Color(0xFF38BDF8)
         ? const Color(0xFFF0F9FF)
         : (color == const Color(0xFF10B981)
             ? const Color(0xFFF0FDF4)
@@ -735,7 +738,7 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
                 ? const Color(0xFFFFFBEB)
                 : const Color(0xFFFFF1F2)));
 
-    final Color lightBorder = color == const Color(0xFF00E5FF)
+    final Color lightBorder = color == const Color(0xFF38BDF8)
         ? const Color(0xFFBAE6FD)
         : (color == const Color(0xFF10B981)
             ? const Color(0xFFBBF7D0)
@@ -770,7 +773,7 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
               color: isSelected
                   ? effectiveColor.withValues(alpha: isDark ? 0.90 : 1.0)
                   : (isDark
-                      ? const Color(0xFF00E5FF).withValues(alpha: 0.16)
+                      ? const Color(0xFF38BDF8).withValues(alpha: 0.16)
                       : lightBorder),
               width: isSelected ? 1.6 : 1.1,
             ),
@@ -870,7 +873,7 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
             color: currentTheme.isDark
-                ? const Color(0xFF00E5FF).withValues(alpha: 0.25)
+                ? const Color(0xFF38BDF8).withValues(alpha: 0.25)
                 : const Color(0xFFBAE6FD),
             width: 1.2,
           ),
@@ -882,7 +885,7 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
                 index: 0,
                 title: 'admin.tab_subs'.tr(),
                 badge: '$currentSubsCount',
-                accentColor: const Color(0xFF00E5FF),
+                accentColor: const Color(0xFF38BDF8),
                 icon: LucideIcons.walletCards,
                 currentTheme: currentTheme,
               ),
@@ -925,7 +928,7 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
               ? LinearGradient(
                   colors: index == 0
                       ? (currentTheme.isDark
-                          ? const [Color(0xFF00E5FF), Color(0xFF0284C7)]
+                          ? const [Color(0xFF0EA5E9), Color(0xFF0284C7)]
                           : const [Color(0xFF0284C7), Color(0xFF0369A1)])
                       : const [Color(0xFFF43F5E), Color(0xFFBE123C)],
                   begin: Alignment.topLeft,
@@ -939,7 +942,7 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
                   BoxShadow(
                     color: (index == 0
                             ? (currentTheme.isDark
-                                ? const Color(0xFF00E5FF)
+                                ? const Color(0xFF38BDF8)
                                 : const Color(0xFF0284C7))
                             : const Color(0xFFF43F5E))
                         .withValues(alpha: currentTheme.isDark ? 0.35 : 0.22),
@@ -982,7 +985,7 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
                   border: isSelected
                       ? null
                       : (currentTheme.isDark
-                          ? Border.all(color: const Color(0xFF00E5FF).withValues(alpha: 0.20))
+                          ? Border.all(color: const Color(0xFF38BDF8).withValues(alpha: 0.20))
                           : Border.all(color: const Color(0xFFBAE6FD))),
                 ),
                 child: Text(
@@ -990,7 +993,7 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
                   style: TextStyle(
                     color: isSelected
                         ? Colors.white
-                        : (currentTheme.isDark ? const Color(0xFF00E5FF) : const Color(0xFF334155)),
+                        : (currentTheme.isDark ? const Color(0xFF38BDF8) : const Color(0xFF334155)),
                     fontSize: 10.5,
                     fontWeight: FontWeight.w900,
                   ),
@@ -1024,12 +1027,12 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
           ),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.30) : const Color(0xFFBAE6FD),
+            color: isDark ? const Color(0xFF38BDF8).withValues(alpha: 0.30) : const Color(0xFFBAE6FD),
             width: 1.2,
           ),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF00E5FF).withValues(alpha: isDark ? 0.08 : 0.04),
+              color: const Color(0xFF38BDF8).withValues(alpha: isDark ? 0.08 : 0.04),
               blurRadius: 16,
               offset: const Offset(0, 3),
             ),
@@ -1059,14 +1062,14 @@ class _PaymentSheetState extends ConsumerState<PaymentSheet> {
             ),
             prefixIcon: Icon(
               LucideIcons.search,
-              color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0284C7),
+              color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7),
               size: 18,
             ),
             suffixIcon: _searchQuery.isNotEmpty
                 ? IconButton(
                     icon: Icon(
                       LucideIcons.x,
-                      color: isDark ? const Color(0xFF00E5FF) : currentTheme.textSecondary,
+                      color: isDark ? const Color(0xFF38BDF8) : currentTheme.textSecondary,
                       size: 16,
                     ),
                     onPressed: () {

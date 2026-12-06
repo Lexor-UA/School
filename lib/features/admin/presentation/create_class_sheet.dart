@@ -1285,49 +1285,64 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
                                     }
                                   },
                             borderRadius: BorderRadius.circular(16),
-                            child: Center(
-                              child: _isSaving
-                                  ? Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.2)),
-                                        const SizedBox(width: 10),
-                                        Text(
-                                          _isRecurring ? '${'admin.creating_group_loading'.tr()} (${_formatClassesCount(_calculatedRecurringCount)})...' : '${'admin.saving_loading'.tr()}...',
-                                          style: const TextStyle(color: Colors.white, fontSize: 14.5, fontWeight: FontWeight.w600),
-                                        ),
-                                      ],
-                                    )
-                                  : Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          hasConflict
-                                              ? LucideIcons.triangleAlert
-                                              : (_isEditing ? LucideIcons.check : (_isRecurring ? LucideIcons.users : LucideIcons.sparkles)),
-                                          color: hasConflict ? Colors.white : (isDark ? const Color(0xFF38BDF8) : Colors.white),
-                                          size: 18,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          hasConflict
-                                              ? (activeConflict.type == ClassConflictType.laneConflict
-                                                  ? 'admin.conflict_lane_short'.tr()
-                                                  : 'admin.conflict_coach_short'.tr())
-                                              : (_isEditing
-                                                  ? 'admin.save_changes'.tr()
-                                                  : (_isRecurring
-                                                      ? 'admin.create_group_btn'.tr(namedArgs: {'count': _formatClassesCount(_calculatedRecurringCount)})
-                                                      : 'admin.class_create_btn'.tr())),
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 15.5,
-                                            fontWeight: FontWeight.w800,
-                                            letterSpacing: 0.3,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              child: Center(
+                                child: _isSaving
+                                    ? Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.2)),
+                                          const SizedBox(width: 10),
+                                          Flexible(
+                                            child: FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              child: Text(
+                                                _isRecurring ? '${'admin.creating_group_loading'.tr()} (${_formatClassesCount(_calculatedRecurringCount)})...' : '${'admin.saving_loading'.tr()}...',
+                                                style: const TextStyle(color: Colors.white, fontSize: 14.5, fontWeight: FontWeight.w600),
+                                                maxLines: 1,
+                                              ),
+                                            ),
                                           ),
-                                        ),
-                                      ],
-                                    ),
+                                        ],
+                                      )
+                                    : Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            hasConflict
+                                                ? LucideIcons.triangleAlert
+                                                : (_isEditing ? LucideIcons.check : (_isRecurring ? LucideIcons.users : LucideIcons.sparkles)),
+                                            color: hasConflict ? Colors.white : (isDark ? const Color(0xFF38BDF8) : Colors.white),
+                                            size: 18,
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Flexible(
+                                            child: FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              child: Text(
+                                                hasConflict
+                                                    ? (activeConflict.type == ClassConflictType.laneConflict
+                                                        ? 'admin.conflict_lane_short'.tr()
+                                                        : 'admin.conflict_coach_short'.tr())
+                                                    : (_isEditing
+                                                        ? 'admin.save_changes'.tr()
+                                                        : (_isRecurring
+                                                            ? 'admin.create_group_btn'.tr(namedArgs: {'count': _formatClassesCount(_calculatedRecurringCount)})
+                                                            : 'admin.class_create_btn'.tr())),
+                                                style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 15.5,
+                                                  fontWeight: FontWeight.w800,
+                                                  letterSpacing: 0.3,
+                                                ),
+                                                maxLines: 1,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                              ),
                             ),
                           ),
                         ),
@@ -1429,10 +1444,15 @@ class _CreateClassSheetState extends ConsumerState<CreateClassSheet> {
           ),
           items: items.map((i) => DropdownMenuItem(
             value: i,
-            child: Text(
-              _getCategoryLabel(i),
-              style: TextStyle(
-                color: isDark ? Colors.white : const Color(0xFF0F172A),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                _getCategoryLabel(i),
+                style: TextStyle(
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                ),
+                maxLines: 1,
               ),
             ),
           )).toList(),

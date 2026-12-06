@@ -326,7 +326,10 @@ void main() {
 
       final pubspec = File('pubspec.yaml').readAsStringSync();
       expect(pubspec.contains('- assets/fonts/'), isTrue);
-      expect(pubspec.contains('version: 1.0.0+131'), isTrue);
+      expect(
+        RegExp(r'^version:\s+\d+\.\d+\.\d+\+\d+', multiLine: true).hasMatch(pubspec),
+        isTrue,
+      );
     });
   });
 

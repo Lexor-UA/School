@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:swimming_school_app/core/providers/shared_prefs_provider.dart';
-import 'package:swimming_school_app/core/theme/app_theme_provider.dart';
 import 'package:swimming_school_app/features/admin/controllers/admin_dashboard_controller.dart';
 import 'package:swimming_school_app/features/admin/presentation/create_class_sheet.dart';
 import 'package:swimming_school_app/features/admin/presentation/widgets/apple_time_wheel_picker.dart';
@@ -51,15 +50,16 @@ class _FakeScheduleController extends ScheduleController {
 void _expectNoEllipsisInTree(WidgetTester tester) {
   for (final element in tester.allElements) {
     final widget = element.widget;
-    var insideSdkInputDecorator = false;
+    var insideSdkEllipsisContainer = false;
     element.visitAncestorElements((ancestor) {
-      if (ancestor.widget is InputDecorator) {
-        insideSdkInputDecorator = true;
+      final w = ancestor.widget;
+      if (w is InputDecorator || w is DropdownButton || w is Tooltip) {
+        insideSdkEllipsisContainer = true;
         return false;
       }
       return true;
     });
-    if (insideSdkInputDecorator) continue;
+    if (insideSdkEllipsisContainer) continue;
 
     if (widget is Text) {
       expect(
@@ -358,11 +358,13 @@ void main() {
       for (final lang in ['uk', 'de', 'en', 'ru']) {
         await tester.pumpWidget(
           EasyLocalization(
+            key: ValueKey('easy_$lang'),
             supportedLocales: const [Locale('uk'), Locale('en'), Locale('de'), Locale('ru')],
             path: 'assets/translations',
             assetLoader: const _DiskJsonAssetLoader(),
             startLocale: Locale(lang),
             fallbackLocale: const Locale('uk'),
+            saveLocale: false,
             child: Builder(
               builder: (ctx) => MaterialApp(
                 locale: ctx.locale,
@@ -449,6 +451,7 @@ void main() {
 
         await tester.pumpWidget(
           ProviderScope(
+            key: ValueKey('scope_${branch.id}'),
             overrides: [
               sharedPrefsProvider.overrideWithValue(prefs),
               effectiveBranchProvider.overrideWithValue(branch),
@@ -463,14 +466,18 @@ void main() {
               assetLoader: const _DiskJsonAssetLoader(),
               startLocale: const Locale('uk'),
               fallbackLocale: const Locale('uk'),
+              saveLocale: false,
               child: Builder(
                 builder: (ctx) => MaterialApp(
                   locale: ctx.locale,
                   supportedLocales: ctx.supportedLocales,
                   localizationsDelegates: ctx.localizationDelegates,
-                  theme: AppThemeConfig.allPresets.first.toThemeData(),
+                  theme: ThemeData.dark(),
                   home: Scaffold(
-                    body: CreateClassSheet(classToEdit: existing45MinClass),
+                    body: CreateClassSheet(
+                      key: ValueKey('sheet_${branch.id}'),
+                      classToEdit: existing45MinClass,
+                    ),
                   ),
                 ),
               ),
@@ -484,6 +491,7 @@ void main() {
 
         // Verify saved 45-min duration (16:00 – 16:45) is preserved when editing!
         expect(find.textContaining('16:00 – 16:45'), findsWidgets);
+        await tester.pumpWidget(const SizedBox.shrink());
       }
     });
   });

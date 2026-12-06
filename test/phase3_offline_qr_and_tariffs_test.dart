@@ -366,6 +366,34 @@ void main() {
   group('3. Cloud Functions Dynamic Pricing & Firestore Rules Invariants', () {
     test('computeVerifiedKyivOrderPricing honors dynamicPackage override, new package, and rejects inactive', () {
       const script = r'''
+const Module = require('module');
+const origLoad = Module._load;
+Module._load = function(request, parent, isMain) {
+  if (request === 'firebase-admin/app') return { initializeApp: () => ({}) };
+  if (request === 'firebase-admin/auth') return { getAuth: () => ({}) };
+  if (request === 'firebase-admin/firestore') {
+    return { getFirestore: () => ({}), FieldValue: {}, Timestamp: {} };
+  }
+  if (request === 'firebase-admin/messaging') return { getMessaging: () => ({}) };
+  if (request === 'firebase-functions/v2/firestore') {
+    return {
+      onDocumentCreated: (_opts, fn) => fn,
+      onDocumentUpdated: (_opts, fn) => fn,
+      onDocumentWritten: (_opts, fn) => fn,
+    };
+  }
+  if (request === 'firebase-functions/v2/https') {
+    return { onRequest: (_opts, fn) => fn, HttpsError: Error };
+  }
+  if (request === 'firebase-functions/params') {
+    return { defineSecret: () => ({ value: () => '' }) };
+  }
+  if (!request.startsWith('.') && request !== 'crypto' && request !== 'assert') {
+    throw new Error('Unmocked external dependency in CI: ' + request);
+  }
+  return origLoad.apply(this, arguments);
+};
+
 const idx = require('./functions/index.js');
 const h = idx.__testHelpers;
 const overrideRes = h.computeVerifiedKyivOrderPricing({
